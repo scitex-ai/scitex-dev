@@ -226,6 +226,7 @@ def test_schema_lock_is_transaction_scoped_for_pooled_postgres():
     # Assert
     assert connection.events == [
         "begin",
+        ("SELECT set_config('lock_timeout', %s, true)", ("15000ms",)),
         (
             "SELECT pg_advisory_xact_lock("
             "hashtext(current_schema() || ':' || %s))",
@@ -371,3 +372,139 @@ def test_a_store_opens_in_an_empty_schema_though_the_name_exists_elsewhere(
 
 
 # EOF
+
+
+# --- schema-lock wait is bounded (scitex-clew P0, 2026-11-29) ---------------
+# A held schema advisory lock used to block Store() forever; with scitex-clew
+# that meant every stx.io.save. The constructor runs in a thread with a HARD
+# join timeout so a regression fails instead of hanging the suite.
+import socket  # noqa: E402
+import threading  # noqa: E402
+import uuid  # noqa: E402
+from typing import Iterator  # noqa: E402
+
+from scitex_dev.store import (  # noqa: E402
+    FieldKind,
+    FieldPolicy,
+    FieldRole,
+    MergeRule,
+    Schema,
+    Store,
+    WriterPolicy,
+    host_store,
+)
+from scitex_dev.store._dialect._postgres import SCHEMA_LOCK_TIMEOUT_ENV  # noqa: E402
+from scitex_dev.store._errors import SchemaLockTimeoutError  # noqa: E402
+
+from ..conftest import scoped_dsn  # noqa: E402
+
+#: Seconds the thread may run before the test calls it a hang.
+HARD_TIMEOUT_S = 20.0
+
+
+def _schema() -> Schema:
+    return Schema(
+        name="lockwait",
+        fields={
+            "k": FieldPolicy(
+                kind=FieldKind.INTEGER,
+                role=FieldRole.IDENTITY,
+                required=True,
+                merge=MergeRule.IMMUTABLE,
+                indexed=False,
+            ),
+            "v": FieldPolicy(
+                kind=FieldKind.TEXT,
+                role=FieldRole.DATA,
+                required=False,
+                merge=MergeRule.LAST_WRITER_WINS,
+                indexed=False,
+            ),
+        },
+    )
+
+
+@pytest.fixture
+def locked_schema() -> Iterator[dict]:
+    """A throwaway schema whose store advisory lock is HELD by another session."""
+    psycopg = pytest.importorskip("psycopg")
+    name = f"test_lockwait_{uuid.uuid4().hex[:12]}"
+    try:
+        admin = psycopg.connect(BASE_DSN, connect_timeout=5, autocommit=True)
+    except psycopg.OperationalError as exc:
+        pytest.skip(f"no usable PostgreSQL: {str(exc).splitlines()[0]}")
+    admin.execute(f'CREATE SCHEMA "{name}"')
+    holder = psycopg.connect(scoped_dsn(name), connect_timeout=5)
+    # Same key Store() uses: current_schema() || ':' || <schema>_oplog.
+    holder.execute(
+        "SELECT pg_advisory_xact_lock(hashtext(current_schema() || ':' || %s))",
+        ("lockwait_oplog",),
+    )
+    saved = {
+        k: os.environ.get(k) for k in ("SCITEX_STORE_DSN", SCHEMA_LOCK_TIMEOUT_ENV)
+    }
+    os.environ["SCITEX_STORE_DSN"] = scoped_dsn(name)
+    os.environ[SCHEMA_LOCK_TIMEOUT_ENV] = "2"
+    try:
+        yield {"target": host_store(pkg="test_lockwait", name="lockwait")}
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+        holder.rollback()
+        holder.close()
+        admin.execute(f'DROP SCHEMA IF EXISTS "{name}" CASCADE')
+        admin.close()
+
+
+def _construct_in_thread(target) -> dict:
+    outcome: dict = {}
+
+    def run() -> None:
+        try:
+            Store(
+                target,
+                _schema(),
+                node=socket.gethostname(),
+                writer_policy=WriterPolicy.SINGLE_WRITER,
+                actor="test",
+            ).close()
+            outcome["result"] = "constructed"
+        except BaseException as exc:  # noqa: BLE001 - the type is the assertion
+            outcome["result"] = type(exc).__name__
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    thread.join(HARD_TIMEOUT_S)
+    outcome.setdefault("result", "HUNG")
+    return outcome
+
+
+def test_a_held_schema_lock_raises_instead_of_hanging(locked_schema):
+    # Arrange
+    target = locked_schema["target"]
+    # Act
+    outcome = _construct_in_thread(target)
+    # Assert
+    assert outcome["result"] == SchemaLockTimeoutError.__name__
+
+
+def test_zero_timeout_is_refused():
+    # Arrange
+    from scitex_dev.store._dialect._postgres import schema_lock_timeout_ms
+
+    saved = os.environ.get(SCHEMA_LOCK_TIMEOUT_ENV)
+    os.environ[SCHEMA_LOCK_TIMEOUT_ENV] = "0"
+    try:
+        # Act
+        call = schema_lock_timeout_ms
+        # Assert
+        with pytest.raises(ValueError):
+            call()
+    finally:
+        if saved is None:
+            os.environ.pop(SCHEMA_LOCK_TIMEOUT_ENV, None)
+        else:
+            os.environ[SCHEMA_LOCK_TIMEOUT_ENV] = saved

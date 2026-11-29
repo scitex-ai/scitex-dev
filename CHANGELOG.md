@@ -10,6 +10,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.68.3] - 2026-11-29
+
+### Fixed
+
+- `Store()` no longer waits forever for its PostgreSQL schema lock. The
+  advisory lock and the additive DDL now run under a transaction-local
+  `lock_timeout` (`SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S`, default 15 s, must be
+  > 0). On timeout it raises `SchemaLockTimeoutError` naming candidate holder
+  backends instead of blocking. With scitex-clew this hang blocked every
+  `stx.io.save` (clew's observer constructs Stores): seen as pytest-timeout
+  kills inside `Store.__init__` in scitex-python CI. A regression test holds
+  the lock from a real competing session and runs `Store()` under a hard
+  thread-join timeout.
+
 ## [0.68.2] - 2026-11-28
 
 - MCP audit §2 judges SDK-derived tools by their operation (API contract v1,
