@@ -46,6 +46,54 @@ _UDT_KINDS: Final[dict[str, FieldKind]] = {
 }
 
 
+
+#: Env var: seconds Store construction may wait for its schema/DDL locks.
+SCHEMA_LOCK_TIMEOUT_ENV = "SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S"
+_DEFAULT_SCHEMA_LOCK_TIMEOUT_S = 15.0
+
+
+def schema_lock_timeout_ms() -> int:
+    """:data:`SCHEMA_LOCK_TIMEOUT_ENV` in ms (default 15 s; must be > 0).
+
+    Zero would mean "wait forever" to PostgreSQL, which is exactly what this
+    bound exists to rule out, so it is refused rather than honoured.
+    """
+    import os
+
+    raw = os.environ.get(SCHEMA_LOCK_TIMEOUT_ENV, "").strip()
+    seconds = float(raw) if raw else _DEFAULT_SCHEMA_LOCK_TIMEOUT_S
+    if not seconds > 0:
+        raise ValueError(f"{SCHEMA_LOCK_TIMEOUT_ENV} must be > 0 seconds, got {raw!r}")
+    return max(1, int(seconds * 1000))
+
+
+def _is_lock_timeout(exc: BaseException) -> bool:
+    try:
+        from psycopg.errors import LockNotAvailable
+    except ImportError:  # pragma: no cover - connect() already needed psycopg
+        return False
+    return isinstance(exc, LockNotAvailable)
+
+
+def _blocking_detail(connection) -> str:
+    """Best-effort: which backends hold the locks this session waited on."""
+    try:
+        row = connection.execute(
+            "SELECT string_agg(pid::text || ' ' || coalesce(state, '?') || ' '"
+            " || coalesce(left(query, 60), ''), '; ')"
+            " FROM pg_stat_activity WHERE pid <> pg_backend_pid()"
+            " AND datname = current_database()"
+            " AND (state = 'idle in transaction' OR wait_event_type = 'Lock'"
+            "      OR backend_xid IS NOT NULL)"
+        ).fetchone()
+        value = row[0] if row is not None and not isinstance(row, dict) else (
+            next(iter(row.values())) if row else None
+        )
+        return f"candidate holders: {value}" if value else "no holder visible"
+    except Exception as exc:  # diagnostics must never mask the timeout
+        return f"holders not queryable: {type(exc).__name__}"
+
+
 class PostgresDialect(Dialect):
     """Speaks Postgres. Stateless."""
 
@@ -387,13 +435,38 @@ class PostgresDialect(Dialect):
         other. Hash collisions merely serialize two harmless migrations.
         """
         key = self.oplog_table(schema)
-        with connection.transaction():
-            connection.execute(
-                "SELECT pg_advisory_xact_lock("
-                "hashtext(current_schema() || ':' || %s))",
-                (key,),
-            )
-            yield
+        timeout_ms = schema_lock_timeout_ms()
+        try:
+            with connection.transaction():
+                # BOUNDED, never forever (scitex-clew P0, 2026-11-29): a
+                # session holding this advisory lock, or a lock the DDL
+                # below needs, used to block every constructor
+                # indefinitely -- and with scitex-clew that meant every
+                # ``stx.io.save``. ``set_config(..., true)`` is
+                # transaction-local, so the caller's session setting is
+                # untouched once this transaction ends.
+                connection.execute(
+                    "SELECT set_config('lock_timeout', %s, true)",
+                    (f"{timeout_ms}ms",),
+                )
+                connection.execute(
+                    "SELECT pg_advisory_xact_lock("
+                    "hashtext(current_schema() || ':' || %s))",
+                    (key,),
+                )
+                yield
+        except Exception as exc:
+            if not _is_lock_timeout(exc):
+                raise
+            from .._errors import SchemaLockTimeoutError
+
+            raise SchemaLockTimeoutError(
+                f"Store {schema.name!r}: waited more than {timeout_ms} ms for the "
+                f"schema lock or a DDL lock ({_blocking_detail(connection)}). "
+                "Another session is holding it -- often a transaction left open "
+                "on a store table. Raise SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S only "
+                "if a legitimate migration needs longer."
+            ) from exc
 
     def to_db_bool(self, value: bool) -> Any:
         return bool(value)
