@@ -14,6 +14,7 @@ only discovers the damage when rows are already gone.
 from __future__ import annotations
 
 __all__ = [
+    "SchemaLockTimeoutError",
     "AdoptionRefusedError",
     "ClockDriftError",
     "DialectUnavailableError",
@@ -61,6 +62,16 @@ class FieldPolicyError(SchemaError):
 
     Raised at SCHEMA CONSTRUCTION time, never at write time. There is no
     default policy to fall back on — see :class:`~._policy.FieldPolicy`.
+    """
+
+
+class SchemaLockTimeoutError(StoreError):
+    """Store construction waited too long for its schema lock or DDL locks.
+
+    Raised instead of blocking forever when another session holds the
+    store's schema advisory lock, or a lock the additive DDL needs, for
+    longer than ``SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S``. The message names
+    the blocking backend PIDs when the server reports them.
     """
 
 
