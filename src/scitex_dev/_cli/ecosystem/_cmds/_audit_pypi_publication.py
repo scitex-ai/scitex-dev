@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 
 import click
 
@@ -103,7 +103,7 @@ def register(ecosystem) -> None:
             cfg = replace(cfg, org=org)
         if threshold_hours is not None:
             cfg = replace(cfg, threshold_hours=threshold_hours)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         results = audit.run_audit(
             cfg,
             audit.GhCliSource(),
@@ -178,7 +178,8 @@ def emit_report(report: dict, json_out: bool) -> None:
         )
     for action in report.get("cards") or []:
         if isinstance(action, dict) and "card_id" in action:
-            click.echo(f"card {action['action']}: {action['card_id']}")
+            mode = " (dry-run, nothing written)" if action.get("dry_run") else ""
+            click.echo(f"card {action['action']}{mode}: {action['card_id']}")
     if report.get("notify"):
         click.echo(f"notify: {report['notify'].get('status') or report['notify']}")
     for err in report["errors"]:
