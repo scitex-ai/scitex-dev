@@ -64,7 +64,9 @@ The badge block uses the **canonical SAC layout** (PS-167):
   the other way around — embedding `<!-- scitex-badges:start -->`
   inside a `<p align="center">` is a PS-167 violation).
 - The block contains **exactly two** `<p align="center">` rows:
-  - **Row 1 — package-metadata badges**: `pypi`, `python`, `docs`.
+  - **Row 1 — package-metadata badges**: `pypi`, `python`, `docs`. The
+    `docs` badge is `img.shields.io/readthedocs/<PACKAGE>` (PS-163); a
+    package without Read the Docs uses its docs-workflow status badge.
   - **Row 2 — CI/health badges**: `tests`, `install-check`,
     `quality`, `cov`.
 - Every badge image is served from `img.shields.io/...` (so it can
@@ -93,7 +95,7 @@ The badge block uses the **canonical SAC layout** (PS-167):
 <p align="center">
   <a href="https://pypi.org/project/<PACKAGE>/"><img src="https://img.shields.io/pypi/v/<PACKAGE>?label=pypi" alt="pypi"></a>
   <a href="https://pypi.org/project/<PACKAGE>/"><img src="https://img.shields.io/pypi/pyversions/<PACKAGE>?label=python" alt="python"></a>
-  <a href="https://github.com/<OWNER>/<REPOSITORY>/actions/workflows/<DOCS_WORKFLOW>"><img src="https://img.shields.io/github/actions/workflow/status/<OWNER>/<REPOSITORY>/<DOCS_WORKFLOW>?branch=develop&label=docs" alt="docs"></a>
+  <a href="https://<PACKAGE>.readthedocs.io/"><img src="https://img.shields.io/readthedocs/<PACKAGE>?label=docs" alt="docs"></a>
 </p>
 <p align="center">
   <a href="https://github.com/<OWNER>/<REPOSITORY>/actions/workflows/<TEST_WORKFLOW>"><img src="https://img.shields.io/github/actions/workflow/status/<OWNER>/<REPOSITORY>/<TEST_WORKFLOW>?branch=develop&label=tests" alt="tests"></a>
