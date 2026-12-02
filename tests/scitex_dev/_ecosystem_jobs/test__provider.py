@@ -7,6 +7,10 @@ every managed checkout's develop current via the non-destructive
 
 from __future__ import annotations
 
+import subprocess
+
+import pytest
+
 from scitex_dev._ecosystem_jobs._provider import (
     JOB_SHELL_BODIES,
     log_path_for,
@@ -340,3 +344,50 @@ def test_apps_delivery_observer_uses_existing_runtime_log_sink():
         path.as_posix().endswith(".scitex/dev/runtime/logs/timer-apps-delivery-observe.log"),
         name in JOB_SHELL_BODIES,
     ) == (True, False)
+
+
+# --- scitex-dev-pypi-publication-audit -------------------------------------
+
+JOB = "scitex-dev-pypi-publication-audit"
+COMMAND = "scitex-dev ecosystem audit-pypi-publication --write-cards --notify"
+
+
+def _spec():
+    return next(j for j in provide_jobs() if j.name == JOB)
+
+
+def test_job_is_a_daily_timer():
+    # Arrange
+    spec = _spec()
+    # Act
+    cadence = (spec.kind, spec.on_unit_active_sec)
+    # Assert
+    assert cadence == ("timer", "1d")
+
+
+def test_job_reads_its_host_environment_file():
+    # Arrange
+    spec = _spec()
+    # Act
+    env_file = spec.environment_file
+    # Assert
+    assert env_file == "%h/.scitex/dev/pypi-publication-audit.env"
+
+
+def test_job_writes_cards_and_mails_for_real():
+    # Arrange
+    body = JOB_SHELL_BODIES[JOB]
+    # Act
+    live = COMMAND in body and "--dry-run" not in body
+    # Assert
+    assert live
+
+
+@pytest.mark.parametrize(("rc", "unit_ok"), [(0, True), (1, True), (2, False)])
+def test_job_treats_findings_as_success_and_failures_as_failure(rc, unit_ok):
+    # Arrange
+    body = JOB_SHELL_BODIES[JOB].replace(COMMAND, f"(exit {rc})")
+    # Act
+    returncode = subprocess.run(["bash", "-c", body], capture_output=True, check=False).returncode
+    # Assert
+    assert (returncode == 0) is unit_ok

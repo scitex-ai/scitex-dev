@@ -403,6 +403,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 scitex_dev = [
     "_cli_audit_dict.yaml",
+    "_ecosystem/_pypi_publication/*.yaml",
     "skills/*.md",
     "skills/references/*.md",
     "_skills/**/*",
