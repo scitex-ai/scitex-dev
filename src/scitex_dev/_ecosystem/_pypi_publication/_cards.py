@@ -169,7 +169,15 @@ class ScitexCardsStore:
     """
 
     def __init__(self) -> None:
-        import scitex_cards
+        # Guarded, never declared: scitex-cards depends on scitex-dev, so a
+        # declaration would close a cycle (see pyproject `[dev]`). Missing it
+        # is a loud error naming the fix, never a silent skip.
+        try:
+            import scitex_cards
+        except ImportError as exc:
+            raise ImportError(
+                "--write-cards needs scitex-cards: pip install scitex-cards"
+            ) from exc
 
         self._cards = scitex_cards
 

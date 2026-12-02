@@ -114,3 +114,14 @@ class TestBranchHygieneRemoteIsASingleton:
 
 
 # EOF
+
+
+def test_pypi_publication_audit_is_placed_on_exactly_one_host():
+    # Arrange
+    records = [
+        r for r in provide_placement() if r.job == "scitex-dev-pypi-publication-audit"
+    ]
+    # Act
+    hosts = [h for r in records for h in r.hosts]
+    # Assert
+    assert len(hosts) == 1
