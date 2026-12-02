@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Docs Readme Template
-  [DETAILS] .
+  [DETAILS] Literal copy-paste README.md skeleton for a SciTeX package: header, badge block (PS-167), Problem and Solution, Quick Start, Installation, Architecture, Interfaces, SciTeX Ecosystem diagram (PS-184), Part of SciTeX and footer, with the audit rules that enforce each part.
 tags: [scitex-general-docs-readme-template]
 ---
 
@@ -48,7 +48,9 @@ form. Inline images render as a row, centered.
 
 Section order follows [06_readme-section-order](06_readme-section-order.md):
 Problem and Solution → Quick Start / Demo → Installation → Architecture →
-Interfaces → Part of SciTeX. PS-143 checks that order. Replace every placeholder
+Interfaces → SciTeX Ecosystem → Part of SciTeX. PS-143 checks the order of
+the core sections; PS-184 checks that the ecosystem section exists, has a
+mermaid diagram and precedes Part of SciTeX. Replace every placeholder
 and validate the actual content; the schematic below does not establish a
 package's architecture.
 
@@ -157,6 +159,19 @@ flowchart LR
 
 <p align="center"><sub><b>Table 1.</b> <DESCRIBE_ACTUAL_INTERFACES></sub></p>
 
+## SciTeX Ecosystem
+
+```mermaid
+flowchart LR
+    Upstream["<UPSTREAM_PACKAGE>"] -->|<WHAT_CROSSES>| This["<b><PACKAGE></b>"]
+    This -->|<WHAT_CROSSES>| Downstream["<DOWNSTREAM_PACKAGE>"]
+```
+
+<p align="center"><sub><b>Figure 2.</b> <PACKAGE> and the packages it is most often used with.</sub></p>
+
+- **<UPSTREAM_PACKAGE>** — <who owns what across this edge>.
+- **<DOWNSTREAM_PACKAGE>** — <who owns what across this edge>.
+
 ## Part of SciTeX
 
 `<PACKAGE>` is part of [**SciTeX**](https://scitex.ai).
@@ -196,6 +211,7 @@ establish the command's exit status or full audit acceptance.
 | PS-133 | Badges block placed below the Full-Doc line in the centered `<p align="center">` form (figrecipe-style); not above the logo and not in `[![…]]()` markdown form |
 | PS-166 | Every shields.io badge uses one of the short labels `pypi`, `python`, `docs`, `tests`, `install-check`, `quality`, `cov` |
 | PS-167 | Badge block uses `<!-- scitex-badges:start -->`...`:end -->` markers wrapping exactly TWO `<p align="center">` rows (metadata + CI), with every image from `img.shields.io/...` |
+| PS-184 | `## SciTeX Ecosystem` present, contains a ```mermaid diagram, and precedes `## Part of SciTeX` |
 
 ## Workflow status badges — use `?label=...` short labels
 

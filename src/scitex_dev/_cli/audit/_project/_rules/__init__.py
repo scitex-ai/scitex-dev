@@ -425,6 +425,14 @@ from .._check_hook_rules import HOOK_RULES_RULES as _HOOK_RULES_RULES
 for _c, _sec, _msg, _sev, _slug in _HOOK_RULES_RULES:
     RULES[_c] = Rule(_c, _sec, _msg, _sev, _slug)
 
+# PS-184 — README `## SciTeX Ecosystem` section (co-located rule).
+from .._check_readme_ecosystem import (
+    README_ECOSYSTEM_RULES as _README_ECOSYSTEM_RULES,
+)
+
+for _c, _sec, _msg, _sev, _slug in _README_ECOSYSTEM_RULES:
+    RULES[_c] = Rule(_c, _sec, _msg, _sev, _slug)
+
 from .._check_workflow_integrity import (
     WORKFLOW_INTEGRITY_RULES as _WORKFLOW_INTEGRITY_RULES,
 )

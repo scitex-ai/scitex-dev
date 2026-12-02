@@ -10,6 +10,9 @@ tags: [scitex-general-docs-index]
 How does *this* package become understandable? Audience: package authors.
 Builds on the package layout ([../02_package/SKILL.md](../02_package/SKILL.md)).
 
+Start with [12_where-does-this-belong.md](12_where-does-this-belong.md): one
+home per fact, and the single-source-of-truth rule.
+
 ## Sections
 
 1. [01_readme.md](01_readme.md) — Standard README template, sections, badges, footer (router)
@@ -25,6 +28,7 @@ Builds on the package layout ([../02_package/SKILL.md](../02_package/SKILL.md)).
 11. [03_rtd.md](03_rtd.md) — Read the Docs onboarding, `.readthedocs.yaml`, build config
 12. [04_robust-ci.md](04_robust-ci.md) — Robust docs-CI: keep `sphinx-build -W` strict while defending the 4 benign failure modes
 13. [05_adr.md](05_adr.md) — Architecture Decision Records: what an ADR is, when to write one, where it lives, and the copy/paste template
+14. [12_where-does-this-belong.md](12_where-does-this-belong.md) — Where each kind of documentation belongs (skill, CLI help, MCP, Web API, docstring, README) and the SSOT rule
 
 ## Content validity and drift
 

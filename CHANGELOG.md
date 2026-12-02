@@ -56,6 +56,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   2 audit or delivery failure.
 - Federated daily timer `scitex-dev-pypi-publication-audit`, placed on the
   control-plane host, reading `~/.scitex/dev/pypi-publication-audit.env`.
+- Docs skill leaf `04_docs/12_where-does-this-belong.md`: one home per fact
+  (skill, CLI help, MCP description, Web API, docstring, README, RTD, ADR)
+  and the single-source-of-truth rule.
+- README template gains a required `## SciTeX Ecosystem` section (small
+  mermaid diagram of the closely related packages), checked by new audit
+  rule PS-184 (`readme-missing-ecosystem-section`, W during rollout).
 
 ### Fixed
 
@@ -76,6 +82,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   below the rename root (a root under `archive/` is no longer excluded
   wholesale), `.worktrees` joins the default excludes, and edits keep the
   file's line endings and are written as UTF-8.
+- PS-110b accepts the template's `>License: <declared license>` closer as
+  well as the historical AGPL sentence; the template and the check had
+  diverged.
+- README skill leaves: PS-107 lists the sections the check really requires;
+  the retired PS-120 umbrella one-liner is replaced by the PS-115 opener.
 - `Store()` no longer waits forever for its PostgreSQL schema lock. The
   advisory lock and the additive DDL now run under a transaction-local
   `lock_timeout` (`SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S`, default 15 s, must be
