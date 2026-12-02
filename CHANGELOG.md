@@ -10,6 +10,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-12-03
+
 ### Added
 
 - `scitex-dev ecosystem audit-pypi-publication`: for every repository of an
@@ -25,6 +27,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   2 audit or delivery failure.
 - Federated daily timer `scitex-dev-pypi-publication-audit`, placed on the
   control-plane host, reading `~/.scitex/dev/pypi-publication-audit.env`.
+
+## [0.68.3] - 2026-11-29
 
 ### Fixed
 
