@@ -35,6 +35,15 @@ versions follow [Semantic Versioning](https://semver.org/).
   ignores `skills/*/public/`, `__pycache__/` and `*.pyc` under `skills/`.
 - The public-vs-private skill leaf states the layout once; other leaves link
   to it instead of restating old private homes.
+- README/docs audit rule slugs now name what each check detects. 23 slugs
+  described a different rule (e.g. PS-113 icon footer was
+  `readme-banned-emoji`, PS-115 Part-of-SciTeX opener was
+  `readme-missing-architecture`, PS-124 missing `.readthedocs.yaml` was
+  `sphinx-conf-missing`). Messages fixed where they disagreed with the
+  check: PS-107 lists `## <N> Interfaces` (not Quick Start), PS-141 accepts
+  Demo or Quick Start with a visual anywhere, PS-131 is marked retired.
+  A parametrized test mutates a passing README once per rule and asserts
+  the rule fires and carries the slug that names that mutation.
 
 ### Added
 

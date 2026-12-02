@@ -64,7 +64,7 @@ RULES_S1_LAYOUT: list[Rule] = [
             "§1",
             (
                 "README.md is missing required H2 sections "
-                "(## Installation / ## Quick Start / ## Part of SciTeX) — "
+                "(## Installation / ## <N> Interfaces / ## Part of SciTeX) — "
                 "see _skills/general/04_docs/01_readme_template.md for the "
                 "canonical layout."
             ),
@@ -314,11 +314,10 @@ RULES_S1_LAYOUT: list[Rule] = [
             "PS-131",
             "§1",
             (
-                "README.md `## <N> Interfaces` section must have at least "
-                "one `<details open>` block — the primary interface, or "
-                "all top-rated interfaces when several tie at the highest "
-                "star count. The primary's minimal example doubles as "
-                "the quick-start (no separate `## Quick Start` H2)."
+                "Retired 2026-05 (no longer emitted): `<details open>` inside "
+                "`## <N> Interfaces` is optional now that the template ships "
+                "a top-level `## Quick Start`. Kept registered so old "
+                "suppressions and reports still resolve."
             ),
         ),
         Rule(
@@ -425,13 +424,11 @@ RULES_S1_LAYOUT: list[Rule] = [
             "PS-141",
             "§1",
             (
-                "README.md is missing a mandatory `## Demo` section "
-                "containing at least one visual element. Accepted (inside "
-                "the section body): Markdown image `![alt](path.png)`, "
-                'HTML `<img src="…">` pointing at a non-shields.io URL, '
-                "or a fenced ```mermaid block. Demos drive discovery; "
-                "every package must show what it does, not just describe "
-                "it."
+                "README.md has neither a `## Demo` nor a `## Quick Start` "
+                "section, or has no visual element in Demo, Quick Start "
+                "or Architecture (one diagram is enough). Accepted visuals: "
+                "Markdown image `![alt](path.png)`, HTML `<img src=\"…\">` "
+                "pointing at a non-badge URL, or a fenced ```mermaid block."
             ),
         ),
         Rule(
