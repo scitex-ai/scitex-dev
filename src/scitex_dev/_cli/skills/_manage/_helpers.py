@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Shared helpers for the `scitex-dev skills` command family."""
 
 import os
@@ -10,7 +9,11 @@ import click
 
 
 def _default_skills_destination(*, _user_path_fn=None) -> Path:
-    """Resolve the canonical user-scoped store through scitex-config."""
+    """Resolve the pre-layout flat store ``~/.scitex/dev/skills`` (deprecated).
+
+    The default ``skills install`` now writes ``~/.scitex/skills/<pkg>/public/``;
+    this path remains only for the one-release compatibility shim.
+    """
 
     if _user_path_fn is None:
         from scitex_config._ecosystem import local_state
@@ -37,6 +40,38 @@ def _require_external_destination(path: Path) -> Path:
         raise click.ClickException(
             f"refusing skills destination {path}: its real path "
             f"{path.resolve(strict=False)} is inside Git authority {checkout}"
+        )
+    return path
+
+
+def _require_untracked_destination(path: Path) -> Path:
+    """Accept generated state in a Git checkout only where Git ignores it.
+
+    The layout root may be a tracked dotfiles tree (``~/.scitex`` symlinked
+    to ``src/.scitex``); its ``skills/*/public/`` side must stay ignored so
+    generated copies never enter history.
+    """
+    import subprocess
+
+    checkout = _git_checkout_containing(path)
+    if checkout is None:
+        return path
+    real = path.resolve(strict=False)
+    # Probe a file inside the directory: a directory pattern such as
+    # `skills/*/public/` only matches a path Git knows is a directory, and
+    # the destination may not exist yet.
+    probe = (real / "SKILL.md").relative_to(checkout)
+    result = subprocess.run(
+        ["git", "-C", str(checkout), "check-ignore", "-q", str(probe)],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise click.ClickException(
+            f"refusing skills destination {path}: {real} is inside Git checkout "
+            f"{checkout} and not ignored; add `skills/*/public/` to its .gitignore"
         )
     return path
 
@@ -110,4 +145,5 @@ __all__ = [
     "_report_symlink",
     "_require_external_destination",
     "_require_symlink_slot",
+    "_require_untracked_destination",
 ]

@@ -17,8 +17,9 @@ scitex dev skills install --package scitex-dev --dry-run --json
 scitex dev skills install --package scitex-dev --directory /tmp/agent-skills --dry-run --json
 ```
 
-Review the plan; omit `--dry-run` to install. Without `--directory`, the default
-store is `~/.scitex/dev/skills/`. `--directory` selects an explicit external
+Review the plan; omit `--dry-run` to install. Without `--directory`, install builds
+`~/.scitex/skills/<pkg>/{public,private}/` plus harness links (rule:
+`general/03_interface/04_skills/06_public-vs-private.md`). `--directory` selects an explicit external
 location readable by any agent or tool; `--dest` remains a compatible alias.
 The standalone bootstrap form is `scitex-dev dev skills install`. Older Dev
 releases without `--directory` require `--dest`; inspect installed help first.

@@ -104,7 +104,9 @@ do not imply that every skill should be loaded into agent context.
 scitex dev dev skills install --package scitex-dev --dry-run --json
 ```
 
-The canonical store is `~/.scitex/dev/skills/`. Discovery uses the leaf
+Without `--directory`, install builds `~/.scitex/skills/<pkg>/{public,private}/`
+and links each skill into `~/.claude/skills/` and `~/.codex/skills/` (rule:
+`general/03_interface/04_skills/06_public-vs-private.md`). Discovery uses the leaf
 `scitex_dev.skills` declarations, real distribution ownership and central
 opt-outs. Duplicate namespaces refuse selection. Full refresh reconciles clean
 managed removals; a package-specific refresh preserves other owners. Leaf resources remain authoritative;

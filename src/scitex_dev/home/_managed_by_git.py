@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Keep ``~/.scitex`` managed by git so specs stay provable.
 
 Problem
@@ -40,9 +39,9 @@ from __future__ import annotations
 
 import os
 import subprocess
+from collections.abc import Iterable, Mapping
 from fnmatch import fnmatchcase
 from pathlib import Path
-from typing import Iterable, Mapping
 
 #: Directory name managed under the user's home.
 DOTSCITEX_DIRNAME = ".scitex"
@@ -67,6 +66,15 @@ _RUNTIME_SUFFIXES = (".log", ".pid", ".sock", ".sif", ".tar.gz", ".db-wal", ".db
 #: Marker lines delimiting the block this module owns inside .gitignore.
 _BLOCK_BEGIN = "# >>> scitex-dev: managed block (dotscitex_git) >>>"
 _BLOCK_END = "# <<< scitex-dev: managed block (dotscitex_git) <<<"
+
+
+#: Skill layout rules, emitted after the package track negations.
+_SKILLS_RULES = (
+    "!skills/*/private/**",
+    "skills/*/public/",
+    "skills/**/__pycache__/",
+    "skills/**/*.pyc",
+)
 
 
 def _run_git(root: Path, *args: str) -> str:
@@ -124,6 +132,10 @@ def _managed_block(track: Iterable[str], extra_ignore: Iterable[str] = ()) -> st
     lines.append("!.gitignore")
     for pattern in sorted(set(track)):
         lines.append(f"!{pattern}")
+    # Skill layout (06_public-vs-private): private sources are tracked; the
+    # generated public side and Python byte-code never are.
+    lines.append("# Skills: track <pkg>/private/, ignore generated <pkg>/public/.")
+    lines.extend(_SKILLS_RULES)
     # Final prune: `!*/` above re-includes EVERY directory so git can
     # traverse into tracked subdirs — which also re-opens ignored subtrees
     # to traversal, where nested agent repos (scratchpads, caches, often
@@ -134,6 +146,8 @@ def _managed_block(track: Iterable[str], extra_ignore: Iterable[str] = ()) -> st
     # by `!*/` and need no second entry.
     lines.append("# Re-prune untraversable subtrees (see above).")
     lines.append("**/runtime/**")
+    lines.append("skills/*/public/**")
+    lines.append("skills/**/__pycache__/**")
     for pattern in sorted(set(extra_ignore)):
         if pattern.endswith("/"):
             lines.append(f"{pattern}**")
@@ -159,7 +173,9 @@ def _merge_gitignore(path: Path, block: str) -> bool:
     return True
 
 
-def _migrate_runtime_files(root: Path, *, extra_ignore: Iterable[str] = ()) -> list[str]:
+def _migrate_runtime_files(
+    root: Path, *, extra_ignore: Iterable[str] = ()
+) -> list[str]:
     """Move stray runtime files under ``<pkg>/runtime/``, leaving symlinks.
 
     The placement contract is per top-level package dir: a runtime file at
@@ -176,7 +192,11 @@ def _migrate_runtime_files(root: Path, *, extra_ignore: Iterable[str] = ()) -> l
     moved: list[str] = []
     root_real = root.resolve()
     ignored_dirs = tuple(pattern for pattern in extra_ignore if pattern.endswith("/"))
-    pkgs = sorted(p for p in root.iterdir() if p.is_dir() and not p.is_symlink() and p.name != ".git")
+    pkgs = sorted(
+        p
+        for p in root.iterdir()
+        if p.is_dir() and not p.is_symlink() and p.name != ".git"
+    )
     for pkg in pkgs:
         runtime_base = pkg / "runtime"
         # Prune before traversal: collecting rglob() first walks whole live
@@ -185,11 +205,16 @@ def _migrate_runtime_files(root: Path, *, extra_ignore: Iterable[str] = ()) -> l
         for directory, dirs, files in os.walk(pkg, followlinks=False):
             parent = Path(directory)
             dirs[:] = [
-                name for name in dirs
+                name
+                for name in dirs
                 if name not in {"runtime", ".git"}
                 and not (parent / name).is_symlink()
-                and not any(fnmatchcase((parent / name).relative_to(root).as_posix() + "/", pattern)
-                            for pattern in ignored_dirs)
+                and not any(
+                    fnmatchcase(
+                        (parent / name).relative_to(root).as_posix() + "/", pattern
+                    )
+                    for pattern in ignored_dirs
+                )
             ]
             candidates.extend(parent / name for name in files)
         for child in sorted(candidates):
@@ -269,8 +294,17 @@ def ensure_dotscitex_managed_by_git(
     _run_git(root, "add", "-A")
     committed = False
     if commit and _index_has_staged_changes(root):
-        _run_git(root, "-c", f"user.name={actor_name}", "-c", f"user.email={actor_email}",
-                 "commit", "-q", "-m", commit_message)
+        _run_git(
+            root,
+            "-c",
+            f"user.name={actor_name}",
+            "-c",
+            f"user.email={actor_email}",
+            "commit",
+            "-q",
+            "-m",
+            commit_message,
+        )
         committed = True
     try:
         head = _run_git(root, "rev-parse", "HEAD")

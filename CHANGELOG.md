@@ -10,7 +10,32 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `scitex-dev skills install` (without `--directory`) now builds the one-root
+  skill layout `~/.scitex/skills/<pkg>/{public,private}/<skill>/`: public
+  package skills go to `<pkg>/public/` (generated, untracked; `<pkg>` drops
+  the `scitex-` prefix), private skills already under `<pkg>/private/` are
+  reported, and each skill is symlinked into `~/.claude/skills/` and
+  `~/.codex/skills/`. Only symlinks pointing into the tree or into an old
+  skill home are replaced; real directories and foreign symlinks are reported
+  as conflicts. `--dry-run` prints every planned step; `--no-harness-links`
+  skips the links. `--directory` keeps the flat single-store install.
+- Deprecated for one release: `~/.scitex/dev/skills/`. A managed old store is
+  moved to `~/.scitex/dev/skills.legacy-<timestamp>` and replaced by a shim of
+  symlinks into `<pkg>/public/`; `--directory ~/.scitex/dev/skills` warns.
+  `--claude-symlink` without `--directory` is ignored with a warning.
+- The managed `~/.scitex/.gitignore` block tracks `skills/*/private/**` and
+  ignores `skills/*/public/`, `__pycache__/` and `*.pyc` under `skills/`.
+- The public-vs-private skill leaf states the layout once; other leaves link
+  to it instead of restating old private homes.
+
 ### Added
+
+- `scitex-dev skills audit-layout [--root DIR] [--allow PATH]... [--personal NAME]...`:
+  SL-001 flags a `SKILL.md` outside `skills/<pkg>/{public,private}/<skill>/`,
+  SL-002 flags a `*-private` or personal skill on a `public/` side. Exit 1 on
+  findings; `--json` for machines.
 
 - `scitex-dev ecosystem audit-pypi-publication`: for every repository of an
   organisation, compares the highest PEP 440 `v*` tag with PyPI's PEP 691

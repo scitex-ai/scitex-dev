@@ -18,14 +18,18 @@ this leaf fills in the consumer side.
 
 | # | Layer | Lives at | Tracked by | Audience |
 |---|---|---|---|---|
-| 1 | **Public package skills** | `<pkg>/src/<pkg>/_skills/<pip-name>/` | `git push` to package repo, exported via `scitex-dev skills install` to `~/.claude/skills/scitex/<pip-name>/` | every consumer who installs the package |
-| 2 | **Fleet-private package skills** | `~/.scitex/<pkg-short>/shared/skills/<pip-name>-private/` | dotfiles repo (private), symlinked into `~/.claude/skills/` | one fleet (your fleet) |
+| 1 | **Public package skills** | `<pkg>/src/<pkg>/_skills/<pip-name>/` | `git push` to package repo, installed by `scitex-dev skills install` (placement: rule leaf below) | every consumer who installs the package |
+| 2 | **Fleet-private package skills** | private side of the one skills root (rule leaf below) | dotfiles repo (private), symlinked into harness skill dirs | one fleet (your fleet) |
 | 3 | **Consumer-project-private skills** | `<project>/.claude/skills/<project>/` | tracked in the project repo | every collaborator on that project |
 | 4 | **Consumer-project gitignored agent notes** | `<project>/GITIGNORED/`, `<project>/docs/to_claude/`, `~/.claude/projects/<encoded>/memory/` | local-machine artefacts, not committed | only this machine / this user |
 
+Layers 1 and 2 follow the single placement rule in
+[`06_public-vs-private.md`](../general/03_interface/04_skills/06_public-vs-private.md);
+it is not restated here.
+
 A consumer project may use any of layers 1, 3, 4 (plus 2 if your fleet
 has private package skills). Layer 1 is *consumed* by the project
-(via `~/.claude/skills/scitex/`); layers 3 and 4 are *authored* by the
+(via the harness skill links); layers 3 and 4 are *authored* by the
 project.
 
 ## What goes in each consumer-side layer
