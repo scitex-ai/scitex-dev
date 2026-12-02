@@ -20,6 +20,7 @@ ECOSYSTEM_COMMAND_CATEGORIES = [
             "audit-mcp-tools",
             "audit-project",
             "audit-registry-layout",
+            "audit-pypi-publication",
             "audit-python-apis",
             "audit-skills",
             "audit-summary",

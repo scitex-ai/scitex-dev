@@ -91,6 +91,13 @@ def provide_placement() -> list[PlacementRecord]:
             job="scitex-dev-branch-hygiene-remote",
             hosts=(_CONTROL_PLANE_HOST,),
         ),
+        # One organisation, one answer: N hosts would open the same cards
+        # and send the same ops mail N times. The control-plane host also
+        # carries the ops mail profile (no-reply@ -> dev@) and the card store.
+        PlacementRecord(
+            job="scitex-dev-pypi-publication-audit",
+            hosts=(_CONTROL_PLANE_HOST,),
+        ),
     ]
 
 
