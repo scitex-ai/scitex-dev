@@ -28,6 +28,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Federated daily timer `scitex-dev-pypi-publication-audit`, placed on the
   control-plane host, reading `~/.scitex/dev/pypi-publication-audit.env`.
 
+### Fixed
+
+- Store tenant schemas are provisioned as their owner rather than through
+  inherited rights (`store/_tenant_provision.py`).
+
 ## [0.68.3] - 2026-11-29
 
 ### Fixed
