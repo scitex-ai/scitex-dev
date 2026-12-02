@@ -64,6 +64,7 @@ JOB_LOG_TARGETS: dict[str, tuple[str, str]] = {
     "scitex-dev-venv-refresh": ("dev", "timer-venv-refresh"),
     "scitex-dev-branch-hygiene": ("dev", "cron-branch-hygiene"),
     "scitex-dev-branch-hygiene-remote": ("dev", "cron-branch-hygiene-remote"),
+    "scitex-dev-pypi-publication-audit": ("dev", "timer-pypi-publication-audit"),
 }
 
 #: Pure shell bodies for the jobs whose body is not a Python entry point —
@@ -198,6 +199,17 @@ JOB_SHELL_BODIES: dict[str, str] = {
     "scitex-dev-host-config-check": (
         "date -u +'== host-config-check %Y-%m-%dT%H:%MZ =='; "
         "scitex-dev ecosystem host-config check || true"
+    ),
+    # Tagged-but-not-on-PyPI alarm (audit 2026-11-29: nine releases tagged
+    # and never published, the oldest for 110 days, and nothing noticed).
+    # Writes cards and mails dev@ itself, so exit 1 ("findings") is the
+    # steady state of a job that did its work and must NOT fail the unit;
+    # exit 2 (a repository could not be audited, or a card or the mail could
+    # not be delivered) MUST, or the alarm goes dark exactly when it breaks.
+    "scitex-dev-pypi-publication-audit": (
+        "date -u +'== pypi-publication-audit %Y-%m-%dT%H:%MZ =='; "
+        "scitex-dev ecosystem audit-pypi-publication --write-cards --notify; "
+        "rc=$?; [ \"$rc\" -le 1 ]"
     ),
 }
 
@@ -575,6 +587,31 @@ def provide_jobs() -> list[JobSpec]:
                 "--execute). Log at "
                 "~/.scitex/dev/runtime/logs/cron-branch-hygiene-remote.log."
             ),
+        ),
+        JobSpec(
+            name="scitex-dev-pypi-publication-audit",
+            kind="timer",
+            schedule="",
+            command=_exec_command("scitex-dev-pypi-publication-audit"),
+            description=(
+                "Daily tag-vs-PyPI alarm for the scitex-ai organisation. Runs "
+                "`scitex-dev ecosystem audit-pypi-publication --write-cards "
+                "--notify`: every repository's highest v* tag is compared with "
+                "PyPI's PEP 691 simple index; a tag missing for more than 24h "
+                "gets one blocked scitex-cards card per (repo, tag) in scope "
+                "org-ci (updated, never duplicated; closed once PyPI has the "
+                "tag) and all findings go out in ONE ops mail (profile `ops`: "
+                "From no-reply@ To dev@). Placed on the control-plane host by "
+                "_placement_provider (one org, one answer). The host provides "
+                "PATH (gh), SCITEX_STORE_DSN and SCITEX_NOTIFICATION_PROFILE_OPS_* "
+                "in ~/.scitex/dev/pypi-publication-audit.env; the unit refuses "
+                "to start without it rather than run deaf. Log at "
+                "~/.scitex/dev/runtime/logs/timer-pypi-publication-audit.log."
+            ),
+            on_boot_sec="15min",
+            on_unit_active_sec="1d",
+            timeout_sec=1_800,
+            environment_file="%h/.scitex/dev/pypi-publication-audit.env",
         ),
         JobSpec(
             name="scitex-dev-freshness-gc",

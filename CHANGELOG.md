@@ -10,6 +10,29 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-12-03
+
+### Added
+
+- `scitex-dev ecosystem audit-pypi-publication`: for every repository of an
+  organisation, compares the highest PEP 440 `v*` tag with PyPI's PEP 691
+  simple index and reports releases tagged for more than 24h but never
+  published (an audit on 2026-11-29 found nine, the oldest unpublished since
+  2026-08). `--json` for the report; `--write-cards` keeps one blocked
+  `org-ci` card per (repo, tag), updated rather than duplicated and closed
+  once PyPI has the tag; `--notify` sends one batched ops notice through the
+  scitex-notification profile `ops` (no-reply@ to dev@). Exceptions (forks,
+  mirrors, dist-name overrides, ignored tags) live in `default_config.yaml`
+  and `~/.scitex/dev/pypi-publication-audit.yaml`. Exit 0 clean, 1 findings,
+  2 audit or delivery failure.
+- Federated daily timer `scitex-dev-pypi-publication-audit`, placed on the
+  control-plane host, reading `~/.scitex/dev/pypi-publication-audit.env`.
+
+### Fixed
+
+- Store tenant schemas are provisioned as their owner rather than through
+  inherited rights (`store/_tenant_provision.py`).
+
 ## [0.68.3] - 2026-11-29
 
 ### Fixed

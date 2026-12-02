@@ -1,0 +1,44 @@
+# Default configuration of `scitex-dev ecosystem audit-pypi-publication`.
+#
+# EXCEPTIONS LIVE HERE, never in code. A host overrides any key with
+# ~/.scitex/dev/pypi-publication-audit.yaml or --config PATH (deep-merged
+# over this file; mappings merge, scalars and lists replace).
+
+org: scitex-ai
+
+# A tag absent from PyPI is a finding only after this many hours: a release
+# workflow normally publishes within minutes, and an hour-old tag may simply
+# still be in its test matrix.
+threshold_hours: 24
+
+# Repositories never audited, with the reason (shown as an info line).
+# Archived repositories and GitHub forks are skipped automatically.
+skip_repos:
+  hermes-agent: "fork of an upstream project; its PyPI name is not ours"
+  scitex-affairs-private-history: "history mirror of scitex-affairs; shares its dist name"
+
+# Repository -> PyPI distribution name, ONLY when pyproject [project].name is
+# not the published name.
+dist_overrides: {}
+
+# Repository -> tags that are known never to be published (e.g. a tag cut by
+# mistake). They are ignored when choosing the latest tag.
+ignore_tags: {}
+
+# One open card per (repository, tag), updated on every run, never duplicated.
+card:
+  id_prefix: pypi-unpublished
+  scope: org-ci
+  project: scitex-hub
+  status: blocked
+  blocker: operator-decision
+  created_by: scitex-dev-pypi-publication-audit
+  assignee: scitex-dev-pypi-publication-audit
+
+# One batched ops mail per run (scitex-notification profile; "ops" is
+# From no-reply@scitex.ai To dev@scitex.ai, configured on the running host).
+notify:
+  profile: ops
+  # The same set of findings is mailed at most once per window, so a manual
+  # re-run does not duplicate the daily mail.
+  dedupe_window_hours: 20

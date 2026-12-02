@@ -18,6 +18,7 @@ from ._cmds import (
     _audit_all,
     _audit_local_state,
     _audit_per_target,
+    _audit_pypi_publication,
     _audit_registry_layout,
     _audit_summary,
     _branch_hygiene,
@@ -108,6 +109,7 @@ def register_ecosystem_commands(main_group):
     _audit_per_target.register(ecosystem)
     _audit_registry_layout.register(ecosystem)
     _audit_local_state.register(ecosystem)
+    _audit_pypi_publication.register(ecosystem)
     _audit_summary.register(ecosystem)
     _audit_all.register(ecosystem)
     _clean.register(ecosystem)
