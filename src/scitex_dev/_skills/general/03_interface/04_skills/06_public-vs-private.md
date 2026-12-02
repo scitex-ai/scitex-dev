@@ -46,8 +46,10 @@ scitex-dev skills audit-layout --root src/.scitex --allow agent-container/.agent
 `install` replaces only symlinks that point into this tree or into an old
 skill home (`~/.scitex/dev/skills/`, `~/.scitex/<pkg>/{,shared/,runtime/}skills/`);
 a real directory or a foreign symlink is reported as a conflict and left
-alone. A managed `~/.scitex/dev/skills/` store is moved aside and kept as
-a deprecated symlink shim for one release.
+alone. For one release `~/.scitex/dev/skills/<skill>` stays a deprecated
+symlink shim into the new tree (a managed old store is moved aside first;
+real entries in an unmanaged one are conflicts). A namespace declared by
+two installed packages goes to the package of that name, and is reported.
 
 `audit-layout` flags **SL-001** (a `SKILL.md` outside
 `skills/<pkg>/{public,private}/<skill>/`) and **SL-002** (a `*-private` or

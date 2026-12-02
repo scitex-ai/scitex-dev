@@ -240,8 +240,9 @@ def plan_legacy_shim(
 
     A scitex-dev managed old store (it carries the projection manifest) is
     moved aside to ``skills.legacy-<timestamp>`` and replaced by a shim
-    directory of symlinks into ``<pkg>/public/``. An unmanaged old store is
-    left untouched and reported.
+    directory of symlinks into ``<pkg>/public/``. In an unmanaged old store
+    (per-package installers left symlinks there) only missing slots and
+    symlinks are pointed at the new tree; real entries are conflicts.
     """
     base = base if base is not None else root.parent
     legacy = legacy_store(base)
@@ -255,13 +256,8 @@ def plan_legacy_shim(
                 "conflict", legacy, None, "legacy store is not a directory; left as is"
             )
         ]
-    if legacy.is_dir() and not (legacy / LEGACY_SHIM_MARKER).is_file():
-        if not (legacy / MANIFEST_NAME).is_file():
-            return [
-                LayoutAction(
-                    "conflict", legacy, None, "unmanaged legacy store; left as is"
-                )
-            ]
+    managed = (legacy / MANIFEST_NAME).is_file()
+    if managed and not (legacy / LEGACY_SHIM_MARKER).is_file():
         backup = legacy.with_name(f"skills.legacy-{time.strftime('%Y%m%dT%H%M%S')}")
         actions.append(
             LayoutAction(

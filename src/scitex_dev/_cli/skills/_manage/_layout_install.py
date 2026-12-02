@@ -35,26 +35,96 @@ from ._projection_finalize import install_result_dict
 LAYOUT_SCHEMA = "scitex-skills-layout/1"
 
 
-def _owners(package, source):
-    """Map owning distribution -> namespaces it will install."""
+def _claims(root: Path):
+    """Assign each declared namespace to one distribution.
+
+    A namespace declared by several distributions (e.g. one package vendoring
+    another's skills) goes to the distribution of the same name; the others
+    skip it. Without such an owner the namespace is skipped by all of them.
+    Either way the collision is reported as a conflict, never fatal.
+    """
+    from ...._core.provider_metadata import read_provider_metadata
+    from ...._ecosystem._skills.installed_providers import _enabled_state
+
+    enabled = _enabled_state()
+    declared: dict[str, set[str]] = {}
+    for item in read_provider_metadata("scitex_dev.skills"):
+        if enabled.get(item.distribution, True):
+            declared.setdefault(item.name, set()).add(item.distribution)
+    keep: dict[str, set[str]] = {}
+    conflicts: list[LayoutAction] = []
+    for name, dists in sorted(declared.items()):
+        if len(dists) == 1:
+            (owner,) = dists
+        else:
+            owner = name if name in dists else None
+        if owner is not None:
+            keep.setdefault(owner, set()).add(name)
+        if len(dists) > 1:
+            detail = f"namespace {name!r} declared by {', '.join(sorted(dists))}; " + (
+                f"installed from {owner}" if owner else "skipped by all"
+            )
+            conflicts.append(
+                (dists, LayoutAction("conflict", root / "*" / PUBLIC / name, None, detail))
+            )
+    return keep, conflicts, frozenset(declared)
+
+
+def _scoped_discovery(owner: str, names: set[str], excluded: frozenset[str]):
+    """Discovery limited to one distribution and the namespaces it keeps."""
+    from ...._ecosystem._skills.installed_providers import (
+        SkillPackages,
+        discover_skill_packages,
+    )
+
+    def discover():
+        found = discover_skill_packages(owner=owner)
+        result = SkillPackages()
+        result.excluded = excluded
+        for name in sorted(names & set(found)):
+            result[name] = found[name]
+            result.owners[name] = owner
+        return result
+
+    return discover
+
+
+def _owners(package, source, root):
+    """Return ({owner: namespaces}, {owner: discover_fn}, conflict actions)."""
     if source == "pypi":
         if package is None:
             raise click.UsageError(
                 "--source pypi needs --package (or an explicit --directory)"
             )
-        return {normalize_distribution_name(package): []}
+        return {normalize_distribution_name(package): []}, {}, []
     from ...._ecosystem._skills.skills import list_skills
 
-    try:
-        listed = list_skills(package=package)
-    except SkillRegistryError as error:
-        raise click.ClickException(str(error)) from error
+    keep, claim_conflicts, declared = _claims(root)
+    wanted = normalize_distribution_name(package) if package else None
+    conflicts = [
+        action
+        for dists, action in claim_conflicts
+        if wanted is None or wanted in dists
+    ]
     owners: dict[str, list[str]] = {}
-    for namespace, entries in sorted(listed.items()):
-        owners.setdefault(entries[0]["owner"], []).append(namespace)
-    if package is not None and not owners:
+    discovery = {}
+    for owner, names in sorted(keep.items()):
+        if wanted is not None and wanted != owner and wanted not in names:
+            continue
+        discover = _scoped_discovery(owner, names, declared - names)
+        try:
+            listed = list_skills(package=owner, _discover_fn=discover)
+        except SkillRegistryError as error:
+            conflicts.append(
+                LayoutAction("conflict", root / short_name(owner), None, str(error))
+            )
+            continue
+        if listed:
+            owners[owner] = sorted(listed)
+            discovery[owner] = discover
+    if wanted is not None and not owners:
         raise click.ClickException(f"no installed skill provider named {package!r}")
-    return owners
+    return owners, discovery, conflicts
 
 
 def _echo_actions(actions: list[LayoutAction], dry_run: bool) -> None:
@@ -86,7 +156,7 @@ def run_layout_install(
     base = scitex_dir()
     root = skills_root(base)
     home = home if home is not None else Path.home()
-    owners = _owners(package, source)
+    owners, discovery, claim_conflicts = _owners(package, source, root)
     targets = {owner: root / short_name(owner) / PUBLIC for owner in owners}
     for target in targets.values():
         _require_untracked_destination(target)
@@ -109,12 +179,13 @@ def run_layout_install(
             source=source,
             link=link,
             force_copy=no_link,
+            _discover_fn=discovery.get(owner),
         )
         packages[owner] = install_result_dict(finalized, exported, target)
         ok = ok and packages[owner]["ok"]
 
     pending = planned if dry_run else ()
-    actions = plan_private(root)
+    actions = list(claim_conflicts) + plan_private(root)
     if harness_links:
         actions += plan_harness_links(root, home, base=base, planned=pending)
     actions += plan_legacy_shim(root, base, planned=pending)

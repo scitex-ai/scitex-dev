@@ -23,7 +23,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   skips the links. `--directory` keeps the flat single-store install.
 - Deprecated for one release: `~/.scitex/dev/skills/`. A managed old store is
   moved to `~/.scitex/dev/skills.legacy-<timestamp>` and replaced by a shim of
-  symlinks into `<pkg>/public/`; `--directory ~/.scitex/dev/skills` warns.
+  symlinks into `<pkg>/public/`; in an unmanaged old store (per-package
+  installer symlinks) missing slots and symlinks are repointed and real
+  entries reported. `--directory ~/.scitex/dev/skills` warns.
+- A skill namespace declared by two installed distributions (e.g. one
+  vendoring another's skills) no longer aborts the layout install: it goes to
+  the distribution of the same name (otherwise to none) and is reported as a
+  conflict. The vendoring distribution's directory scan skips it.
   `--claude-symlink` without `--directory` is ignored with a warning.
 - The managed `~/.scitex/.gitignore` block tracks `skills/*/private/**` and
   ignores `skills/*/public/`, `__pycache__/` and `*.pyc` under `skills/`.

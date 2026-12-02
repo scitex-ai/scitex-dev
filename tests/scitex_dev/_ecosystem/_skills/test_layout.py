@@ -174,19 +174,31 @@ def test_managed_old_store_becomes_shim(home, root):
     ) == (target, True, 1)
 
 
-def test_unmanaged_old_store_is_left_alone(home, root):
+def test_unmanaged_old_store_symlink_is_repointed(home, root, tmp_path):
+    # Arrange
+    target = _skill(root, "io", "public", "scitex-io")
+    legacy = home / ".scitex" / "dev" / "skills"
+    legacy.mkdir(parents=True)
+    (legacy / "scitex-io").symlink_to(tmp_path / "old-source")
+    # Act
+    apply(plan_legacy_shim(root))
+    # Assert
+    assert (legacy / "scitex-io").resolve() == target
+
+
+def test_unmanaged_old_store_real_entry_is_kept(home, root):
     # Arrange
     _skill(root, "io", "public", "scitex-io")
     legacy = home / ".scitex" / "dev" / "skills"
-    (legacy / "mine").mkdir(parents=True)
+    (legacy / "scitex-io").mkdir(parents=True)
     # Act
     actions = plan_legacy_shim(root)
     apply(actions)
     # Assert
-    assert ([a.kind for a in actions], (legacy / "mine").is_dir()) == (
-        ["conflict"],
-        True,
-    )
+    assert (
+        [a.kind for a in actions if a.kind == "conflict"],
+        (legacy / "scitex-io").is_symlink(),
+    ) == (["conflict"], False)
 
 
 def test_missing_old_store_creates_no_shim(home, root):

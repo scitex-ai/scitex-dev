@@ -266,7 +266,7 @@ def list_skills(
                         continue
                     ns_name = sub_dir.name
                     # Skip the package's own name (already handled above)
-                    if ns_name == pkg_name:
+                    if ns_name == pkg_name or ns_name in packages.excluded:
                         continue
                     if (sub_dir / "SKILL.md").exists():
                         extra = _collect_skills_from_dir(sub_dir, version)
