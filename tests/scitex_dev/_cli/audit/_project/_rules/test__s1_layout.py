@@ -1,4 +1,4 @@
-"""Each README rule's slug names what its check actually detects.
+"""Tests for `_s1_layout.py`: each README rule's slug names what its check detects.
 
 The registry once labelled PS-113 (icon footer) `readme-banned-emoji`,
 PS-115 (Part of SciTeX opener) `readme-missing-architecture`, and so on:
