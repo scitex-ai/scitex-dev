@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from ._core.dispatch import (
     docs_click_group,
+    install_package_skills,
     register_docs_subcommand,
     register_skills_subcommand,
     skills_click_group,
@@ -37,6 +38,7 @@ _COMPLETION_EXPORTS = (
 __all__ = [
     *_COMPLETION_EXPORTS,
     "docs_click_group",
+    "install_package_skills",
     "register_docs_subcommand",
     "register_skills_subcommand",
     "skills_click_group",
