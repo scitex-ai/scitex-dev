@@ -87,12 +87,12 @@ class TestRenameConfig:
         config = RenameConfig(pattern="old", replacement="new")
         assert config.create_backup is False
 
-    def test_defaults_match_documented_safe_values_py_in_config_path_includes(self):
+    def test_defaults_have_no_extension_allow_list(self):
         # Arrange
         # Act
         # Assert
         config = RenameConfig(pattern="old", replacement="new")
-        assert "py" in config.path_includes
+        assert config.path_includes == ""
 
     def test_defaults_match_documented_safe_values_pycache___in_config_path_excludes(
         self,
@@ -317,11 +317,11 @@ class TestFiltering:
         config = RenameConfig(pattern="x", replacement="y")
         assert matches_include_extensions(Path("file.txt"), config) is True
 
-    def test_matches_include_extensions_matches_include_extensions_path_file_jpg(self):
+    def test_matches_include_extensions_explicit_list_rejects_jpg(self):
         # Arrange
         # Act
         # Assert
-        config = RenameConfig(pattern="x", replacement="y")
+        config = RenameConfig(pattern="x", replacement="y", path_includes="py,txt")
         assert matches_include_extensions(Path("file.jpg"), config) is False
 
     def test_matches_include_html(self):
@@ -2323,12 +2323,12 @@ class TestFindMatchingFiles:
         names = [f.name for f in files]
         assert "code.py" in names
 
-    def test_respects_extension_filter_image_jpg_not_in_names(self, tmp_path):
+    def test_binary_content_is_not_a_content_match(self, tmp_path):
         # Arrange
         # Act
         # Assert
         (tmp_path / "code.py").write_text("match\n")
-        (tmp_path / "image.jpg").write_text("match\n")
+        (tmp_path / "image.jpg").write_bytes(b"match\x00\xff")
 
         config = RenameConfig(pattern="match", replacement="new")
         files = find_matching_files(str(tmp_path), config, need_content_match=True)

@@ -28,6 +28,23 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `rename-symbols` no longer skips text files silently. Two causes: an
+  extension allow-list (`py,md,yaml,...`) dropped `.service`, `.plist` and
+  suffix-less files, and the ripgrep pre-filter inherited the caller's
+  `RIPGREP_CONFIG_PATH` and ripgrep's defaults, so dot-directories
+  (`.scitex/`, `.agents/`) and gitignored files were searched or not
+  depending on the shell. Files are now selected by path filters and by
+  content (NUL bytes, strict UTF-8); ripgrep runs with
+  `--no-config --hidden --no-ignore --text -e`, and gitignored paths are
+  decided once by `git ls-files --ignored` (left untouched, since
+  `git checkout` could not revert them). Everything not edited is
+  reported in `RenameResult.skipped` (`excluded`, `gitignored`, `unreadable`,
+  `too_large` above `max_file_bytes` = 10 MiB, `binary`, `not_utf8`), counted in
+  `summary["skipped_by_reason"]`, listed under `--json`, and announced by a
+  one-line `warning:` on stderr in `-q` mode. Exclusion names now match only
+  below the rename root (a root under `archive/` is no longer excluded
+  wholesale), `.worktrees` joins the default excludes, and edits keep the
+  file's line endings and are written as UTF-8.
 - `Store()` no longer waits forever for its PostgreSQL schema lock. The
   advisory lock and the additive DDL now run under a transaction-local
   `lock_timeout` (`SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S`, default 15 s, must be
