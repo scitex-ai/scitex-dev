@@ -99,9 +99,10 @@ The §1e auditor should verify:
       group with `list`, `get`, and `install` subcommands. Self-contained
       (no scitex-dev runtime dep) so users can introspect bundled skills
       without discovering the ecosystem-wide tooling first. `list` and
-      `get` accept `--json`; `install` defaults to symlinking
-      `_skills/<pkg>/` → `~/.scitex/dev/skills/<pkg>/` and accepts
-      `--claude-symlink` to also expose at `~/.claude/skills/scitex/`.
+      `get` accept `--json`; `install` defaults to the public side of the one skills root,
+      `~/.scitex/skills/<pkg>/public/` (placement rule:
+      [06_public-vs-private.md](../04_skills/06_public-vs-private.md));
+      `~/.scitex/dev/skills/<pkg>/` is deprecated.
 - [ ] `<cli> completion install` and `<cli> completion status` exist; `completion install` accepts `--shell {bash,zsh,fish}` and `--dry-run`. `completion install` writes a per-binary drop-in file where the shell's completion framework already looks (pattern below) and prints a one-line "open a new shell" message; it NEVER edits a shell rc file. `completion install --dry-run` prints the target drop-in path(s) without modifying the filesystem. `completion status` reports whether the drop-in exists. Legacy `install-shell-completion` / `print-shell-completion` exist only as Phase W aliases (§5 [11_deprecation.md](11_deprecation.md)).
 
 ## How `completion install` installs completion

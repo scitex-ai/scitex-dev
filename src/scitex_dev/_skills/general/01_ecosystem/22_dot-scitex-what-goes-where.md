@@ -22,7 +22,6 @@ Intent: declarative inputs — things the team commits and reviews.
 |---|---|
 | `config.yaml` | Primary config (canonical name — always `config.yaml`, never `<pkg>_config.yaml`) |
 | `cli-audit-dict.yaml` | Per-scope linter custom dict (see `03_interface/02_cli/07_audit-cli.md` §1d) |
-| `shared/skills/<pkg>-private/` | Private skill bundle (see `03_interface/04_skills/06_public-vs-private.md`) |
 | `runtime/.gitkeep` | Marker so the runtime dir exists in fresh clones |
 | `runtime/README.md` | One-paragraph notice explaining why `runtime/` is empty |
 

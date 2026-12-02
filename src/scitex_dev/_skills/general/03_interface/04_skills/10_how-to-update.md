@@ -26,7 +26,8 @@ After editing, install the exported copies into the skills store:
 scitex-dev skills install --package <pkg>
 ```
 
-> `install` is the public export verb (default dest `~/.scitex/dev/skills/`).
+> `install` is the public export verb (default: `~/.scitex/skills/<pkg>/public/`, see
+> [06_public-vs-private.md](06_public-vs-private.md)).
 > The older `scitex-dev skills export` is a deprecated, hidden alias — same
 > behaviour, different default destination. Prefer `install`.
 

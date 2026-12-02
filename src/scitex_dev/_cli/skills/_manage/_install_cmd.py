@@ -38,16 +38,27 @@ def register(skills):
             summary="Install skills from installed/PyPI packages into DEST.",
             description=(
                 (
-                    "Default DEST is ~/.scitex/dev/skills/ — the canonical "
-                    "store. Its resolved destination must be outside Git "
-                    "checkouts, including symlinked dotfile trees. Use "
-                    "--directory for an external agent-readable destination; "
+                    "Without --directory, builds the one-root layout "
+                    "~/.scitex/skills/<pkg>/{public,private}/<skill>/: public "
+                    "skills are installed into <pkg>/public/ (generated, "
+                    "untracked), private skills already under <pkg>/private/ "
+                    "are reported, and every skill is symlinked into "
+                    "~/.claude/skills/ and ~/.codex/skills/. Only symlinks it "
+                    "owns or that point into old skill homes are replaced; "
+                    "anything else is reported as a conflict. A managed "
+                    "~/.scitex/dev/skills/ store becomes a deprecated shim. "
+                    "--directory keeps the flat single-store install; "
                     "--package limits the owning distribution."
                 ),
             ),
             examples=(
                 Example(
-                    "{prog} dev skills install", "Install to ~/.scitex/dev/skills/."
+                    "{prog} dev skills install",
+                    "Build ~/.scitex/skills/<pkg>/{public,private}/ + harness links.",
+                ),
+                Example(
+                    "{prog} dev skills install --dry-run",
+                    "Print the planned installs and links; change nothing.",
                 ),
                 Example(
                     "{prog} dev skills install --directory /tmp/skills --package scitex-writer",
@@ -70,10 +81,10 @@ def register(skills):
         type=click.Path(),
         default=None,
         help=(
-            "Target directory. Default: ~/.scitex/dev/skills/ — the "
-            "canonical store. --dest remains a compatible alias. "
-            "Its real path must be outside Git checkouts and readable "
-            "by your agent or tools."
+            "Flat target directory instead of the default "
+            "~/.scitex/skills/<pkg>/public/ layout. --dest remains a "
+            "compatible alias. Its real path must be outside Git checkouts "
+            "and readable by your agent or tools."
         ),
     )
     @click.option("--package", default=None, help="Install only this package.")
@@ -102,8 +113,13 @@ def register(skills):
     @click.option(
         "--claude-symlink",
         is_flag=True,
-        help="After install, ensure ~/.claude/skills/scitex → DEST (idempotent). "
-        "For Claude Code consumers; does not affect the source of truth at DEST.",
+        help="With --directory: ensure ~/.claude/skills/scitex → DEST. "
+        "Deprecated without --directory (harness links replace it).",
+    )
+    @click.option(
+        "--no-harness-links",
+        is_flag=True,
+        help="Layout install only: skip ~/.claude/skills and ~/.codex/skills links.",
     )
     @click.option("--dry-run", is_flag=True, help="Preview without copying.")
     @click.option("--json", "as_json", is_flag=True, help="Output as JSON.")
@@ -121,6 +137,7 @@ def register(skills):
         link,
         no_link,
         claude_symlink,
+        no_harness_links,
         dry_run,
         as_json,
         yes,
@@ -128,18 +145,45 @@ def register(skills):
         del yes  # accepted for §2 compliance; install honours --dry-run for preview
         from pathlib import Path
 
+        from ...._ecosystem._skills.layout import warn_legacy_store_read
         from ...._ecosystem._skills.skills import list_skills
         from ...._ecosystem._skills.transaction import install_projection
+        from ._layout_install import run_layout_install
 
-        # DATA/STATE is user-canonical and never project-shadowed.
-        target = Path(dest) if dest else _default_skills_destination()
+        if link and no_link:
+            raise click.UsageError("--link and --no-link cannot be combined")
+        if dest is None:
+            if claude_symlink:
+                _logger.warning(
+                    "--claude-symlink is deprecated without --directory; "
+                    "each skill is linked into ~/.claude/skills/ instead"
+                )
+            code = run_layout_install(
+                package=package,
+                source=source,
+                clean=clean,
+                link=link,
+                no_link=no_link,
+                dry_run=dry_run,
+                as_json=as_json,
+                harness_links=not no_harness_links,
+            )
+            click.get_current_context().exit(code)
+            return
+
+        target = Path(dest)
+        if target.expanduser().absolute() == _default_skills_destination().absolute():
+            warn_legacy_store_read(target)
+            _logger.warning(
+                "%s is the deprecated flat skills store; run "
+                "`scitex-dev skills install` without --directory",
+                target,
+            )
         _require_external_destination(target)
         claude_link = Path.home() / ".claude" / "skills" / "scitex"
         if claude_symlink:
             _require_symlink_slot(claude_link)
 
-        if link and no_link:
-            raise click.UsageError("--link and --no-link cannot be combined")
         if dry_run and source == "pypi":
             if as_json:
                 click.echo(

@@ -29,8 +29,8 @@ Use each leaf's actual `--help` for its Python/MCP catalog commands. Leaf CLI
 paths and catalog JSON envelopes are not yet identical. The central
 `dev skills list --package <distribution> --json` route discovers registered
 installed skills even when a leaf has no `dev skills` subgroup. Installation
-uses `~/.scitex/dev/skills/`; the optional Claude projection makes that store
-visible to that harness. A dry run does not install or prove client discovery.
+writes `~/.scitex/skills/<pkg>/public/` and links each skill into the
+harness skill directories (`general/03_interface/04_skills/06_public-vs-private.md`). A dry run does not install or prove client discovery.
 
 ## Inspect the requested checkout
 
