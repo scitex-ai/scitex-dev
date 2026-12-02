@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Postgres dialect — the advanced backend.
 
 Use it when a store outgrows one file: several hosts writing concurrently
@@ -17,8 +16,10 @@ ever saw one.
 
 from __future__ import annotations
 
+import math
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from typing import Any, Final, Iterator, Sequence
+from typing import Any, Final
 
 from .._errors import DialectUnavailableError, StoreTargetError
 from .._policy import FieldKind, Schema
@@ -46,52 +47,26 @@ _UDT_KINDS: Final[dict[str, FieldKind]] = {
 }
 
 
+# The open-time bounds live in ._postgres_bounds; re-exported here because
+# callers and tests import them from this module.
+from ._postgres_bounds import (
+    OPEN_TIMEOUT_ENV,
+    SCHEMA_LOCK_TIMEOUT_ENV,
+    schema_lock_timeout_ms,
+    store_open_timeout_s,
+)
+from ._postgres_bounds import (
+    blocking_detail as _blocking_detail,
+)
+from ._postgres_bounds import (
+    is_lock_timeout as _is_lock_timeout,
+)
+from ._postgres_bounds import (
+    open_deadline as _open_deadline,
+)
 
-#: Env var: seconds Store construction may wait for its schema/DDL locks.
-SCHEMA_LOCK_TIMEOUT_ENV = "SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S"
-_DEFAULT_SCHEMA_LOCK_TIMEOUT_S = 15.0
-
-
-def schema_lock_timeout_ms() -> int:
-    """:data:`SCHEMA_LOCK_TIMEOUT_ENV` in ms (default 15 s; must be > 0).
-
-    Zero would mean "wait forever" to PostgreSQL, which is exactly what this
-    bound exists to rule out, so it is refused rather than honoured.
-    """
-    import os
-
-    raw = os.environ.get(SCHEMA_LOCK_TIMEOUT_ENV, "").strip()
-    seconds = float(raw) if raw else _DEFAULT_SCHEMA_LOCK_TIMEOUT_S
-    if not seconds > 0:
-        raise ValueError(f"{SCHEMA_LOCK_TIMEOUT_ENV} must be > 0 seconds, got {raw!r}")
-    return max(1, int(seconds * 1000))
-
-
-def _is_lock_timeout(exc: BaseException) -> bool:
-    try:
-        from psycopg.errors import LockNotAvailable
-    except ImportError:  # pragma: no cover - connect() already needed psycopg
-        return False
-    return isinstance(exc, LockNotAvailable)
-
-
-def _blocking_detail(connection) -> str:
-    """Best-effort: which backends hold the locks this session waited on."""
-    try:
-        row = connection.execute(
-            "SELECT string_agg(pid::text || ' ' || coalesce(state, '?') || ' '"
-            " || coalesce(left(query, 60), ''), '; ')"
-            " FROM pg_stat_activity WHERE pid <> pg_backend_pid()"
-            " AND datname = current_database()"
-            " AND (state = 'idle in transaction' OR wait_event_type = 'Lock'"
-            "      OR backend_xid IS NOT NULL)"
-        ).fetchone()
-        value = row[0] if row is not None and not isinstance(row, dict) else (
-            next(iter(row.values())) if row else None
-        )
-        return f"candidate holders: {value}" if value else "no holder visible"
-    except Exception as exc:  # diagnostics must never mask the timeout
-        return f"holders not queryable: {type(exc).__name__}"
+#: libpq's own floor: connect_timeout below 2 s is treated as 2 s.
+_MIN_CONNECT_TIMEOUT_S = 2
 
 
 class PostgresDialect(Dialect):
@@ -99,12 +74,13 @@ class PostgresDialect(Dialect):
 
     backend = Backend.POSTGRES
 
-    def connect(self, target: StoreTarget) -> Any:
-        """Open a psycopg connection to ``target``'s DSN."""
+    def connect(self, target: StoreTarget, *, timeout: float | None = None) -> Any:
+        """Open a psycopg connection to ``target``'s DSN within ``timeout`` s.
+
+        ``timeout`` defaults to the open deadline (:func:`store_open_timeout_s`).
+        """
         if target.backend is not Backend.POSTGRES:  # pragma: no cover
-            raise StoreTargetError(
-                f"PostgresDialect received {target.describe()}."
-            )
+            raise StoreTargetError(f"PostgresDialect received {target.describe()}.")
         try:
             import psycopg
             from psycopg.rows import dict_row
@@ -134,8 +110,16 @@ class PostgresDialect(Dialect):
             # (e.g. record["id"]), so a plain tuple from psycopg is a crash.
             # dict_row makes psycopg return a dict keyed by column name,
             # which is the contract every dialect owes the codec.
+            # A connect that never completes (a dropped SYN, a server stuck in
+            # startup) is part of the open and must be bounded too; a DSN that
+            # states its own connect_timeout keeps it.
+            extra: dict = {}
+            if "connect_timeout" not in target.dsn:
+                extra["connect_timeout"] = max(
+                    _MIN_CONNECT_TIMEOUT_S, math.ceil(store_open_timeout_s(timeout))
+                )
             connection = psycopg.connect(
-                target.dsn, autocommit=True, row_factory=dict_row
+                target.dsn, autocommit=True, row_factory=dict_row, **extra
             )
         except Exception as exc:
             raise StoreTargetError(
@@ -196,7 +180,7 @@ class PostgresDialect(Dialect):
             "ORDER BY ordinal_position"
         )
 
-    def physical_kind(self, definition: Any) -> "FieldKind | None":
+    def physical_kind(self, definition: Any) -> FieldKind | None:
         """Classify PostgreSQL's stable underlying type name."""
         return _UDT_KINDS.get(str(definition["udt_name"]))
 
@@ -218,9 +202,7 @@ class PostgresDialect(Dialect):
         """``INSERT ... ON CONFLICT (key) DO UPDATE``."""
         column_list = ", ".join(self.quote(c) for c in columns)
         updates = ", ".join(
-            f"{self.quote(c)} = EXCLUDED.{self.quote(c)}"
-            for c in columns
-            if c != key
+            f"{self.quote(c)} = EXCLUDED.{self.quote(c)}" for c in columns if c != key
         )
         return (
             f"INSERT INTO {self.quote(table)} ({column_list}) "
@@ -468,10 +450,17 @@ class PostgresDialect(Dialect):
                 "if a legitimate migration needs longer."
             ) from exc
 
+    def open_deadline(
+        self, connection: Any, schema: Schema, seconds: float
+    ) -> Iterator[None]:
+        """Cancel the open's running statement at ``seconds``; see ._postgres_bounds."""
+        return _open_deadline(connection, schema.name, seconds)
+
     def to_db_bool(self, value: bool) -> Any:
         return bool(value)
 
     def from_db_bool(self, value: Any) -> bool:
         return bool(value)
+
 
 # EOF

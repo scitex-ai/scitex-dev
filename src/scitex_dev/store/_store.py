@@ -50,6 +50,7 @@ from ._hlc import HLC, HybridLogicalClock
 from ._identity_state import IdentityState
 from ._merge import MergeConflict
 from ._oplog import OpEntry, OpKind
+from ._open import SchemaOpening
 from ._peer_state import PeerState
 from ._policy import FieldRole, Schema, WriterPolicy
 from ._read_door import ReadDoor
@@ -93,7 +94,7 @@ class PutResult:
     conflicts: tuple[MergeConflict, ...] = ()
 
 
-class Store(SchemaEvolution, PeerState, IdentityState, ReadDoor):
+class Store(SchemaOpening, SchemaEvolution, PeerState, IdentityState, ReadDoor):
     """An open store: one schema, one backend, one node identity.
 
     Two identities, and they answer different questions. ``node`` is who is
@@ -113,6 +114,7 @@ class Store(SchemaEvolution, PeerState, IdentityState, ReadDoor):
         actor: str = "",
         clock: "HybridLogicalClock | None" = None,
         dialect: "Dialect | None" = None,
+        open_timeout: "float | None" = None,
     ) -> None:
         if not node:
             raise StoreError(
@@ -130,55 +132,9 @@ class Store(SchemaEvolution, PeerState, IdentityState, ReadDoor):
         self.codec = RowCodec(schema, self.dialect)
         self._lock = threading.RLock()
         self._batch_depth = 0
-        self._connection = self.dialect.connect(target)
-        # Under the dialect's schema lock: CREATE TABLE IF NOT EXISTS is not
-        # concurrency-safe on Postgres, and neither is the additive ALTER —
-        # see Dialect.schema_lock. Eight agents constructing a Store for one
-        # schema at once is a normal relaunch, not an edge case.
-        try:
-            with self.dialect.schema_lock(self._connection, schema):
-                rows_table = self.dialect.rows_table(schema)
-                rows_exist = bool(
-                    self._first_column_values(self.dialect.columns_sql(rows_table))
-                )
-                schema_objects_missing = self._schema_objects_missing(schema)
-                if target.backend.value == "postgres":
-                    from ._provision import managed_store_needs_provisioning
-
-                    if managed_store_needs_provisioning(
-                        self._connection,
-                        self.dialect,
-                        schema,
-                        rows_exist=rows_exist,
-                        schema_objects_missing=schema_objects_missing,
-                    ):
-                        from ._errors import StoreProvisionError
-
-                        raise StoreProvisionError(
-                            f"Store {schema.name!r} needs PostgreSQL DDL, but this "
-                            "database declares the managed scitex_store_owner / "
-                            "scitex_rw contract. Application Store() calls must not "
-                            "create or repair shared tables under their login role. "
-                            "Run provision_store_acl(target, schema) through the "
-                            "authorized migration identity, then retry Store()."
-                        )
-                # On a deployed store, package fields precede index repair:
-                # create_sql may include an index for a newly declared field.
-                if rows_exist:
-                    self.schema_evolution = self._ensure_declared_fields_locked()
-                # IF NOT EXISTS still requires ownership on PostgreSQL. Probe
-                # first so a DML-only role can open a complete existing store.
-                if schema_objects_missing:
-                    for statement in self.dialect.create_sql(schema):
-                        self._connection.execute(statement)
-                self._apply_additive_migrations(schema)
-                if not rows_exist:
-                    self.schema_evolution = self._ensure_declared_fields_locked()
-        except BaseException:
-            # An explicit schema refusal is a normal launch-gate result. It
-            # must not leave one server connection behind per retry.
-            self._connection.close()
-            raise
+        # Connect + schema setup, bounded as a whole by the open deadline;
+        # a current store takes the lock-free fast path (see ._open).
+        self._connect_and_open(target, schema, open_timeout)
 
     def ensure_declared_fields(self) -> SchemaEvolutionResult:
         """Physically ensure every safely-additive field in ``schema`` exists.
