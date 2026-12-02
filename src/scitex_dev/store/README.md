@@ -39,6 +39,7 @@ absent from another store."**
 | `_apply.py` | the fold local writes and replay SHARE |
 | `_guards.py` | record keys, the optimistic lock, ownership checks |
 | `_store.py` | `Store` — the write door, the batch, the oplog append |
+| `_open.py` | how `Store()` opens: the bounded open, the lock-free fast path, the locked migration |
 | `_provision.py` | privileged owner/default-ACL migration and read-only validation |
 | `_read_door.py` | `ReadDoor` — `get` / `rows` / `search` / `count` / `tally` |
 | `_query.py` | `Query`, `eq`/`gte`/`contains`/… — the search vocabulary |
@@ -79,6 +80,18 @@ Postgres instances that both answered to one `store_uuid` on 2026-08-11 —
 scitex-dev is a leaf here too: its own store (the status exchange ledger)
 is merged through an INTERNAL provider, never an entry point, so discovery
 never walks this package's metadata to find this package.
+
+## Opening a store never hangs
+
+`Store()` runs its whole open (connect, catalogue probes, advisory lock,
+DDL) under an open deadline: `Store(open_timeout=)`, else
+`SCITEX_STORE_OPEN_TIMEOUT_S`, default 60 s. When it expires, the running
+statement is cancelled on the server and `StoreOpenTimeoutError` is raised.
+`lock_timeout` (`SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S`, 15 s) only bounds lock
+waits, so it cannot do this on its own. A store that is already current
+opens with read-only probes and takes no advisory lock, so an open never
+queues behind a migrator. A caller on a hot path, such as a save hook,
+passes a short `open_timeout` and fails open.
 
 ## PostgreSQL ownership is a deployment boundary
 

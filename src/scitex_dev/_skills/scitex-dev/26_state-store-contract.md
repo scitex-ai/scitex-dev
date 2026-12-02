@@ -82,14 +82,6 @@ merely slow. **A system that hangs is claiming "still working" without
 having checked.** Failing loudly at 90s converts an invisible stall into
 an error someone can act on.
 
-The client side carries its own bound, because `lock_timeout` covers lock
-waits only. `Store()` runs its whole open (connect, catalogue probes,
-advisory lock, DDL) under an **open deadline** — `Store(open_timeout=)`,
-else `SCITEX_STORE_OPEN_TIMEOUT_S`, default 60 s — and cancels the running
-statement when it expires (`StoreOpenTimeoutError`). A store that is
-already current opens without the advisory lock at all. A caller on a hot
-path (a save hook) passes a short `open_timeout` and fails open.
-
 ## §2. ACL — who may read and write
 
 ACL is defined **in the store, against the identity of file 27** — not by
