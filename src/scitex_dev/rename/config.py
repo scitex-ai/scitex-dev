@@ -25,11 +25,15 @@ class RenameConfig:
     scope: str = ""  # Glob pattern for file names (e.g., "README.md", "*.py")
     recursive: bool = True  # Recurse into subdirectories
     # PATH-level filtering
-    path_includes: str = (
-        "py,txt,sh,md,yaml,toml,cfg,ini,json,html,css,ts,js,tsx,jsx,scss,less,svg,xml"
+    # Optional extension allow-list; empty = every file. Text vs binary is
+    # decided by content (NUL bytes, UTF-8), not by extension.
+    path_includes: str = ""
+    path_excludes: str = (
+        "__pycache__,staticfiles,node_modules,.git,venv,.venv,.worktrees"
     )
-    path_excludes: str = "__pycache__,staticfiles,node_modules,.git,venv,.venv"
     path_must_excludes: str = ".old,old,legacy,archive,backup,.backup,migrations"
+    # Files larger than this are not inspected; they are reported as skipped.
+    max_file_bytes: int = 10 * 1024 * 1024
     # SRC-level filtering
     src_excludes: str = "db_table=,related_name=,table=,name=,old_name=,new_name="
     src_must_excludes: str = ""
@@ -54,6 +58,9 @@ class RenameResult:
     summary: dict[str, Any]
     collisions: list[dict[str, Any]] = field(default_factory=list)
     permission_errors: list[dict[str, str]] = field(default_factory=list)
+    # Paths not edited and why: excluded / unreadable / too_large / binary /
+    # not_utf8. Never silent: counts are also in summary["skipped_by_reason"].
+    skipped: list[dict[str, str]] = field(default_factory=list)
     error: str | None = None
 
 

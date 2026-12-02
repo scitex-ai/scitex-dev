@@ -38,11 +38,12 @@ def _sudo_run(cmd: list[str], input_data: bytes | None = None) -> None:
 def write_text(
     path: Path, content: str, use_sudo: bool = False, *, runner=None
 ) -> None:
-    """Write text to file, optionally via sudo."""
+    """Write text to file as UTF-8 without newline translation, optionally via sudo."""
+    data = content.encode("utf-8")
     if not use_sudo:
-        path.write_text(content)
+        path.write_bytes(data)
         return
-    (runner or _sudo_run)(["tee", str(path)], input_data=content.encode())
+    (runner or _sudo_run)(["tee", str(path)], input_data=data)
 
 
 def rename_path(src: Path, dst: Path, use_sudo: bool = False, *, runner=None) -> None:
