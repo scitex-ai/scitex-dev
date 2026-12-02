@@ -38,6 +38,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `scitex_dev.cli.install_package_skills(package, *, link, no_link, dry_run,
+  as_json, harness_links)`: the layout install for one distribution, returning
+  the exit code. A package's own `<pkg> skills install` calls it instead of
+  writing to `~/.scitex/dev/skills/` itself.
+
 - `scitex-dev skills audit-layout [--root DIR] [--allow PATH]... [--personal NAME]...`:
   SL-001 flags a `SKILL.md` outside `skills/<pkg>/{public,private}/<skill>/`,
   SL-002 flags a `*-private` or personal skill on a `public/` side. Exit 1 on
