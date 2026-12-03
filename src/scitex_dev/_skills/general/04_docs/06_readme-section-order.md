@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] README Standard Section Order
-  [DETAILS] The canonical top-to-bottom section order for every SciTeX package README — H1, logo, tagline, quick links, badges, Problem/Solution, Quick Start, Installation, How it works / Architecture, N Interfaces, Lint Rules, Claude Code hook, Part of SciTeX, and the required first-paragraph blockquote plus optional umbrella-synergy snippet. Use when scaffolding a new README or checking section ordering.
+  [DETAILS] The canonical top-to-bottom section order for every SciTeX package README — H1, logo, tagline, quick links, badges, Problem/Solution, Quick Start, Installation, How it works / Architecture, N Interfaces, Lint Rules, Claude Code hook, SciTeX Ecosystem (mermaid diagram of related packages, PS-184), Part of SciTeX with its required opener and Four Freedoms blockquote. Use when scaffolding a new README or checking section ordering.
 tags: [scitex-general-docs-readme]
 ---
 
@@ -31,8 +31,8 @@ identity (logo + tagline + install link) → CI status (badges) → content.
 ## Quick Start                          ← top-level, tight runnable demo
 ## Installation                         ← one `uv pip install pkg[all]` line
 ## How it works (or `## Architecture`)  ← subsections explaining design;
-                                          one diagram total is enough
-                                          (see PS-141 / PS-142 below)
+                                          one diagram here is enough
+                                          (PS-141 / PS-142)
 ## <N> Interfaces (Python · CLI · MCP · Skills · HTTP optional)
   ← All four interface blocks MAY be collapsed `<details>` — no longer
     required to have at least one `<details open>` (PS-131 relaxed).
@@ -40,39 +40,16 @@ identity (logo + tagline + install link) → CI status (badges) → content.
     and drifts).
 ## Lint Rules (if applicable)
 ## Claude Code Integration as a Hook (if applicable)
+## SciTeX Ecosystem                     ← required (PS-184): mermaid diagram
+                                          of the 2-5 closely related packages
 ## Part of SciTeX
 
-**Required first paragraph** (one standardized line):
+**Required first sentence** (PS-115):
 
-> `<package>` is part of [**SciTeX**](https://scitex.ai). Install via
-> the umbrella with `pip install scitex[<extra>]` to use as
-> `scitex.<module>` (Python) or `scitex <subcommand> ...` (CLI).
+`<package>` is part of [**SciTeX**](https://scitex.ai).
 
-Replace `<package>`, `<extra>`, `<module>`, `<subcommand>` per package.
-Do NOT use the older `> **SciTeX users**: ...` blockquote form (drifts;
-inconsistent across the ecosystem).
+Do NOT use the older `> **SciTeX users**: ...` blockquote form (PS-119).
 
-[Optional `import scitex` snippet — ONLY include if it demonstrates
- **synergy via the umbrella**: an advantage you only get when combined
- with OTHER scitex packages through `import scitex`. Concretely, the
- snippet must touch at least TWO scitex modules and the combination must
- produce a meaningful result the standalone package cannot.
-
- Examples of valid synergy:
-   import scitex as stx
-   data = stx.io.load("session.npy")          # scitex-io
-   fig, ax = stx.plt.subplots()               # scitex-plt
-   ax.plot(data)
-   stx.io.save(fig, "out.png")                # plt → io round-trip
-
- NOT synergy (skip the snippet entirely):
-   import scitex
-   scitex.ssh.setup(2222, ...)                # same call as scitex_ssh.setup
-                                              # — different alias, no benefit
-
- If your package has no umbrella synergy yet, omit the snippet and ship
- only the Four Freedoms blockquote. Don't fabricate a single-module
- example just to fill the section.]
 [Four Freedoms blockquote — always present]
 
 ---
@@ -80,3 +57,29 @@ inconsistent across the ecosystem).
 [Centered SciTeX icon footer]
 
 ```
+
+## `## SciTeX Ecosystem` (required, PS-184)
+
+Shows how this package relates to the packages it is most often used with.
+Keep it small: one mermaid flowchart, this package highlighted, 2-5
+neighbours, each edge labelled with what crosses it (a contract, a file, a
+call). Below the diagram, one bullet per neighbour saying who owns what.
+State the dependency direction honestly; "no import" is worth saying when a
+boundary is deliberate.
+
+````markdown
+## SciTeX Ecosystem
+
+```mermaid
+flowchart LR
+    writer["scitex-writer"] -->|manuscript PDF| this["<b>this package</b>"]
+    this -->|report JSON| viewer["scitex-viewer"]
+```
+
+- **scitex-writer** owns the manuscript; this package only reads its PDF.
+- **scitex-viewer** renders the report; it does not import this package.
+````
+
+An `import scitex as stx` snippet belongs here only when it shows real
+synergy: at least two SciTeX modules combined for a result neither gives
+alone. Otherwise omit it.
