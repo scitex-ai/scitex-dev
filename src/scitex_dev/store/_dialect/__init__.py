@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """The dialect layer — one interface, one backend, no leakage.
 
 Callers of :mod:`scitex_dev.store` never write SQL and never learn how the
@@ -41,8 +40,9 @@ survives someone adding a "cleanup" helper later.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Iterable, Sequence
 from contextlib import AbstractContextManager, nullcontext
-from typing import Any, Final, Iterable, Sequence
+from typing import Any, Final
 
 from .._errors import DialectUnavailableError
 from .._policy import FieldKind, Schema
@@ -50,9 +50,9 @@ from .._target import Backend, StoreTarget
 
 __all__ = [
     "CURSOR_COLUMNS",
-    "Dialect",
     "OPLOG_COLUMNS",
     "SYSTEM_COLUMNS",
+    "Dialect",
     "get_dialect",
 ]
 
@@ -172,9 +172,7 @@ class Dialect(ABC):
         """
         return []
 
-    def insert_ignore_sql(
-        self, table: str, columns: Sequence[str], key: str
-    ) -> str:
+    def insert_ignore_sql(self, table: str, columns: Sequence[str], key: str) -> str:
         """An INSERT that does NOTHING on primary-key conflict.
 
         Both backends spell this the same way, so it is concrete here rather
@@ -258,7 +256,9 @@ class Dialect(ABC):
         table that does not exist — return no rows instead.
         """
 
-    def add_column_sql(self, table: str, column: str, coltype: str, default: str) -> str:
+    def add_column_sql(
+        self, table: str, column: str, coltype: str, default: str
+    ) -> str:
         """DDL adding one column. Only ever called when it is absent.
 
         No ``IF NOT EXISTS``: the caller has already established absence by
@@ -273,8 +273,7 @@ class Dialect(ABC):
     def add_nullable_column_sql(self, table: str, column: str, coltype: str) -> str:
         """DDL adding one nullable column established absent by observation."""
         return (
-            f"ALTER TABLE {self.quote(table)} ADD COLUMN "
-            f"{self.quote(column)} {coltype}"
+            f"ALTER TABLE {self.quote(table)} ADD COLUMN {self.quote(column)} {coltype}"
         )
 
     def column_definitions_sql(self, table: str) -> str:
@@ -289,7 +288,7 @@ class Dialect(ABC):
             "definitions, so declared fields cannot be evolved safely."
         )
 
-    def physical_kind(self, definition: Any) -> "FieldKind | None":
+    def physical_kind(self, definition: Any) -> FieldKind | None:
         """Map one row from :meth:`column_definitions_sql` to a FieldKind."""
         raise DialectUnavailableError(
             f"The {self.backend.value} dialect cannot classify physical column "
@@ -388,7 +387,9 @@ class Dialect(ABC):
             (oplog + "_record_idx", oplog, "record"),
             (rows + "_hidden_idx", rows, "_hidden"),
         ]
-        specs.extend((f"{rows}_{name}_idx", rows, name) for name in schema.indexed_fields)
+        specs.extend(
+            (f"{rows}_{name}_idx", rows, name) for name in schema.indexed_fields
+        )
         return specs
 
     def schema_tables(self, schema: Schema) -> list[str]:
@@ -446,6 +447,20 @@ class Dialect(ABC):
         """
         return nullcontext()
 
+    def open_deadline(
+        self, connection: Any, schema: Schema, seconds: float
+    ) -> AbstractContextManager[None]:
+        """Bound EVERYTHING Store construction does on ``connection``.
+
+        A per-lock bound (:meth:`schema_lock`) is not a bound on the open: a
+        statement can be slow without waiting on any lock, and several bounded
+        waits add up. The Postgres dialect cancels the running statement when
+        ``seconds`` elapse and raises
+        :class:`~.._errors.StoreOpenTimeoutError`. The base answer bounds
+        nothing, which is only correct for a backend with no remote server.
+        """
+        return nullcontext()
+
     def to_db_bool(self, value: bool) -> Any:
         """Render a Python bool for this backend."""
         return 1 if value else 0
@@ -455,7 +470,7 @@ class Dialect(ABC):
         return bool(value)
 
 
-def get_dialect(backend: "Backend | str") -> Dialect:
+def get_dialect(backend: Backend | str) -> Dialect:
     """Return the dialect for ``backend``.
 
     Raises :class:`~.._errors.DialectUnavailableError` when the backend is
@@ -467,13 +482,13 @@ def get_dialect(backend: "Backend | str") -> Dialect:
 
         return PostgresDialect()
     raise DialectUnavailableError(  # pragma: no cover - Backend() guards this
-        f"No dialect for backend {resolved!r}. Known: "
-        f"{[b.value for b in Backend]}."
+        f"No dialect for backend {resolved!r}. Known: {[b.value for b in Backend]}."
     )
 
 
 def iter_dialects() -> Iterable[Backend]:
     """The backends this layer can name (not necessarily installed)."""
     return tuple(Backend)
+
 
 # EOF

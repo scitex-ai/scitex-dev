@@ -10,6 +10,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `Store()` can no longer hang. Opening a store is bounded as a whole by an
+  open deadline (`Store(open_timeout=)`, else `SCITEX_STORE_OPEN_TIMEOUT_S`,
+  default 60 s): connect gets a `connect_timeout`, and the statement running
+  when the deadline expires is cancelled on the server, raising the new
+  `StoreOpenTimeoutError`. The 15 s `lock_timeout` bounded lock waits only;
+  scitex-python CI (2026-12-02) still held `stx.io.save` for 60 s inside one
+  setup DDL statement of scitex-clew's store.
+- A store whose tables, indexes, declared fields and additive columns are all
+  present now opens on a read-only fast path: no transaction, no advisory
+  lock, no DDL. Steady-state opens no longer queue behind a session that is
+  migrating the same store.
+
 ### Changed
 
 - `scitex-dev skills install` (without `--directory`) now builds the one-root
