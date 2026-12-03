@@ -12,6 +12,9 @@ class SkillPackages(dict):
     def __init__(self):
         super().__init__()
         self.owners: dict[str, str] = {}
+        #: Namespaces another distribution declares; never picked up by the
+        #: directory scan of extra ``_skills/<name>/`` namespaces.
+        self.excluded: frozenset[str] = frozenset()
 
 
 def discover_skill_packages(*, package=None, owner=None, path=None) -> dict[str, str]:
@@ -71,6 +74,7 @@ def enabled_skill_packages(packages: dict[str, str]) -> dict[str, str]:
     """Apply config.yaml then the higher-precedence machine-managed knobs."""
     enabled = _enabled_state()
     result = SkillPackages()
+    result.excluded = getattr(packages, "excluded", frozenset())
     owners = getattr(packages, "owners", {})
     for name, module in packages.items():
         owner = owners.get(name, name)

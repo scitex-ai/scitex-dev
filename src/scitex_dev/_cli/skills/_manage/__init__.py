@@ -11,6 +11,7 @@ same import shape as the former module.
 """
 
 from ...._ecosystem.help_spec import CliHelp, SpecGroup
+from ._audit_layout_cmd import register as _register_audit_layout
 from ._expand_tags_cmd import register as _register_expand_tags
 from ._explain_self_cmd import register as _register_explain_self
 from ._get_cmd import register as _register_get
@@ -43,6 +44,7 @@ def register_skills_commands(main_group):
     _register_explain_self(skills)
     _register_expand_tags(skills)
     _register_knob(skills)
+    _register_audit_layout(skills)
 
     return skills
 

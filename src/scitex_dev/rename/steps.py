@@ -64,23 +64,29 @@ def _count(text: str, config: RenameConfig) -> int:
     return text.count(config.pattern)
 
 
-def rename_file_contents(config: RenameConfig, directory: str) -> list[dict[str, Any]]:
+def rename_file_contents(
+    config: RenameConfig,
+    directory: str,
+    files: list[Path] | None = None,
+) -> list[dict[str, Any]]:
     """Step 0: Replace pattern in file contents.
 
     When regex=True, operates on the whole file content (supports multiline
     patterns with re.DOTALL). When regex=False, operates line-by-line with
     Django-safe and SRC-level protection.
+
+    ``files`` is the UTF-8 text file list from ``scan_content``; it is
+    computed here when omitted. Content is decoded strictly and written back
+    with its original line endings, so no byte outside a match changes.
     """
-    files = find_matching_files(directory, config, need_content_match=True)
+    if files is None:
+        files = find_matching_files(directory, config, need_content_match=True)
     results = []
 
     for i, file_path in enumerate(files):
         file_id = f"c-{i:03d}"
 
-        try:
-            content = file_path.read_text(errors="replace")
-        except (OSError, UnicodeDecodeError):
-            continue
+        content = file_path.read_bytes().decode("utf-8")
 
         skip_entire_file = _should_skip(file_id, config.skip_ids)
 
@@ -248,7 +254,7 @@ def update_symlink_targets(
     for path in _iter_paths(root, config):
         if not path.is_symlink():
             continue
-        if should_exclude_path(path, config):
+        if should_exclude_path(path, config, root):
             continue
 
         target = os.readlink(str(path))
@@ -282,7 +288,7 @@ def rename_symlink_names(config: RenameConfig, directory: str) -> list[dict[str,
     for path in _iter_paths(root, config):
         if not path.is_symlink():
             continue
-        if should_exclude_path(path, config):
+        if should_exclude_path(path, config, root):
             continue
 
         name = path.name
@@ -378,7 +384,7 @@ def rename_directory_names(
     glob_iter = root.rglob("*") if config.recursive else root.glob("*")
     for path in glob_iter:
         if path.is_dir() and not path.is_symlink():
-            if should_exclude_path(path, config):
+            if should_exclude_path(path, config, root):
                 continue
             rel_path = str(path.relative_to(root))
             if _contains(path.name, config) or _contains(rel_path, config):

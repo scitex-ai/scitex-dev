@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """``scitex-dev rename-symbols`` — bulk-rename CLI surface.
 
 Extracted from ``_root.py`` for line-budget hygiene. The single
@@ -112,7 +111,9 @@ def register(main: click.Group) -> None:
         is_flag=True,
         help=(
             "Emit a one-line summary ('N files / M matches / "
-            "K collisions') instead of the full RenameResult repr. "
+            "K collisions') instead of the full RenameResult repr, plus "
+            "a one-line stderr warning when paths were skipped "
+            "(excluded, binary, not UTF-8, too large, unreadable). "
             "Useful for chained renames and CI logs."
         ),
     )
@@ -161,6 +162,14 @@ def register(main: click.Group) -> None:
                 f"{s.get('content_matches', 0)} matches / "
                 f"{s.get('collisions', 0)} collisions{protection_note}"
             )
+            by_reason = s.get("skipped_by_reason") or {}
+            if by_reason:
+                counts = ", ".join(f"{k}: {v}" for k, v in by_reason.items())
+                click.echo(
+                    f"warning: skipped {s.get('skipped', 0)} paths ({counts}); "
+                    "rerun with --json for the list",
+                    err=True,
+                )
             sys.exit(0)
 
         from ._utils import wrap_as_cli

@@ -82,8 +82,11 @@ _RE_FOUR_FREEDOMS_LINES = [
     re.compile(
         r">\s*3\.\s+The\s+freedom\s+to\s+\*\*modify\*\*\s+any\s+module\s+and\s+share\s+improvements\s+with\s+the\s+community\.",
     ),
+    # Closer: the historical AGPL sentence, or the template's
+    # `License: <declared license>` line (04_docs/01_readme_template.md
+    # names the package's actual license instead of assuming AGPL).
     re.compile(
-        r">\s*AGPL-3\.0\s+[—-]+\s+because\s+we\s+believe\s+research\s+infrastructure\s+deserves\s+the\s+same\s+freedoms\s+as\s+the\s+software\s+it\s+runs\s+on\.",
+        r">\s*(?:AGPL-3\.0\s+[—-]+\s+because\s+we\s+believe\s+research\s+infrastructure\s+deserves\s+the\s+same\s+freedoms\s+as\s+the\s+software\s+it\s+runs\s+on\.|License:\s*\S)",
         re.IGNORECASE,
     ),
 ]
@@ -341,7 +344,7 @@ def check_readme_sections(repo: Path, violation_cls: type, out: list) -> None:
                 "freedom 1 (study)",
                 "freedom 2 (redistribute)",
                 "freedom 3 (modify)",
-                "AGPL-3.0 closer",
+                "license closer",
             ]
             named = ", ".join(labels[i] for i in missing)
             out.append(

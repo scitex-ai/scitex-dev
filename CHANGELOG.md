@@ -10,9 +10,92 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.70.0] - 2026-12-03
+
+### Fixed
+
+- `Store()` can no longer hang. Opening a store is bounded as a whole by an
+  open deadline (`Store(open_timeout=)`, else `SCITEX_STORE_OPEN_TIMEOUT_S`,
+  default 60 s): connect gets a `connect_timeout`, and the statement running
+  when the deadline expires is cancelled on the server, raising the new
+  `StoreOpenTimeoutError`. The 15 s `lock_timeout` bounded lock waits only;
+  scitex-python CI (2026-12-02) still held `stx.io.save` for 60 s inside one
+  setup DDL statement of scitex-clew's store.
+- A store whose tables, indexes, declared fields and additive columns are all
+  present now opens on a read-only fast path: no transaction, no advisory
+  lock, no DDL. Steady-state opens no longer queue behind a session that is
+  migrating the same store.
+- `rename-symbols` no longer skips text files silently. Two causes: an
+  extension allow-list (`py,md,yaml,...`) dropped `.service`, `.plist` and
+  suffix-less files, and the ripgrep pre-filter inherited the caller's
+  `RIPGREP_CONFIG_PATH` and ripgrep's defaults, so dot-directories
+  (`.scitex/`, `.agents/`) and gitignored files were searched or not
+  depending on the shell. Files are now selected by path filters and by
+  content (NUL bytes, strict UTF-8); ripgrep runs with
+  `--no-config --hidden --no-ignore --text -e`, and gitignored paths are
+  decided once by `git ls-files --ignored` (left untouched, since
+  `git checkout` could not revert them). Everything not edited is
+  reported in `RenameResult.skipped` (`excluded`, `gitignored`, `unreadable`,
+  `too_large` above `max_file_bytes` = 10 MiB, `binary`, `not_utf8`), counted in
+  `summary["skipped_by_reason"]`, listed under `--json`, and announced by a
+  one-line `warning:` on stderr in `-q` mode. Exclusion names now match only
+  below the rename root (a root under `archive/` is no longer excluded
+  wholesale), `.worktrees` joins the default excludes, and edits keep the
+  file's line endings and are written as UTF-8.
+- PS-110b accepts the template's `>License: <declared license>` closer as
+  well as the historical AGPL sentence; the template and the check had
+  diverged.
+- README skill leaves: PS-107 lists the sections the check really requires;
+  the retired PS-120 umbrella one-liner is replaced by the PS-115 opener.
+
+### Changed
+
+- `scitex-dev skills install` (without `--directory`) now builds the one-root
+  skill layout `~/.scitex/skills/<pkg>/{public,private}/<skill>/`: public
+  package skills go to `<pkg>/public/` (generated, untracked; `<pkg>` drops
+  the `scitex-` prefix), private skills already under `<pkg>/private/` are
+  reported, and each skill is symlinked into `~/.claude/skills/` and
+  `~/.codex/skills/`. Only symlinks pointing into the tree or into an old
+  skill home are replaced; real directories and foreign symlinks are reported
+  as conflicts. `--dry-run` prints every planned step; `--no-harness-links`
+  skips the links. `--directory` keeps the flat single-store install.
+- Deprecated for one release: `~/.scitex/dev/skills/`. A managed old store is
+  moved to `~/.scitex/dev/skills.legacy-<timestamp>` and replaced by a shim of
+  symlinks into `<pkg>/public/`; in an unmanaged old store (per-package
+  installer symlinks) missing slots and symlinks are repointed and real
+  entries reported. `--directory ~/.scitex/dev/skills` warns.
+- A skill namespace declared by two installed distributions (e.g. one
+  vendoring another's skills) no longer aborts the layout install: it goes to
+  the distribution of the same name (otherwise to none) and is reported as a
+  conflict. The vendoring distribution's directory scan skips it.
+  `--claude-symlink` without `--directory` is ignored with a warning.
+- The managed `~/.scitex/.gitignore` block tracks `skills/*/private/**` and
+  ignores `skills/*/public/`, `__pycache__/` and `*.pyc` under `skills/`.
+- The public-vs-private skill leaf states the layout once; other leaves link
+  to it instead of restating old private homes.
+- README/docs audit rule slugs now name what each check detects. 23 slugs
+  described a different rule (e.g. PS-113 icon footer was
+  `readme-banned-emoji`, PS-115 Part-of-SciTeX opener was
+  `readme-missing-architecture`, PS-124 missing `.readthedocs.yaml` was
+  `sphinx-conf-missing`). Messages fixed where they disagreed with the
+  check: PS-107 lists `## <N> Interfaces` (not Quick Start), PS-141 accepts
+  Demo or Quick Start with a visual anywhere, PS-131 is marked retired.
+  A parametrized test mutates a passing README once per rule and asserts
+  the rule fires and carries the slug that names that mutation.
+
 ## [0.69.0] - 2026-12-03
 
 ### Added
+
+- `scitex_dev.cli.install_package_skills(package, *, link, no_link, dry_run,
+  as_json, harness_links)`: the layout install for one distribution, returning
+  the exit code. A package's own `<pkg> skills install` calls it instead of
+  writing to `~/.scitex/dev/skills/` itself.
+
+- `scitex-dev skills audit-layout [--root DIR] [--allow PATH]... [--personal NAME]...`:
+  SL-001 flags a `SKILL.md` outside `skills/<pkg>/{public,private}/<skill>/`,
+  SL-002 flags a `*-private` or personal skill on a `public/` side. Exit 1 on
+  findings; `--json` for machines.
 
 - `scitex-dev ecosystem audit-pypi-publication`: for every repository of an
   organisation, compares the highest PEP 440 `v*` tag with PyPI's PEP 691
@@ -27,6 +110,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   2 audit or delivery failure.
 - Federated daily timer `scitex-dev-pypi-publication-audit`, placed on the
   control-plane host, reading `~/.scitex/dev/pypi-publication-audit.env`.
+- Docs skill leaf `04_docs/12_where-does-this-belong.md`: one home per fact
+  (skill, CLI help, MCP description, Web API, docstring, README, RTD, ADR)
+  and the single-source-of-truth rule.
+- README template gains a required `## SciTeX Ecosystem` section (small
+  mermaid diagram of the closely related packages), checked by new audit
+  rule PS-184 (`readme-missing-ecosystem-section`, W during rollout).
 
 ### Fixed
 

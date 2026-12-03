@@ -99,7 +99,7 @@ _SEVERITY_OVERRIDES: dict[str, str] = {
     "PS-138b": "E",  # LICENSE content matches SPDX (no stub)
     "PS-139": "E",  # pyproject.toml depends on scitex umbrella (anti-pattern)
     "PS-140": "E",  # missing/stale tests/integration/test_cross_package_imports.py
-    "PS-141": "E",  # README missing `## Demo` with visual content
+    "PS-141": "E",  # README missing Demo/Quick Start, or no visual anywhere
     "PS-142": "E",  # README missing `## Architecture` with diagram/tree
     "PS-145": "W",  # cross-package state read (bake-in: warn first)
     "PS-146": "E",  # pip-install side-effect (clear violation)
@@ -167,27 +167,27 @@ _SLUGS: dict[str, str] = {
     "PS-110": "readme-missing-four-freedoms",
     "PS-111": "readme-personal-email",
     "PS-112": "readme-missing-logo",
-    "PS-113": "readme-banned-emoji",
-    "PS-114": "readme-banned-marketing",
-    "PS-115": "readme-missing-architecture",
-    "PS-116": "readme-banned-buzzword",
-    "PS-117": "readme-missing-quickstart",
-    "PS-118": "readme-missing-installation",
-    "PS-119": "readme-missing-part-of-scitex",
+    "PS-113": "readme-missing-icon-footer",
+    "PS-114": "readme-problem-solution-not-table",
+    "PS-115": "readme-part-of-scitex-opener-missing",
+    "PS-116": "readme-deprecated-interfaces-callout",
+    "PS-117": "readme-duplicate-badge-block",
+    "PS-118": "readme-interface-header-banned-descriptor",
+    "PS-119": "readme-scitex-users-install-hint",
     # PS-120 retired 2026-05-18.
-    "PS-123": "readme-banned-future-claim",
-    "PS-129": "readme-banned-trademark-symbol",
-    "PS-130": "readme-missing-related-projects",
-    "PS-131": "readme-missing-citation",
-    "PS-132": "readme-missing-roadmap",
+    "PS-123": "readme-full-reference-link-bare-rtd-root",
+    "PS-129": "env-vars-undocumented",
+    "PS-130": "env-vars-documented-twice",
+    "PS-131": "readme-interfaces-details-open-retired",
+    "PS-132": "readme-modules-section",
     # Sphinx / RTD
-    "PS-121": "rtd-onboarding-missing",
-    "PS-122": "rtd-config-missing",
-    "PS-124": "sphinx-conf-missing",
-    "PS-125": "sphinx-makefile-missing",
-    "PS-126": "sphinx-extensions-bad",
-    "PS-127": "sphinx-theme-bad",
-    "PS-128": "sphinx-build-broken",
+    "PS-121": "sphinx-html-bundle-missing",
+    "PS-122": "docs-workflow-missing",
+    "PS-124": "rtd-config-missing",
+    "PS-125": "rtd-config-noncanonical",
+    "PS-126": "sphinx-requirements-unpinned",
+    "PS-127": "pyproject-documentation-url-missing",
+    "PS-128": "sphinx-html-bundle-gitignored",
     # Community files
     "PS-133": "missing-cla",
     "PS-134": "missing-changelog",
@@ -198,10 +198,10 @@ _SLUGS: dict[str, str] = {
     "PS-138b": "license-stub-mismatched",
     "PS-139": "pyproject-depends-on-umbrella",
     "PS-140": "cross-package-imports-test-missing",
-    "PS-141": "readme-missing-demo",
+    "PS-141": "readme-missing-demo-or-visual",
     "PS-142": "readme-missing-architecture-diagram",
-    "PS-143": "readme-missing-badge-row",
-    "PS-144": "readme-missing-pypi-status",
+    "PS-143": "readme-section-order",
+    "PS-144": "readme-problem-solution-cell-format",
     "PS-152": "readme-split-problem-solution",
     "PS-153": "readme-architecture-filetree-not-mermaid",
     "PS-154": "readme-installation-not-canonical",
@@ -423,6 +423,14 @@ for _c, _sec, _msg, _sev, _slug in _RUNTIME_DEPENDENCY_RULES:
 from .._check_hook_rules import HOOK_RULES_RULES as _HOOK_RULES_RULES
 
 for _c, _sec, _msg, _sev, _slug in _HOOK_RULES_RULES:
+    RULES[_c] = Rule(_c, _sec, _msg, _sev, _slug)
+
+# PS-184 — README `## SciTeX Ecosystem` section (co-located rule).
+from .._check_readme_ecosystem import (
+    README_ECOSYSTEM_RULES as _README_ECOSYSTEM_RULES,
+)
+
+for _c, _sec, _msg, _sev, _slug in _README_ECOSYSTEM_RULES:
     RULES[_c] = Rule(_c, _sec, _msg, _sev, _slug)
 
 from .._check_workflow_integrity import (

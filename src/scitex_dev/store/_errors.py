@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Error hierarchy for :mod:`scitex_dev.store`.
 
 Every error here carries an ACTIONABLE hint — the constitution's
@@ -14,7 +13,6 @@ only discovers the damage when rows are already gone.
 from __future__ import annotations
 
 __all__ = [
-    "SchemaLockTimeoutError",
     "AdoptionRefusedError",
     "ClockDriftError",
     "DialectUnavailableError",
@@ -24,10 +22,12 @@ __all__ = [
     "RevisionMismatchError",
     "SchemaError",
     "SchemaEvolutionError",
+    "SchemaLockTimeoutError",
     "StoreDivergedError",
     "StoreError",
     "StoreIdentityMismatchError",
     "StoreIdentityUnknownError",
+    "StoreOpenTimeoutError",
     "StoreProvisionError",
     "StoreTargetError",
     "SupersededFenceError",
@@ -72,6 +72,20 @@ class SchemaLockTimeoutError(StoreError):
     store's schema advisory lock, or a lock the additive DDL needs, for
     longer than ``SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S``. The message names
     the blocking backend PIDs when the server reports them.
+    """
+
+
+class StoreOpenTimeoutError(StoreError, TimeoutError):
+    """Opening a store outran its open deadline; the open was cancelled.
+
+    :class:`SchemaLockTimeoutError` bounds each LOCK wait. It cannot bound a
+    statement that is slow for any other reason (a server stalled on I/O or
+    CPU, a catalogue read queued behind maintenance), nor the SUM of several
+    bounded waits across the setup statements. The open deadline bounds the
+    whole open: when it expires the running statement is cancelled on the
+    server and this is raised, so no caller -- ``stx.io.save`` through
+    scitex-clew's post-save hook, for one -- is held longer than
+    ``open_timeout`` / ``SCITEX_STORE_OPEN_TIMEOUT_S``.
     """
 
 

@@ -41,14 +41,15 @@ collapsing, Problem/Solution cell length, hook integration recipe.
 The literal canonical README lives at
 [`04_docs/01_readme_template.md`](01_readme_template.md).
 Run `scitex-dev ecosystem audit-project <pkg>` to check a repo against
-the template. The following warn-only rules enforce its load-bearing
+the template. The following rules enforce its load-bearing
 sections:
 
 | Code  | Enforces                                                            |
 |-------|---------------------------------------------------------------------|
 | PS-106 | Coverage badge in the first ~4 KB                                   |
-| PS-107 | Required H2 sections: `## Installation`, `## Quick Start`, `## Part of SciTeX` |
+| PS-107 | Required H2 sections: `## Installation`, `## <N> Interfaces`, `## Part of SciTeX` |
 | PS-109 | PyPI version badge in the first ~4 KB                               |
 | PS-110 | Four Freedoms for Research blockquote present                       |
 | PS-111 | Banned personal email `ywatanabe@scitex.ai` absent                  |
 | PS-112 | SciTeX logo image in the first ~4 KB                                |
+| PS-184 | `## SciTeX Ecosystem` section with a mermaid diagram, before `## Part of SciTeX` |

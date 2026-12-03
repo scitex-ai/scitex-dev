@@ -79,6 +79,9 @@ def run_checks(
     from ._check_readme_structure import check_readme_structure
 
     check_readme_structure(repo_root, Violation, violations)
+    from ._check_readme_ecosystem import check_ps184_readme_ecosystem
+
+    check_ps184_readme_ecosystem(repo_root, Violation, violations)
     check_codecov_target(repo_root, Violation, violations)
     # PS-HOOK-001: a `language: system` pre-commit hook invoking a Python tool
     # is a $PATH lottery — it resolves to whichever venv is active at commit

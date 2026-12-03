@@ -29,10 +29,12 @@ from ._docs_argparse import register_docs_subcommand
 from ._docs_click import docs_click_group
 from ._skills_argparse import register_skills_subcommand
 from ._skills_click import skills_click_group
+from ._skills_install import install_package_skills
 
 __all__ = [
     "register_docs_subcommand",
     "register_skills_subcommand",
     "docs_click_group",
+    "install_package_skills",
     "skills_click_group",
 ]

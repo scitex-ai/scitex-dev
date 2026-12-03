@@ -15,7 +15,7 @@ findings from 2026-04-23 drove the concrete rules below.
 
 Applies to every `src/<pkg>/_skills/<skill>/` directory in every package in
 the ecosystem. Does **not** apply to private skills under
-`~/.scitex/<pkg>/shared/skills/` (those follow the private-skill schema in
+`~/.scitex/skills/<pkg>/private/` (those follow the private-skill schema in
 `06_public-vs-private.md`).
 
 ## 1. Directory structure

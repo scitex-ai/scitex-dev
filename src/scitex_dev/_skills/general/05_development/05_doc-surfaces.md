@@ -34,9 +34,9 @@ Canonical H2 sequence enforced by PS-143:
    is worse than no `<details>` at all.)* Contributor-only install
    (`--group dev`) belongs in `CONTRIBUTING.md`, not here.
 4. **How it works** *(or `## Architecture` — both accepted by PS-142)* — split
-   into `### 1. <step>`, `### 2. <step>` subsections. **One mermaid diagram
-   total** (one diagram is enough — don't repeat the same picture in Demo and
-   Architecture).
+   into `### 1. <step>`, `### 2. <step>` subsections. **One mermaid diagram**
+   for the package's own flow (don't repeat the same picture in Demo and
+   Architecture). The ecosystem diagram below is a different picture.
 5. **<N> Interfaces** — `## 5 Interfaces` etc. Each interface as a
    `<details>` block. PS-131 is relaxed: `open` is OPTIONAL on all of them.
 6. **Lint Rules** *(if the package ships a linter plugin)* — top-level H2,
@@ -44,7 +44,11 @@ Canonical H2 sequence enforced by PS-143:
 7. **Claude Code Integration as a Hook** *(if applicable)* — ship the hook
    script at `examples/<pkg>_lint.sh`. Self-contained, no dotfiles dependency,
    user can `curl` it directly.
-8. **Part of SciTeX** — Four Freedoms blockquote required (PS-120).
+8. **SciTeX Ecosystem** — small mermaid diagram of the closely related
+   packages (PS-184). See
+   [../04_docs/06_readme-section-order.md](../04_docs/06_readme-section-order.md).
+9. **Part of SciTeX** — opener sentence (PS-115) and Four Freedoms
+   blockquote (PS-110).
 
 ## Auditor rules
 
@@ -52,12 +56,13 @@ Canonical H2 sequence enforced by PS-143:
 |---|---|
 | PS-116 | No deprecated `> **Interfaces:** ...` callout |
 | PS-118 | No trailing parenthetical tags like `— for AI Agents`, `— for AI Agent Discovery` |
-| PS-120 | Standardized "Part of SciTeX" umbrella one-liner |
+| PS-115 | `## Part of SciTeX` opens with "`<pkg>` is part of [SciTeX](https://scitex.ai)" (PS-120 retired 2026-05-18) |
 | PS-131 (relaxed) | `<details open>` inside `## <N> Interfaces` is OPTIONAL |
 | PS-141 | At least one visual in Demo OR Architecture (visual-anywhere rule) |
 | PS-142 | `## Architecture` OR `## How it works` H2 required, with a diagram inside |
 | PS-143 | Canonical H2 order |
 | PS-144 | Problem/Solution table cells ≤ 200 chars + bold ≤ 30% |
+| PS-184 | `## SciTeX Ecosystem` section with a mermaid diagram |
 
 ## Mermaid sizing
 

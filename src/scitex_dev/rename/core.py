@@ -11,7 +11,12 @@ from pathlib import Path
 from typing import Any
 
 from .config import RenameConfig, RenameResult
-from .filters import find_matching_files, should_exclude_path
+from .filters import (
+    find_matching_files,
+    scan_content,
+    should_exclude_path,
+    summarize_skipped,
+)
 from .safety import (
     check_directory_safety,
     create_backup,
@@ -77,7 +82,7 @@ def _pre_check_safety(
     for path in _iter_paths(root, config):
         if not path.is_symlink():
             continue
-        if should_exclude_path(path, config):
+        if should_exclude_path(path, config, root):
             continue
         if _contains(path.name, config):
             new_name = _replace(path.name, config)
@@ -99,7 +104,7 @@ def _pre_check_safety(
     for path in glob_iter:
         if not path.is_dir() or path.is_symlink():
             continue
-        if should_exclude_path(path, config):
+        if should_exclude_path(path, config, root):
             continue
         if _contains(path.name, config):
             new_name = _replace(path.name, config)
@@ -305,7 +310,8 @@ def bulk_rename(config: RenameConfig, *, safety_check_fn=None) -> RenameResult:
             )
 
     # Execute in order (critical for path integrity)
-    contents = rename_file_contents(config, directory)
+    scan = scan_content(directory, config)
+    contents = rename_file_contents(config, directory, files=scan.files)
     symlink_targets = update_symlink_targets(config, directory)
     symlink_names = rename_symlink_names(config, directory)
     file_names = rename_file_names(config, directory)
@@ -367,6 +373,8 @@ def bulk_rename(config: RenameConfig, *, safety_check_fn=None) -> RenameResult:
         "dirs_renamed": len(dir_names),
         "collisions": len(collisions),
         "permission_errors": len(permission_errors),
+        "skipped": len(scan.skipped),
+        "skipped_by_reason": summarize_skipped(scan.skipped),
     }
     if warnings:
         summary["warnings"] = warnings
@@ -384,6 +392,7 @@ def bulk_rename(config: RenameConfig, *, safety_check_fn=None) -> RenameResult:
         summary=summary,
         collisions=collisions,
         permission_errors=permission_errors,
+        skipped=scan.skipped,
     )
 
 

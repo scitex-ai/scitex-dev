@@ -81,7 +81,11 @@ and unused groups.
 ## Hygiene after recovery
 
 - No stray registrations, no empty groups, unified names.
-- Debug: org variables `ACTIONS_RUNNER_DEBUG=true`
-  + `ACTIONS_STEP_DEBUG=true` (org variables, visibility all).
+- Debug logging OFF: org variables `ACTIONS_RUNNER_DEBUG` and
+  `ACTIONS_STEP_DEBUG` must be `false` (or absent) once the incident is
+  closed. Turn them on only while actively diagnosing, say so on the
+  incident card, and set both back to `false` when done. Left on, every job
+  in the org writes verbose logs (they stayed `true` from 2026-09-28 until
+  2026-12-03 with nobody debugging).
 - Verify with a dispatched probe run to `in_progress` on a named runner
   before declaring victory.

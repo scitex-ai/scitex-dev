@@ -23,7 +23,7 @@ Every `scitex-*` package that writes anything to disk — config, logs, caches, 
 - `01_ecosystem/03_modules-and-standalone-packages.md` §5–§6 — `PathManager` dependency-injection pattern.
 - `01_ecosystem/04_environment-variables.md` — `SCITEX_DIR` and per-package `SCITEX_<PKG>_CONFIG`.
 - `01_ecosystem/17_config-layout-enforcement.md` — **PS-222**, the mechanical rule enforcing §4a/§4b's tracked-vs-`runtime/` split on disk.
-- `03_interface/04_skills/06_public-vs-private.md` — private skills live under `<pkg-short>/shared/skills/`.
+- `03_interface/04_skills/06_public-vs-private.md` — the one skills root `skills/<pkg>/{public,private}/<skill>/`.
 - `scitex-resource` `_machine.py` — reference implementation of cross-package SoC (machine identity).
 
 ## 11. Quick Checklist (local-state directories)
