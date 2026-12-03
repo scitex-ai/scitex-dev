@@ -10,6 +10,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.70.0] - 2026-12-03
+
 ### Fixed
 
 - `Store()` can no longer hang. Opening a store is bounded as a whole by an
@@ -23,6 +25,28 @@ versions follow [Semantic Versioning](https://semver.org/).
   present now opens on a read-only fast path: no transaction, no advisory
   lock, no DDL. Steady-state opens no longer queue behind a session that is
   migrating the same store.
+- `rename-symbols` no longer skips text files silently. Two causes: an
+  extension allow-list (`py,md,yaml,...`) dropped `.service`, `.plist` and
+  suffix-less files, and the ripgrep pre-filter inherited the caller's
+  `RIPGREP_CONFIG_PATH` and ripgrep's defaults, so dot-directories
+  (`.scitex/`, `.agents/`) and gitignored files were searched or not
+  depending on the shell. Files are now selected by path filters and by
+  content (NUL bytes, strict UTF-8); ripgrep runs with
+  `--no-config --hidden --no-ignore --text -e`, and gitignored paths are
+  decided once by `git ls-files --ignored` (left untouched, since
+  `git checkout` could not revert them). Everything not edited is
+  reported in `RenameResult.skipped` (`excluded`, `gitignored`, `unreadable`,
+  `too_large` above `max_file_bytes` = 10 MiB, `binary`, `not_utf8`), counted in
+  `summary["skipped_by_reason"]`, listed under `--json`, and announced by a
+  one-line `warning:` on stderr in `-q` mode. Exclusion names now match only
+  below the rename root (a root under `archive/` is no longer excluded
+  wholesale), `.worktrees` joins the default excludes, and edits keep the
+  file's line endings and are written as UTF-8.
+- PS-110b accepts the template's `>License: <declared license>` closer as
+  well as the historical AGPL sentence; the template and the check had
+  diverged.
+- README skill leaves: PS-107 lists the sections the check really requires;
+  the retired PS-120 umbrella one-liner is replaced by the PS-115 opener.
 
 ### Changed
 
@@ -59,6 +83,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   A parametrized test mutates a passing README once per rule and asserts
   the rule fires and carries the slug that names that mutation.
 
+## [0.69.0] - 2026-12-03
+
 ### Added
 
 - `scitex_dev.cli.install_package_skills(package, *, link, no_link, dry_run,
@@ -93,28 +119,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- `rename-symbols` no longer skips text files silently. Two causes: an
-  extension allow-list (`py,md,yaml,...`) dropped `.service`, `.plist` and
-  suffix-less files, and the ripgrep pre-filter inherited the caller's
-  `RIPGREP_CONFIG_PATH` and ripgrep's defaults, so dot-directories
-  (`.scitex/`, `.agents/`) and gitignored files were searched or not
-  depending on the shell. Files are now selected by path filters and by
-  content (NUL bytes, strict UTF-8); ripgrep runs with
-  `--no-config --hidden --no-ignore --text -e`, and gitignored paths are
-  decided once by `git ls-files --ignored` (left untouched, since
-  `git checkout` could not revert them). Everything not edited is
-  reported in `RenameResult.skipped` (`excluded`, `gitignored`, `unreadable`,
-  `too_large` above `max_file_bytes` = 10 MiB, `binary`, `not_utf8`), counted in
-  `summary["skipped_by_reason"]`, listed under `--json`, and announced by a
-  one-line `warning:` on stderr in `-q` mode. Exclusion names now match only
-  below the rename root (a root under `archive/` is no longer excluded
-  wholesale), `.worktrees` joins the default excludes, and edits keep the
-  file's line endings and are written as UTF-8.
-- PS-110b accepts the template's `>License: <declared license>` closer as
-  well as the historical AGPL sentence; the template and the check had
-  diverged.
-- README skill leaves: PS-107 lists the sections the check really requires;
-  the retired PS-120 umbrella one-liner is replaced by the PS-115 opener.
+- Store tenant schemas are provisioned as their owner rather than through
+  inherited rights (`store/_tenant_provision.py`).
+
+## [0.68.3] - 2026-11-29
+
+### Fixed
+
 - `Store()` no longer waits forever for its PostgreSQL schema lock. The
   advisory lock and the additive DDL now run under a transaction-local
   `lock_timeout` (`SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S`, default 15 s, must be
