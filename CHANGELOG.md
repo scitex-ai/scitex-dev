@@ -10,7 +10,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.70.0] - 2026-12-03
+## [0.70.1] - 2026-12-03
 
 ### Fixed
 
@@ -22,6 +22,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   checkpoint with 31.8 s of sync on its Postgres service while a save sat
   in setup DDL. Test: the backend is frozen with SIGSTOP mid-DDL, and the
   open returns in under 10 s (0.70.0 stayed blocked).
+
+## [0.70.0] - 2026-12-03
+
+### Fixed
+
 - `Store()` can no longer hang. Opening a store is bounded as a whole by an
   open deadline (`Store(open_timeout=)`, else `SCITEX_STORE_OPEN_TIMEOUT_S`,
   default 60 s): connect gets a `connect_timeout`, and the statement running
