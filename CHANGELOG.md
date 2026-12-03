@@ -10,6 +10,19 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.70.1] - 2026-12-03
+
+### Fixed
+
+- The open deadline now also frees the caller when the server cannot act on
+  the cancel. A backend blocked in an fsync on a starved disk, frozen, or
+  unreachable ignores a cancel request, so 2 s after the cancel the client
+  shuts the connection's socket down and `Store()` raises
+  `StoreOpenTimeoutError`. scitex-python CI (2026-12-03) logged a 72 s
+  checkpoint with 31.8 s of sync on its Postgres service while a save sat
+  in setup DDL. Test: the backend is frozen with SIGSTOP mid-DDL, and the
+  open returns in under 10 s (0.70.0 stayed blocked).
+
 ## [0.70.0] - 2026-12-03
 
 ### Fixed
