@@ -191,6 +191,73 @@ def test_the_cancelled_open_returns_near_its_deadline(stalled_ddl):
     assert outcome.get("seconds", HARD_TIMEOUT_S) < 10.0
 
 
+@pytest.fixture
+def frozen_backend(stalled_ddl) -> Iterator[dict]:
+    """Freeze (SIGSTOP) the backend running the open's stalled DDL.
+
+    A frozen backend cannot act on a cancel, exactly like one blocked in an
+    fsync on a starved disk -- the 2026-12-03 scitex-python CI service logged
+    a 72 s checkpoint with 31.8 s of sync while a save sat in setup DDL.
+    Needs the server's processes to be signallable by this user (true for
+    the throwaway cluster); SKIPS otherwise. SIGCONT on teardown.
+    """
+    import signal
+
+    stalled_ddl["frozen"] = []
+
+    def freeze_when_sleeping() -> None:
+        deadline = time.monotonic() + 10.0
+        while time.monotonic() < deadline:
+            pids = [
+                row[0]
+                for row in stalled_ddl["admin"].execute(
+                    "SELECT pid FROM pg_stat_activity WHERE wait_event = 'PgSleep'"
+                )
+            ]
+            for pid in pids:
+                try:
+                    os.kill(pid, signal.SIGSTOP)
+                    stalled_ddl["frozen"].append(pid)
+                except OSError:
+                    pass
+            if pids:
+                return
+            time.sleep(0.05)
+
+    def open_while_frozen() -> dict:
+        freezer = threading.Thread(target=freeze_when_sleeping, daemon=True)
+        freezer.start()
+        outcome = _open_in_thread(stalled_ddl["target"], open_timeout=2.0)
+        freezer.join(1)
+        if not stalled_ddl["frozen"]:
+            pytest.skip(
+                "could not signal the server's backend (not this user's cluster)"
+            )
+        return outcome
+
+    stalled_ddl["open_while_frozen"] = open_while_frozen
+    try:
+        yield stalled_ddl
+    finally:
+        for pid in stalled_ddl["frozen"]:
+            try:
+                os.kill(pid, signal.SIGCONT)
+            except OSError:
+                pass
+
+
+def test_an_open_whose_backend_cannot_act_on_the_cancel_still_returns(frozen_backend):
+    # Arrange -- the backend will be frozen once it sits in the stalled DDL
+    run = frozen_backend["open_while_frozen"]
+    # Act
+    outcome = run()
+    # Assert -- freed by the client-side cut, not by the (frozen) server
+    assert (
+        outcome["result"] == StoreOpenTimeoutError.__name__
+        and outcome["seconds"] < 10.0
+    )
+
+
 def test_a_current_store_opens_while_another_session_holds_its_schema_lock(
     fresh_schema,
 ):
