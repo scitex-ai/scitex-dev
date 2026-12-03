@@ -27,6 +27,7 @@ bookkeeping however the server misbehaves.
 from __future__ import annotations
 
 import os
+import socket
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -52,6 +53,10 @@ _DEFAULT_OPEN_TIMEOUT_S = 60.0
 
 #: How long the cancel request itself may take before we give up on it.
 _CANCEL_TIMEOUT_S = 5.0
+
+#: After the cancel, how long the backend gets to act on it before the client
+#: cuts the connection. A backend inside an fsync cannot act on it at all.
+_ABANDON_GRACE_S = 2.0
 
 
 def schema_lock_timeout_ms() -> int:
@@ -127,6 +132,27 @@ def _cancel(connection: Any) -> None:
         pass
 
 
+def _abandon(connection: Any) -> None:
+    """Shut the connection's socket down so a blocked client read returns now.
+
+    ``shutdown`` acts on the socket itself, not on one descriptor, so the
+    driver thread waiting on the connection's own fd sees end-of-stream and
+    raises instead of waiting for a server that will not answer. The server
+    rolls the open's transaction back when it next notices the client is gone.
+    """
+    try:
+        fd = connection.fileno()
+        sock = socket.socket(fileno=os.dup(fd))
+    except Exception:  # noqa: BLE001 - already closed: nothing left to cut
+        return
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+    finally:
+        sock.close()
+
+
 @contextmanager
 def open_deadline(connection: Any, schema_name: str, seconds: float) -> Iterator[None]:
     """Cancel the statement running on ``connection`` once ``seconds`` elapse.
@@ -140,12 +166,25 @@ def open_deadline(connection: Any, schema_name: str, seconds: float) -> Iterator
     guard = threading.Lock()
     state = {"finished": False, "fired": False}
 
+    def abandon() -> None:
+        with guard:
+            if state["finished"]:
+                return
+            _abandon(connection)
+
     def fire() -> None:
         with guard:
             if state["finished"]:
                 return
             state["fired"] = True
             _cancel(connection)
+        # A backend that cannot act on the cancel -- blocked in an fsync on a
+        # starved disk, frozen, or unreachable -- keeps the caller waiting no
+        # matter what the server was asked. Give the cancel a short grace,
+        # then cut the connection on the client side.
+        follow_up = threading.Timer(_ABANDON_GRACE_S, abandon)
+        follow_up.daemon = True
+        follow_up.start()
 
     timer = threading.Timer(seconds, fire)
     timer.daemon = True
