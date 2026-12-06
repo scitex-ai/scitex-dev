@@ -29,3 +29,4 @@ ecosystem maintainers ([../SKILL.md](../SKILL.md)).
 
 6. [03_verification-doctrine.md](03_verification-doctrine.md) — How a check fails without going red, by claim type: absence/causal/content/artifact/peer rules and the six-state search taxonomy
 7. [04_verification-controls.md](04_verification-controls.md) — When the control itself licenses nothing: vacuous/inert/mispositioned/sampling controls, degrade-branch masking, status words, findings-as-cards
+8. [08_self-penetration-test.md](08_self-penetration-test.md) — Before a security-sensitive change ships, an independent agent attacks it with real processes, removes defences one at a time, keeps findings private, and repeats until clean
