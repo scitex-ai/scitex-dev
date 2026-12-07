@@ -3,6 +3,7 @@
 Routes paths to the right extractor:
 - ``.ipynb``                -> ``_ipynb.lint_ipynb`` (notebook cells)
 - ``.md`` / ``.markdown``   -> ``_md.lint_md`` (fenced ``python`` blocks)
+- ``.svg``                  -> ``_svg.lint_svg`` (STX-IC001 icon copies)
 - everything else           -> ``lint_source`` on the raw text
 
 Lives outside ``checker.py`` so the orchestrator stays under the line
@@ -51,6 +52,10 @@ def lint_file(filepath: str, config=None) -> list:
         from ._rst import lint_rst
 
         return lint_rst(path, config=config)
+    if suffix == ".svg":
+        from ._svg import lint_svg
+
+        return lint_svg(path, config=config)
 
     source = path.read_text(encoding="utf-8")
     return lint_source(source, filepath=str(path), config=config)

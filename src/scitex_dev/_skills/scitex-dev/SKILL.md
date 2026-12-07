@@ -78,6 +78,7 @@ interfaces:
 - [43_hpc-test-runner.md](43_hpc-test-runner.md) — Legacy Slurm sync, submission, polling and results
 - [44 Hierarchy](44_hierarchy.md)
 - [Tenant stores](45_cloud-tenant-store.md)
+- [Package icons](46_package-icons.md)
 
 ## Quick Reference
 

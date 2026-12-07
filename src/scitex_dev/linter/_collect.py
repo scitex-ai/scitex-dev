@@ -1,6 +1,6 @@
 """File discovery for the linter CLI.
 
-Collects ``*.py`` and ``*.ipynb`` files from a path, honoring the
+Collects ``*.py``, ``*.ipynb`` and ``*.svg`` files from a path, honoring the
 config's ``exclude_dirs``. Notebook routing happens downstream in
 ``checker.lint_file``.
 """
@@ -21,7 +21,7 @@ _DEFAULT_SKIP = {
 
 
 def collect_files(path: Path, recursive: bool = True, config=None) -> list:
-    """Return Python + notebook files under ``path``.
+    """Return Python, notebook and SVG files under ``path``.
 
     Single files are returned as-is regardless of suffix.
     """
@@ -30,7 +30,11 @@ def collect_files(path: Path, recursive: bool = True, config=None) -> list:
     if not path.is_dir():
         return []
 
-    patterns = ("**/*.py", "**/*.ipynb") if recursive else ("*.py", "*.ipynb")
+    patterns = (
+        ("**/*.py", "**/*.ipynb", "**/*.svg")
+        if recursive
+        else ("*.py", "*.ipynb", "*.svg")
+    )
     # Always skip transient/cache dirs even when the user provides a custom
     # exclude_dirs — these are never the canonical source and linting them
     # produces stale duplicate findings.

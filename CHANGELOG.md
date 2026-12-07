@@ -10,6 +10,28 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Package icon registry, `scitex_dev.icons`. Each package ships its icon as
+  package data (`<pkg>/_assets/icon.svg`, optional `icon-mono.svg`, and
+  `icon.toml` with licence, attribution and source). `get(pkg)`,
+  `list_icons()`, `validate(pkg)` and `catalog()` read them from installed
+  packages without importing those packages. CLI:
+  `scitex-dev ecosystem icons list|validate|show|audit-readmes`, each with
+  `--json`. Validation refuses raster or active content, missing licences,
+  Font Awesome icons without CC BY 4.0 attribution, Font Awesome brand icons,
+  and third-party stock or brand art without `licence_confirmed = true`.
+- Lint rule STX-IC001 (error): an `.svg` identical to another package's
+  registered icon, which is a vendored copy. The owner's own project is exempt.
+- Lint rule STX-IC002 (info, report-only): markdown that embeds the retired
+  rectangular SciTeX logo.
+- scitex-dev ships its own icon (Font Awesome Free `screwdriver-wrench`).
+
+### Fixed
+
+- The CLI audit's env-var check accepts `BASH_COMPLETION_*`, the
+  bash-completion convention read by shell-completion install.
+
 ## [0.71.0] - 2026-12-07
 
 ### Added

@@ -15,6 +15,7 @@ import paths in sync — both used inside scitex-dev — this module replaces
 from . import _registry as _registry_mod
 from ._audit_brand_cmd import register_audit_brand_command
 from ._bulk import register_bulk_command
+from ._icons_cmd import register_icons_command
 
 _register_core = _registry_mod.register_ecosystem_commands
 
@@ -24,10 +25,11 @@ def register_ecosystem_commands(main_group):
     ecosystem_group = _register_core(main_group)
     register_audit_brand_command(ecosystem_group)
     register_bulk_command(ecosystem_group)
+    register_icons_command(ecosystem_group)
     return ecosystem_group
 
 
 # Make the direct import path pick up the wrapped version too.
 _registry_mod.register_ecosystem_commands = register_ecosystem_commands  # type: ignore[assignment]
 
-__all__ = ["register_ecosystem_commands", "register_audit_brand_command"]
+__all__ = ["register_audit_brand_command", "register_ecosystem_commands"]
