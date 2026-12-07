@@ -282,6 +282,7 @@ def register_doctor_command(main_group):
         from importlib.metadata import version as pkg_version
 
         from ._doctor_editables import check_editable_installs
+        from ._doctor_skills import check_skill_copies
 
         try:
             ver = pkg_version("scitex-dev")
@@ -325,6 +326,11 @@ def register_doctor_command(main_group):
                 _echo_result(r)
 
         for r in check_pypi_versions():
+            results.append(r)
+            if not as_json:
+                _echo_result(r)
+
+        for r in check_skill_copies():
             results.append(r)
             if not as_json:
                 _echo_result(r)
