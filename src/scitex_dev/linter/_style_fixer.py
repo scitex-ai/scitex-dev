@@ -10,7 +10,11 @@ Rules covered:
 - ``STX-P006``  — drops ``s=`` kwarg in ``scatter`` / ``stx_scatter`` calls
 - ``STX-P007``  — drops ``fontsize=`` kwarg from any call
 - ``STX-P008``  — drops ``figsize=`` kwarg from any call
-- ``STX-P009``  — drops ``linewidth=`` / ``lw=`` kwarg from any call
+- ``STX-P009``  — drops ``linewidth=`` / ``lw=`` kwarg from any call, except
+  a string literal (e.g. figrecipe's ``lw="signal"``): matplotlib takes only
+  numbers there, so a string is a named style token resolved by the plotting
+  library, not a hard-coded override, and dropping it would silently change
+  the drawn width
 
 If applying the deletions produces a syntax-invalid result, the fixer
 rolls back and returns the original source. The caller never sees a
@@ -22,6 +26,7 @@ from __future__ import annotations
 import ast
 
 _DROP_KWARGS = ("fontsize", "figsize", "linewidth", "lw")
+_WIDTH_KWARGS = ("linewidth", "lw")
 _SCATTER_NAMES = ("scatter", "stx_scatter")
 _DROP_LINE_CALLS = (
     ("plt", "tight_layout"),
@@ -40,6 +45,10 @@ def _line_offsets(source: str) -> list:
 
 def _pos_to_offset(offsets: list, lineno: int, col: int) -> int:
     return offsets[lineno - 1] + col
+
+
+def _is_string_literal(node: ast.AST) -> bool:
+    return isinstance(node, ast.Constant) and isinstance(node.value, str)
 
 
 def _find_kwarg_deletions(tree: ast.AST, source: str, offsets: list) -> list:
@@ -62,6 +71,8 @@ def _find_kwarg_deletions(tree: ast.AST, source: str, offsets: list) -> list:
             )
             if not target:
                 continue
+            if kw.arg in _WIDTH_KWARGS and _is_string_literal(kw.value):
+                continue  # a named style token (lw="signal"), not an override
             kw_value_start = _pos_to_offset(
                 offsets, kw.value.lineno, kw.value.col_offset
             )
