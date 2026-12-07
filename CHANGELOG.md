@@ -10,6 +10,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `scitex-dev dev skills sync` refreshes installed skill copies that lag their
+  packages. `dev skills install` copies each package's skills into
+  `~/.scitex/skills/<pkg>/public/` and nothing refreshed them after
+  `pip install -U <pkg>`, so agents read old skills. `sync` compares every
+  copy with the skill files of the package installed in this environment and
+  reinstalls the stale ones through the normal layout installer; copies whose
+  package is not installed here are reported, not changed. `--check` changes
+  nothing and exits 1 if any copy is stale; `--dry-run` and `--json` report.
+  `scitex-dev doctor` lists stale copies. Python API:
+  `scitex_dev._ecosystem._skills.projection_sync.projection_status` /
+  `sync_projections`.
+
 ### Fixed
 
 - The open deadline now also frees the caller when the server cannot act on

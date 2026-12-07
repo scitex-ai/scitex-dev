@@ -48,6 +48,7 @@ scitex-dev linter validate-files scripts/
 
 # Preview installing every installed package's skills
 scitex-dev dev skills install --dry-run
+scitex-dev dev skills sync --check   # are installed copies current?
 ```
 
 ## Installation
