@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """`scitex-dev skills` command family -- registered on the main CLI group.
 
 Split from the former flat `_manage.py` module (2026-07-11,
@@ -19,6 +18,7 @@ from ._init_cmd import register as _register_init
 from ._install_cmd import register as _register_install
 from ._knob_cmd import register as _register_knob
 from ._list_cmd import register as _register_list
+from ._sync_cmd import register as _register_sync
 
 
 def register_skills_commands(main_group):
@@ -45,6 +45,7 @@ def register_skills_commands(main_group):
     _register_expand_tags(skills)
     _register_knob(skills)
     _register_audit_layout(skills)
+    _register_sync(skills)
 
     return skills
 
