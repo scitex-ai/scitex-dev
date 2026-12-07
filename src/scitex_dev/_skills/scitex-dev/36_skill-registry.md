@@ -76,3 +76,10 @@ success. It also rejects any output destination
 whose resolved path lies inside a Git checkout. This includes a seemingly
 user-local `~/.scitex` symlink that resolves into tracked dotfiles. A generated
 cache must not dirty its authority checkout.
+
+Installed copies do not follow package upgrades on their own.
+`scitex-dev dev skills sync` compares each copy under
+`~/.scitex/skills/<pkg>/public/` with the skill files of the package installed
+in this environment and reinstalls stale ones; `--check` only reports and exits
+1 when a copy is stale, and `scitex-dev doctor` lists stale copies. Copies of
+packages not installed here are reported, never changed.

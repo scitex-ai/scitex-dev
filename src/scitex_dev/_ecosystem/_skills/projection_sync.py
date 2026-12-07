@@ -1,6 +1,6 @@
 """Detect and refresh installed skill copies that lag their packages.
 
-``scitex-dev skills install`` copies each package's skills into
+``scitex-dev dev skills install`` copies each package's skills into
 ``<scitex-dir>/skills/<pkg>/public/<skill>/`` and records, per skill, the
 source directory in ``.scitex-skills.json``. Upgrading a package (``pip
 install -U``) replaces its source but not the copy, so agents keep reading
@@ -117,7 +117,7 @@ def sync_projections(
     """Reinstall every stale copy from this environment; return the status records.
 
     Each stale owner is reinstalled once with the layout installer (the code
-    path of ``scitex-dev skills install --package <owner>``); records get
+    path of ``scitex-dev dev skills install --package <owner>``); records get
     ``action`` = ``refreshed`` / ``would-refresh`` / ``failed`` / ``none``.
     """
     import contextlib

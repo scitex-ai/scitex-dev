@@ -12,8 +12,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- `scitex-dev skills sync` refreshes installed skill copies that lag their
-  packages. `skills install` copies each package's skills into
+- `scitex-dev dev skills sync` refreshes installed skill copies that lag their
+  packages. `dev skills install` copies each package's skills into
   `~/.scitex/skills/<pkg>/public/` and nothing refreshed them after
   `pip install -U <pkg>`, so agents read old skills. `sync` compares every
   copy with the skill files of the package installed in this environment and

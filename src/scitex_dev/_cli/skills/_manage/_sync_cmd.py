@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`scitex-dev skills sync`: refresh installed skill copies that lag their packages."""
+"""`scitex-dev dev skills sync`: refresh installed skill copies that lag their packages."""
 
 import json
 
@@ -21,18 +21,18 @@ def register(skills):
                 "Compares every copy under ~/.scitex/skills/<pkg>/public/ "
                 "with the skill files of the package installed in this "
                 "environment and reinstalls the stale ones (the code path of "
-                "`skills install --package <pkg>`). Copies whose package is "
+                "`dev skills install --package <pkg>`). Copies whose package is "
                 "not installed here are reported, not changed. --check "
                 "changes nothing and exits 1 if any copy is stale."
             ),
             examples=(
-                Example("{prog} skills sync", "Refresh every stale skill copy."),
+                Example("{prog} dev skills sync", "Refresh every stale skill copy."),
                 Example(
-                    "{prog} skills sync --check",
+                    "{prog} dev skills sync --check",
                     "Exit 1 if any installed copy is stale (CI / doctor).",
                 ),
                 Example(
-                    "{prog} skills sync --package figrecipe --dry-run",
+                    "{prog} dev skills sync --package figrecipe --dry-run",
                     "Show what would be refreshed for one package.",
                 ),
             ),

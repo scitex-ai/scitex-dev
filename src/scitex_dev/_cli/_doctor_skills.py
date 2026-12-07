@@ -29,7 +29,7 @@ def check_skill_copies() -> list[dict]:
             "status": "fail",
             "detail": (
                 f"stale vs installed {r['owner']} {r['package_version'] or '?'}; "
-                "run `scitex-dev skills sync`"
+                "run `scitex-dev dev skills sync`"
             ),
         }
         for r in stale
