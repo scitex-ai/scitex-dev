@@ -7,6 +7,8 @@ After the per-package rule migration, the engine ships only the
 - `I001-I007` — import hygiene (engine cross-cuts every package)
 - `S001-S008` — structure / `@stx.session` (cross-cuts every package)
 - `EX001` — malformed file-level `stx-allow-file` exemption pragma
+- `IC001` — vendored copy of another package's registered icon (`.svg`)
+- `IC002` — README embeds the retired rectangular SciTeX logo (info, report-only)
 
 Rules that talk about a specific package's API live in that package's
 `_linter_plugin.py`:
@@ -42,6 +44,7 @@ from ._cross_pkg_imports import I008
 from ._error_handling import EH001
 from ._exemption import EX001
 from ._hpc_ssh import HPC001
+from ._icon_copies import IC001, IC002
 from ._import_hygiene import I001, I002, I003, I004, I005, I006, I007, I009
 from ._lookup import lookup
 from ._lookup import reset as reset_lookup_cache  # noqa: F401
@@ -66,6 +69,8 @@ ALL_RULES = {
     EH001.id: EH001,
     EX001.id: EX001,
     HPC001.id: HPC001,
+    IC001.id: IC001,
+    IC002.id: IC002,
     I001.id: I001,
     I002.id: I002,
     I003.id: I003,
@@ -112,6 +117,8 @@ __all__ = [
     "EH001",
     "EX001",
     "HPC001",
+    "IC001",
+    "IC002",
     "I001",
     "I002",
     "I003",

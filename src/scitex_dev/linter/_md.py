@@ -73,7 +73,26 @@ def lint_md(path: Path, config=None) -> list:
                 continue
             iss.line = fence_line + (iss.line - 1)
             issues.append(iss)
+    issues.extend(_retired_logo_issues(path, config))
     return issues
+
+
+def _retired_logo_issues(path: Path, config) -> list:
+    """STX-IC002 (report-only): images of the retired rectangular logo."""
+    from ..icons._brand import find_retired_logo_refs
+    from ._emit import add_issue
+    from ._rules._icon_copies import IC002
+    from .config import load_config
+
+    refs = find_retired_logo_refs(path)
+    if not refs:
+        return []
+    if config is None:
+        config = load_config(start_path=str(path))
+    found: list = []
+    for lineno, src in refs:
+        add_issue(found, IC002, lineno, 0, src, config)
+    return found
 
 
 # EOF

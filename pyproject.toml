@@ -410,6 +410,9 @@ scitex_dev = [
     "_hooks/*.sh",
     "ci/*.sh",  # Shared owned release-job lifecycle resource
     "_branding/*.yaml",
+    # This package's own icon (scitex_dev.icons convention).
+    "_assets/icon.svg",
+    "_assets/icon.toml",
     "_cli/audit/_summary/data/*",
     "linter/_rules/_verb_lexicon.txt",
     "_sphinx_html/**/*",
