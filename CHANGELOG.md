@@ -10,6 +10,33 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.71.0] - 2026-12-07
+
+### Added
+
+- `scitex-dev dev skills sync` refreshes installed skill copies that lag their
+  packages. `dev skills install` copies each package's skills into
+  `~/.scitex/skills/<pkg>/public/` and nothing refreshed them after
+  `pip install -U <pkg>`, so agents read old skills. `sync` compares every
+  copy with the skill files of the package installed in this environment and
+  reinstalls the stale ones through the normal layout installer; copies whose
+  package is not installed here are reported, not changed. `--check` changes
+  nothing and exits 1 if any copy is stale; `--dry-run` and `--json` report.
+  `scitex-dev doctor` lists stale copies. Python API:
+  `scitex_dev._ecosystem._skills.projection_sync.projection_status` /
+  `sync_projections`.
+- Skill leaf `general/09_quality/08_self-penetration-test.md`: an attacker-role
+  review of security-sensitive changes before shipping.
+
+### Changed
+
+- The release publisher refuses to create or push a release tag whose commit
+  is not an ancestor of `origin/develop`, and says "sync main->develop
+  first". A publish workflow that checks release identity against develop
+  failed after the tag was already public when main's release merge was
+  tagged before main was merged back into develop. Repositories without a
+  develop branch are unaffected.
+
 ## [0.70.1] - 2026-12-03
 
 ### Fixed

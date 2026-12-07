@@ -141,6 +141,30 @@ def _shell_emit(repo_slug: str, version: str, *, card_id: str | None, actor: str
         pass  # scitex-todo not installed / not on PATH — never fail the release
 
 
+#: Failure text when the commit to tag is not on the develop history.
+SYNC_DEVELOP_FIRST = "sync main->develop first"
+
+
+def _develop_ancestry(repo: Path, commit: str) -> tuple[bool | None, str]:
+    """Is ``commit`` on origin/develop? ``None`` when origin has no develop.
+
+    Tag-triggered publish workflows refuse a tag whose commit is not on the
+    develop history, and by then the tag is already public. Checking before
+    the push keeps a refused release from leaving a dangling public tag.
+    """
+    fetch = _git(repo, "fetch", "-q", "origin", "develop")
+    if fetch.returncode != 0:
+        return None, "origin has no develop branch; ancestry check skipped"
+    r = _git(repo, "merge-base", "--is-ancestor", commit, "FETCH_HEAD")
+    if r.returncode == 0:
+        return True, ""
+    if r.returncode == 1:
+        return False, (
+            f"commit {commit[:12]} is not on origin/develop; {SYNC_DEVELOP_FIRST}"
+        )
+    return False, f"ancestry check failed: {r.stderr.strip()}"
+
+
 def _emit_released_event(
     rep: PublishResult,
     *,
@@ -177,8 +201,19 @@ def publish_release(
     trigger = _detect_trigger(repo)
     rep = PublishResult(repo=repo, version=version, trigger=trigger)
 
-    # 1. Ensure the tag exists locally.
+    # 0. The commit to tag must already be on the develop history (or the
+    # tag-triggered publish refuses it after the tag is public).
     has_tag = _git(repo, "tag", "--list", f"v{version}").stdout.strip()
+    target = f"v{version}^{{commit}}" if has_tag else "HEAD"
+    commit = _git(repo, "rev-parse", target).stdout.strip()
+    on_develop, why = _develop_ancestry(repo, commit)
+    if on_develop is False:
+        rep.failed.append(("develop ancestry", why))
+        return rep
+    if on_develop is None:
+        rep.skipped.append(why)
+
+    # 1. Ensure the tag exists locally.
     if not has_tag:
         if dry_run:
             rep.steps_run.append(f"would: git tag v{version}")
@@ -252,4 +287,4 @@ def publish_release(
     return rep
 
 
-__all__ = ["PublishResult", "publish_release"]
+__all__ = ["PublishResult", "SYNC_DEVELOP_FIRST", "publish_release"]
