@@ -1122,6 +1122,7 @@ _ALLOWED_ENV_PREFIXES = (
     "PWD",
     "OLDPWD",
     "XDG_",
+    "BASH_COMPLETION_",  # bash-completion 2.x user dir (shell completion install)
     "SSH_",
     "SUDO_",
     "DBUS_",
