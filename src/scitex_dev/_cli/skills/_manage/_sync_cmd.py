@@ -42,7 +42,14 @@ def register(skills):
     @click.option("--dry-run", is_flag=True, help="Report; change nothing.")
     @click.option("--check", is_flag=True, help="Report; exit 1 if any copy is stale.")
     @click.option("--json", "as_json", is_flag=True, help="Output as JSON.")
-    def skills_sync(package, dry_run, check, as_json):
+    @click.option(
+        "--yes",
+        "-y",
+        is_flag=True,
+        help="Compatibility flag; this command does not prompt.",
+    )
+    def skills_sync(package, dry_run, check, as_json, yes):
+        del yes  # accepted for §2 compliance; --dry-run / --check preview
         from ...._ecosystem._skills.projection_sync import (
             projection_status,
             sync_projections,
