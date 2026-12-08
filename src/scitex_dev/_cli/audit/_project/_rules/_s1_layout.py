@@ -98,8 +98,9 @@ RULES_S1_LAYOUT: list[Rule] = [
             "PS-112",
             "§1",
             (
-                "README.md is missing a SciTeX logo image at the top "
-                "(docs/scitex-logo-*.png or docs/assets/images/scitex-logo-*.png)."
+                "README.md is missing a SciTeX icon near the title "
+                "(docs/scitex-icon-navy-inverted.png or "
+                "docs/assets/images/scitex-icon-navy-inverted.png)."
             ),
         ),
         Rule(

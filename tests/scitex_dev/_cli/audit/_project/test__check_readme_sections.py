@@ -10,6 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+import pytest
+
 from scitex_dev._cli.audit._project._check_readme_sections import (
     check_readme_sections,
 )
@@ -68,6 +70,23 @@ def test_ps110b_fires_without_closer(tmp_path):
     codes = _codes(tmp_path, closer)
     # Assert
     assert "PS-110b" in codes
+
+
+@pytest.mark.parametrize(
+    "asset",
+    ["scitex-icon-navy-inverted.png", "scitex-icon.png", "scitex-logo-blue-cropped.png"],
+)
+def test_ps112_accepts_round_icon_and_legacy_banner(tmp_path, asset):
+    # Arrange
+    readme = tmp_path / "README.md"
+    readme.write_text(f'<img src="docs/{asset}" alt="SciTeX">\n', encoding="utf-8")
+    violations = []
+
+    # Act
+    check_readme_sections(tmp_path, _StubViolation, violations)
+
+    # Assert
+    assert "PS-112" not in {violation.rule for violation in violations}
 
 
 # EOF

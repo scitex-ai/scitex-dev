@@ -30,7 +30,7 @@ this template.
 
 ```
 # <PACKAGE>
-<centered logo>            (width=400, docs/scitex-logo-blue-cropped.png)
+<centered logo>            (width=80, docs/scitex-icon-navy-inverted.png)
 <centered tagline>         (<b>...</b>)
 <centered Full Doc · pip>  (anchor + <code>)
 <centered badges>          (figrecipe form: <p align="center"> with <a><img></a>)
@@ -81,7 +81,7 @@ The badge block uses the **canonical SAC layout** (PS-167):
 
 <p align="center">
   <a href="https://scitex.ai">
-    <img src="docs/scitex-logo-blue-cropped.png" alt="SciTeX" width="400">
+    <img src="docs/scitex-icon-navy-inverted.png" alt="SciTeX" width="80">
   </a>
 </p>
 
@@ -234,10 +234,9 @@ wrapper before choosing a filename.
 
 ## Acceptable Variants
 
-- Logo path: either `docs/scitex-logo-blue-cropped.png` or
-  `docs/assets/images/scitex-logo-blue-cropped.png` (both occur in
-  the wild). Banner variants (`scitex-logo-banner.png`) are also
-  acceptable as long as the basename starts with `scitex-logo`.
+- Icon path: either `docs/scitex-icon-navy-inverted.png` or
+  `docs/assets/images/scitex-icon-navy-inverted.png` (both occur in
+  use). Use the navy-inverted round snake icon in the header and footer.
 - Quick Start heading: `## Quick Start` or `## Quickstart` (both
   pass PS-107).
 - The canonical badge block uses shields.io. A lower-level presence check
