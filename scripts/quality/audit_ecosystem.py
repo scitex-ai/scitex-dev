@@ -23,6 +23,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import re
 import subprocess
@@ -359,34 +360,55 @@ def audit_one(package: str, repo_root: Path, registry: dict[str, Any]) -> Packag
     return rep
 
 
-def load_registry(repo_root: Path) -> dict[str, dict[str, str]]:
+def load_registry(repo_root: Path) -> dict[str, dict[str, Any]]:
     """Load `scitex_dev.ecosystem.ECOSYSTEM` without importing scitex-dev.
 
-    Returns a name -> {local_path, ...} mapping. Local path is parsed so the
+    Returns a name -> {local_path, ...} mapping. Local path is read so the
     auditor can resolve packages whose dirname differs from the registry key
     (e.g. `scitex` lives at `~/proj/scitex-python/`).
     """
-    # Layout fallback chain (newest layout first):
-    #   1. 0.17.0+ — `_ecosystem/_registry.py` owns the ECOSYSTEM dict
-    #      literal; `_core.py` only does `from ._registry import ECOSYSTEM`
-    #      and so has no dict literals for the regex below to match.
-    #      (0.17.7 release exposed this: the script silently returned
-    #      an empty registry → downstream audit crashed with the
-    #      operator-visible FileNotFoundError on the ecosystem registry
-    #      file — see 0.17.8 CHANGELOG.)
-    #   2. 0.11.0 – 0.16.x — `_ecosystem/_core.py` owned the dict inline.
-    #   3. pre-0.11.0 — flat `scitex_dev/ecosystem.py` owned the dict
-    #      inline. Kept so the same script can audit older repos / tags.
+    package = repo_root / "src" / "scitex_dev"
+    ecosystem = package / "_ecosystem"
+    parts = [ecosystem / f"_registry_data_{index}.py" for index in (1, 2)]
+    if any(path.is_file() for path in parts):
+        out: dict[str, dict[str, Any]] = {}
+        for index, path in enumerate(parts, start=1):
+            name = f"ECOSYSTEM_PART_{index}"
+            source = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            entries = next(
+                (
+                    node.value
+                    for node in source.body
+                    if isinstance(node, ast.Assign)
+                    and any(
+                        isinstance(target, ast.Name) and target.id == name
+                        for target in node.targets
+                    )
+                ),
+                None,
+            )
+            if entries is None:
+                raise ValueError(f"{path}: expected a literal {name} assignment")
+            records = ast.literal_eval(entries)
+            if not isinstance(records, dict) or not records:
+                raise ValueError(f"{path}: registry part is empty or invalid")
+            if overlap := out.keys() & records.keys():
+                names = ", ".join(sorted(overlap))
+                raise ValueError(f"{path}: duplicate registry packages: {names}")
+            out.update(records)
+        return out
+
+    # Retain all pre-split registry layouts.
     candidates = [
-        repo_root / "src" / "scitex_dev" / "_ecosystem" / "_registry.py",
-        repo_root / "src" / "scitex_dev" / "_ecosystem" / "_core.py",
-        repo_root / "src" / "scitex_dev" / "ecosystem.py",
+        ecosystem / "_registry.py",
+        ecosystem / "_core.py",
+        package / "ecosystem.py",
     ]
     eco_py = next((p for p in candidates if p.is_file()), None)
     if eco_py is None:
-        return {}
+        raise ValueError(f"ecosystem registry file not found under {package}")
     text = eco_py.read_text(encoding="utf-8")
-    out: dict[str, dict[str, str]] = {}
+    out = {}
     # Match `"<key>": { ...inner... }` per entry.  Allow newline between key
     # and opening brace (new _registry.py layout: multiline entries).
     for m in re.finditer(
@@ -403,6 +425,8 @@ def load_registry(repo_root: Path) -> dict[str, dict[str, str]]:
                 info[k] = mm.group(1)
         info.setdefault("category", "library")
         out[name] = info
+    if not out:
+        raise ValueError(f"{eco_py}: ecosystem registry is empty")
     return out
 
 
@@ -434,7 +458,10 @@ def main() -> int:
         else projects_root / "scitex-dev"
     )
 
-    registry = load_registry(scitex_dev_root)
+    try:
+        registry = load_registry(scitex_dev_root)
+    except (OSError, SyntaxError, ValueError) as exc:
+        parser.error(str(exc))
 
     # Discover on-disk packages with the periodic-checklist scope gate
     # (`pyproject.name == basename`). Skip symlinks (e.g. legacy
@@ -475,6 +502,8 @@ def main() -> int:
             repo = projects_root / pkg
         rep = audit_one(pkg, repo, registry)
         reports.append(rep)
+    if not reports:
+        parser.error(f"no packages found in the selected categories: {args.categories}")
 
     # Aggregate
     total_findings = sum(len(r.findings) for r in reports)
