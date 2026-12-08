@@ -368,8 +368,9 @@ def check_readme_sections(repo: Path, violation_cls: type, out: list) -> None:
             )
         )
 
-    # PS-112 — SciTeX logo at top
-    if not _RE_SCITEX_LOGO.search(head_badges):
+    # PS-112 — the footer can fall inside the first 4 KB of a short README.
+    header = _RE_PART_OF_SCITEX.split(head_badges, maxsplit=1)[0]
+    if not _RE_SCITEX_LOGO.search(header):
         out.append(
             violation_cls(
                 "PS-112",
