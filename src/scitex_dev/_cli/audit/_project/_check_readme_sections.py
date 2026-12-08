@@ -59,9 +59,9 @@ _RE_PYPI_BADGE = re.compile(
 )
 
 
-# PS-110 — Four Freedoms blockquote. Header detection.
+# PS-110 — Accept the canonical title and older spellings in existing READMEs.
 _RE_FOUR_FREEDOMS = re.compile(
-    r">\s*Four\s+Freedoms(?:\s+for\s+Research)?", re.IGNORECASE
+    r">\s*Four\s+Freedoms(?:\s+for\s+(?:Scientific\s+)?Research)?", re.IGNORECASE
 )
 
 # PS-110b — Each line of the canonical block, in order. Drift detection:
@@ -318,8 +318,8 @@ def check_readme_sections(repo: Path, violation_cls: type, out: list) -> None:
                 "PS-110",
                 str(readme),
                 (
-                    "README.md does not contain the Four Freedoms for Research "
-                    "blockquote. Append the canonical block under "
+                    "README.md does not contain the Four Freedoms for "
+                    "Scientific Research blockquote. Append the canonical block under "
                     "`## Part of SciTeX` (see _skills/general/"
                     "04_docs/01_readme_template.md)."
                 ),
