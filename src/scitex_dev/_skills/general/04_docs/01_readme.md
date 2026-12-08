@@ -32,8 +32,8 @@ collapsing, Problem/Solution cell length, hook integration recipe.
   earlier guidance forbidding `as stx` was inconsistent with practice.)
 - **Verify all format/feature claims** against actual `_builtin_handlers.py` or source code
 - **Match quickstart.rst** — README Quickstart and Sphinx quickstart should show the same examples
-- **Add Logo and Icon** — either `docs/assets/images/{scitex-logo-blue-cropped.png,scitex-icon-navy-inverted.png}`
-  or `docs/{scitex-logo-blue-cropped.png,scitex-icon-navy-inverted.png}`
+- **Add the round SciTeX icon** — either `docs/assets/images/scitex-icon-navy-inverted.png`
+  or `docs/scitex-icon-navy-inverted.png`
   is accepted (audit: **PS-112** for the top logo).
 
 ## Canonical Template + Audit Rules

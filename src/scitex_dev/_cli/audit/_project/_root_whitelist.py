@@ -66,6 +66,7 @@ SPEC_DEFAULT_DIRS: frozenset[str] = frozenset(
         "src",
         "tests",
         "docs",
+        "container",  # Docker, Apptainer and Podman deployment profiles
         "examples",
         "scripts",
         "data",  # examples / fixtures / dataset products
