@@ -82,7 +82,7 @@ RULES_S1_LAYOUT: list[Rule] = [
             "PS-110",
             "§1",
             (
-                "README.md is missing the Four Freedoms for Research "
+                "README.md is missing the Four Freedoms for Scientific Research "
                 "blockquote — the SciTeX community-license footer."
             ),
         ),

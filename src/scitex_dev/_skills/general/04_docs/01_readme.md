@@ -49,7 +49,7 @@ sections:
 | PS-106 | Coverage badge in the first ~4 KB                                   |
 | PS-107 | Required H2 sections: `## Installation`, `## <N> Interfaces`, `## Part of SciTeX` |
 | PS-109 | PyPI version badge in the first ~4 KB                               |
-| PS-110 | Four Freedoms for Research blockquote present                       |
+| PS-110 | Four Freedoms for Scientific Research blockquote present                       |
 | PS-111 | Banned personal email `ywatanabe@scitex.ai` absent                  |
 | PS-112 | SciTeX logo image in the first ~4 KB                                |
 | PS-184 | `## SciTeX Ecosystem` section with a mermaid diagram, before `## Part of SciTeX` |

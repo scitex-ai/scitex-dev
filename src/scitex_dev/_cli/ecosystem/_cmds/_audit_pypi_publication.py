@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import UTC, datetime, timezone
+from datetime import datetime, timezone
 
 import click
 
@@ -103,7 +103,7 @@ def register(ecosystem) -> None:
             cfg = replace(cfg, org=org)
         if threshold_hours is not None:
             cfg = replace(cfg, threshold_hours=threshold_hours)
-        now = datetime.now(UTC)
+        now = datetime.now(timezone.utc)
         results = audit.run_audit(
             cfg,
             audit.GhCliSource(),
