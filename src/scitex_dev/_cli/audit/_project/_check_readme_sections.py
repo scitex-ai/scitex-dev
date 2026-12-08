@@ -97,17 +97,11 @@ _RE_FOUR_FREEDOMS_LINES = [
 _BANNED_EMAIL = "ywatanabe@scitex.ai"
 
 
-# PS-112 — SciTeX logo at top. Accepted forms (any one is enough):
-#   - <img src=".../scitex-logo*.png" ...>
-#   - <img src=".../scitex-logo-*.png" ...>
-# inside the first 4 KB. We're permissive on path so both
-# docs/assets/images/scitex-logo-*.png and docs/scitex-logo-*.png
-# variants pass — both occur in the surveyed READMEs.
+# PS-112 — prefer the round icon and accept existing banners during migration.
 _RE_SCITEX_LOGO = re.compile(
-    r"<img[^>]+src=[\"'][^\"']*scitex-logo[^\"']*\.(?:png|svg|jpg|jpeg)[\"']",
+    r"<img[^>]+src=[\"'][^\"']*scitex-(?:icon|logo)[^\"']*\.(?:png|svg|jpg|jpeg)[\"']",
     re.IGNORECASE,
 )
-
 
 # PS-113 — SciTeX icon footer. Centered icon-link at the very bottom of
 # the README per the canonical template, e.g.
@@ -381,9 +375,9 @@ def check_readme_sections(repo: Path, violation_cls: type, out: list) -> None:
                 "PS-112",
                 str(readme),
                 (
-                    "README.md is missing a SciTeX logo image in the first ~4 KB. "
-                    'Add a centered `<img src="docs/scitex-logo-blue-cropped.png" '
-                    "...>` (or `docs/assets/images/scitex-logo-blue-cropped.png`) "
+                    "README.md is missing a SciTeX icon in the first ~4 KB. "
+                    'Add a centered `<img src="docs/scitex-icon-navy-inverted.png" '
+                    "...>` (or `docs/assets/images/scitex-icon-navy-inverted.png`) "
                     "near the title."
                 ),
             )

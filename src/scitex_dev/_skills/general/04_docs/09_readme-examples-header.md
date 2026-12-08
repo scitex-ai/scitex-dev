@@ -16,7 +16,7 @@ tags: [scitex-general-docs-readme]
 
 <p align="center">
   <a href="https://scitex.ai">
-    <img src="docs/assets/images/scitex-logo-blue-cropped.png" alt="SciTeX" width="400">
+    <img src="docs/assets/images/scitex-icon-navy-inverted.png" alt="SciTeX" width="80">
   </a>
 </p>
 
