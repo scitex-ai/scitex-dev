@@ -17,7 +17,7 @@ from scitex_dev._cli.audit._project._check_readme_sections import (
 )
 
 _FREEDOMS = (
-    ">Four Freedoms for Research\n>\n"
+    ">\n"
     ">0. The freedom to **run** your research anywhere — your machine, your terms.\n"
     ">1. The freedom to **study** how every step works — from raw data to final manuscript.\n"
     ">2. The freedom to **redistribute** your workflows, not just your papers.\n"
@@ -37,12 +37,31 @@ class _StubViolation:
     detail: str
 
 
-def _codes(tmp_path: Path, closer: str) -> set[str]:
-    text = "# pkg\n\n" + ("filler " * 40) + "\n\n" + _FREEDOMS + closer
+def _codes(
+    tmp_path: Path, closer: str, *, title: str = "Four Freedoms for Scientific Research"
+) -> set[str]:
+    text = "# pkg\n\n" + ("filler " * 40) + f"\n\n>{title}\n" + _FREEDOMS + closer
     (tmp_path / "README.md").write_text(text, encoding="utf-8")
     out: list = []
     check_readme_sections(tmp_path, _StubViolation, out)
     return {v.rule for v in out}
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Four Freedoms for Scientific Research",
+        "Four Freedoms for Research",
+        "Four Freedoms",
+    ],
+)
+def test_ps110_accepts_current_and_legacy_footer_titles(tmp_path, title):
+    # Arrange
+    closer = _AGPL
+    # Act
+    codes = _codes(tmp_path, closer, title=title)
+    # Assert
+    assert not {"PS-110", "PS-110b"} & codes
 
 
 def test_ps110b_accepts_template_license_line(tmp_path):

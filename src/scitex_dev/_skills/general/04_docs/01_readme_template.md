@@ -178,7 +178,7 @@ flowchart LR
 
 `<PACKAGE>` is part of [**SciTeX**](https://scitex.ai).
 
->Four Freedoms for Research
+>Four Freedoms for Scientific Research
 >
 >0. The freedom to **run** your research anywhere — your machine, your terms.
 >1. The freedom to **study** how every step works — from raw data to final manuscript.
@@ -207,7 +207,7 @@ establish the command's exit status or full audit acceptance.
 | PS-143 | Relative section order follows the section-order guide |
 | PS-107 | Required section checks: Installation, Interfaces and Part of SciTeX; Quick Start is optional in the current implementation |
 | PS-109 | PyPI version badge present in first ~4 KB                       |
-| PS-110 | Four Freedoms for Research blockquote present                   |
+| PS-110 | Four Freedoms for Scientific Research blockquote present                   |
 | PS-111 | Banned personal email `ywatanabe@scitex.ai` not present         |
 | PS-112 | SciTeX logo image present in first ~4 KB                        |
 | PS-133 | Badges block placed below the Full-Doc line in the centered `<p align="center">` form (figrecipe-style); not above the logo and not in `[![…]]()` markdown form |
