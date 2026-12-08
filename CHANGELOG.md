@@ -10,6 +10,18 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.71.2] - 2026-12-09
+
+### Fixed
+
+- Restore `scitex-dev` command startup on Python 3.10 by using the compatible
+  UTC timezone constant in the PyPI publication audit.
+- Load the split package registry when auditing the ecosystem.
+- Recognize the current Four Freedoms for Scientific Research heading while
+  continuing to accept older README headings.
+- Recheck delayed GitHub Actions step details in the same CI run attempt.
+  Required test jobs and their successful step evidence remain mandatory.
+
 ## [0.71.1] - 2026-12-08
 
 ### Changed
