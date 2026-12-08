@@ -10,6 +10,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.71.1] - 2026-12-08
+
+### Changed
+
+- The README audit accepts the round SciTeX icon near the title. Existing
+  headers with the previous banner remain valid during the rollout.
+- The repository layout audit recognizes the root `container/` directory
+  for per-runtime deployment instructions.
+
 ## [0.71.0] - 2026-12-07
 
 ### Added
