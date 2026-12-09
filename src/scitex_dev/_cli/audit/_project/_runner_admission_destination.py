@@ -38,7 +38,10 @@ _KNOWN_NATIVE = frozenset(
 _CAPACITY = frozenset(
     {"scitex-ci", "scitex-org-cpu", "scitex-local-cpu", "scitex-docker"}
 )
-_FALLBACK = re.compile(r"\$\{\{\s*vars\.CI_RUNS_ON\s*\|\|\s*'([^']+)'\s*\}\}")
+_FALLBACK = re.compile(
+    r"\$\{\{\s*vars\.CI_RUNS_ON\s*\|\|\s*"
+    r"(?:vars\.SCITEX_CI_RUNS_ON\s*\|\|\s*)?'([^']+)'\s*\}\}"
+)
 
 
 def _native_labels(value):
@@ -127,8 +130,8 @@ def _guarded(job, labels):
 def resolve_admission_destination(doc, job):
     """Return declared labels only for the exact callee and first native fence.
 
-    The established CI_RUNS_ON idiom retains its literal-fallback semantics.
-    A variable override's runtime labels remain the admission callee's decision;
+    The CI_RUNS_ON and optional SCITEX_CI_RUNS_ON preferences still require a
+    literal fallback. Runtime labels remain the admission callee's decision;
     this source audit makes no assertion about a current repository variable.
     """
     if not isinstance(doc, dict) or not isinstance(job, dict):
