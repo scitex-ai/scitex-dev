@@ -10,6 +10,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.71.4] - 2026-12-09
+
+### Fixed
+
+- Recognize the organization runner fallback in workflows with the pinned
+  admission check. The literal destination still needs a registered runner.
+
+## [0.71.3] - 2026-12-09
+
+### Fixed
+
+- Return a failing exit status when system dependency installation fails,
+  including when the command runs through the `scitex dev` umbrella CLI.
+
 ## [0.71.2] - 2026-12-09
 
 ### Fixed
