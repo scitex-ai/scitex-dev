@@ -338,13 +338,15 @@ def register(ecosystem):
         is_flag=True,
         help="Actually run apt-get (BUILD-time; needs root).",
     )
-    def system_deps_install(provider, dry_run, yes):
+    @click.pass_context
+    def system_deps_install(ctx, provider, dry_run, yes):
         # `install` is the apt surface -- a script-kind dep has no apt
         # name, so it is filtered here and refused loudly inside
         # `_do_install` if one ever slips through.
-        return _do_install(
+        status = _do_install(
             _select(provider, kind="apt"), dry_run=dry_run or not yes
         )
+        ctx.exit(status)
 
     @system_deps.command(
         "install-script",
