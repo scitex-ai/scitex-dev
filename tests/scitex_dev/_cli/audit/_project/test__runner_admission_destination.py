@@ -131,6 +131,20 @@ def test_full_real_workflow_now_resolves_against_the_same_registry_floor(
     assert found == []
 
 
+@pytest.mark.parametrize("served", [True, False])
+def test_organization_runner_preference_requires_a_registered_literal(tmp_path, served):
+    # Arrange
+    doc = workflow("storage-r2")
+    inputs = doc["jobs"]["runner-admission"]["with"]
+    inputs["runs_on"] = inputs["runs_on"].replace(
+        "vars.CI_RUNS_ON || ", "vars.CI_RUNS_ON || vars.SCITEX_CI_RUNS_ON || "
+    )
+    # Act
+    found = audit_tree(tmp_path, yaml.safe_dump(doc), served=served)
+    # Assert
+    assert bool(found) is not served
+
+
 def changed_workflow(change):
     doc = workflow("storage-r2")
     job = target_job(doc)
@@ -151,6 +165,11 @@ def changed_workflow(change):
         admission["with"]["runs_on"] = {
             "input-object": '{"group":"Organization","labels":["self-hosted","scitex-ci"]}',
             "input-dynamic": "${{ vars.UNKNOWN }}",
+            "input-org-without-literal": "${{ vars.CI_RUNS_ON || vars.SCITEX_CI_RUNS_ON }}",
+            "input-unreviewed-preference": (
+                "${{ vars.CI_RUNS_ON || vars.UNKNOWN || "
+                """'["self-hosted","scitex-ci"]' }}"""
+            ),
             "input-unknown-label": '["self-hosted","unknown-cpu"]',
             "input-duplicates": '["self-hosted","scitex-ci","scitex-ci"]',
             "input-boolean": True,
@@ -191,6 +210,8 @@ def changed_workflow(change):
         "callee-repository",
         "input-object",
         "input-dynamic",
+        "input-org-without-literal",
+        "input-unreviewed-preference",
         "input-unknown-label",
         "input-duplicates",
         "input-boolean",
