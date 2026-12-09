@@ -7,6 +7,7 @@ providers, mirroring how discover_jobs is tested.
 from __future__ import annotations
 
 import json
+import os
 
 import pytest
 from click.testing import CliRunner
@@ -138,6 +139,23 @@ def test_cli_system_deps_install_defaults_to_dry_run_exits_zero():
     result = runner.invoke(main, ["ecosystem", "system-deps", "install"])
     # Assert
     assert result.exit_code == 0
+
+
+@pytest.mark.skipif(
+    not getattr(os, "geteuid", lambda: 0)(), reason="Never run an APT install as root"
+)
+def test_cli_system_deps_install_propagates_nonroot_refusal():
+    # Arrange
+    runner = CliRunner()
+
+    # Act
+    result = runner.invoke(
+        main,
+        ["ecosystem", "system-deps", "install", "--provider", "scitex-dev", "--yes"],
+    )
+
+    # Assert
+    assert (result.exit_code, "install --yes needs root" in result.stderr) == (1, True)
 
 
 def test_do_install_dry_run_previews_without_running():
