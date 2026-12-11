@@ -10,6 +10,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.71.5] - 2026-12-12
+
 ### Fixed
 
 - Store schema evolution adds a missing optional HIDE_FLAG field instead of
