@@ -12,6 +12,11 @@ from ._policy import FieldRole, Schema
 
 __all__ = ["SchemaEvolution", "SchemaEvolutionResult"]
 
+#: Roles a missing field may be added with, as a nullable column. A DATA
+#: field's absent value is NULL. A HIDE_FLAG field is backfilled from the
+#: ``_hidden`` system column, which every rows table already carries.
+_ADDITIVE_ROLES = (FieldRole.DATA, FieldRole.HIDE_FLAG)
+
 
 @dataclass(frozen=True, slots=True)
 class SchemaEvolutionResult:
@@ -77,18 +82,28 @@ class SchemaEvolution:
                 existing.append(name)
                 continue
 
-            if policy.role is not FieldRole.DATA or policy.required:
+            if policy.role not in _ADDITIVE_ROLES or policy.required:
                 raise SchemaEvolutionError(
                     f"Cannot add missing field {name!r} to schema "
                     f"{self.schema.name!r} automatically: additive evolution "
-                    "accepts only DATA fields with required=False. Identity "
-                    "and required fields need an explicit backfill migration."
+                    "accepts only DATA fields (or a HIDE_FLAG field) with "
+                    "required=False. Identity and required fields need an "
+                    "explicit backfill migration."
                 )
             self._connection.execute(
                 self.dialect.add_nullable_column_sql(
                     table, name, self.dialect.column_type(policy.kind)
                 )
             )
+            if policy.role is FieldRole.HIDE_FLAG:
+                # Before this field existed the store already hid records
+                # through its ``_hidden`` system column (reads use that
+                # column). Copy it so every existing row's declared flag
+                # agrees with what readers see.
+                self._connection.execute(
+                    f"UPDATE {self.dialect.quote(table)} SET "
+                    f"{self.dialect.quote(name)} = {self.dialect.quote('_hidden')}"
+                )
             added.append(name)
 
         after_rows = self._connection.execute(
