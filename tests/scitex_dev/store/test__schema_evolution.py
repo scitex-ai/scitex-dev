@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Declared package fields evolve deployed PostgreSQL stores safely."""
 
 from __future__ import annotations
@@ -7,13 +6,12 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-
 from scitex_dev.store import (
+    NEW_RECORD,
     FieldKind,
     FieldPolicy,
     FieldRole,
     MergeRule,
-    NEW_RECORD,
     Schema,
     SchemaEvolutionError,
     Store,
@@ -137,6 +135,36 @@ def test_explicit_gate_is_idempotent_and_physically_observed(pg_schemas) -> None
         store.close()
 
 
+def test_open_adds_an_optional_hide_flag_backfilled_from_hidden_state(
+    pg_schemas,
+) -> None:
+    # Arrange: a deployed store that hid a record before its schema declared
+    # a HIDE_FLAG field (the row's hidden state lives in ``_hidden`` only).
+    target = _target(pg_schemas)
+    old = _open(target, _schema({"status": _field(FieldKind.TEXT)}))
+    old.put({"id": "kept", "status": "ready"}, expected_revision=NEW_RECORD)
+    made = old.put({"id": "gone", "status": "ready"}, expected_revision=NEW_RECORD)
+    old.hide({"id": "gone"}, expected_revision=made.revision)
+    old.close()
+    flag = _field(FieldKind.BOOL, role=FieldRole.HIDE_FLAG)
+
+    # Act
+    current = _open(target, _schema({"status": _field(FieldKind.TEXT), "hidden": flag}))
+    try:
+        gone = current.get({"id": "gone"}, include_hidden=True)
+        kept = current.get({"id": "kept"})
+        # Assert
+        assert (
+            current.schema_evolution.added,
+            gone.hidden,
+            gone.values["hidden"],
+            kept.values["hidden"],
+            current.get({"id": "gone"}),
+        ) == (("hidden",), True, True, False, None)
+    finally:
+        current.close()
+
+
 @pytest.mark.parametrize(
     "unsafe_field",
     [
@@ -175,9 +203,7 @@ def test_existing_field_with_a_different_physical_type_is_refused(pg_schemas) ->
     old.close()
 
     # Act
-    operation = lambda: _open(
-        target, _schema({"value": _field(FieldKind.INTEGER)})
-    )
+    operation = lambda: _open(target, _schema({"value": _field(FieldKind.INTEGER)}))
     # Assert
     with pytest.raises(SchemaEvolutionError, match="Retyping is destructive"):
         operation()
