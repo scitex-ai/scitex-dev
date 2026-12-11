@@ -10,6 +10,17 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.71.5] - 2026-12-12
+
+### Fixed
+
+- Store schema evolution adds a missing optional HIDE_FLAG field instead of
+  refusing it. The new column is backfilled from the `_hidden` system column,
+  so existing rows keep the hidden state readers already saw. Before this, a
+  store deployed before its package declared a hide flag could not be opened
+  or provisioned (scitex-clew >= 0.50 citations: "Cannot add missing field
+  'hidden'").
+
 ## [0.71.4] - 2026-12-09
 
 ### Fixed
