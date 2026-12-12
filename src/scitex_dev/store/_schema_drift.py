@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""What a deployed store lacks relative to its declaration, read-only.
+
+One observation shared by two callers that must agree on it:
+
+* :class:`~._open.SchemaOpening` -- a runtime open. When something is
+  missing and the opening role may not alter the tables, the open refuses
+  with :class:`~._errors.StoreSchemaOutdatedError` BEFORE any DDL is sent.
+* :func:`~._migrate.migrate_store` -- the explicit owner-side migration,
+  which reports the same drift (and, unless ``dry_run``, applies it).
+
+Every query here is a catalogue read scoped to ``current_schema()``, the
+schema an unqualified DDL statement would touch.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from ._policy import Schema
+
+__all__ = ["SchemaDrift", "observe_schema_drift", "refuse_unowned_drift"]
+
+
+@dataclass(frozen=True, slots=True)
+class SchemaDrift:
+    """The declared objects a deployed store does not physically have.
+
+    ``rows_exist`` False means the store was never created here: that is a
+    provisioning question, not a drift one, and the other fields are empty.
+    """
+
+    table: str
+    rows_exist: bool
+    missing_fields: tuple[str, ...] = ()
+    missing_columns: tuple[str, ...] = ()
+    missing_tables: tuple[str, ...] = ()
+    missing_indexes: tuple[str, ...] = ()
+
+    @property
+    def current(self) -> bool:
+        """True when nothing declared is missing (and the store exists)."""
+        return self.rows_exist and not (
+            self.missing_fields
+            or self.missing_columns
+            or self.missing_tables
+            or self.missing_indexes
+        )
+
+    def describe(self) -> str:
+        """One human line naming every missing object."""
+        parts = []
+        if self.missing_fields:
+            parts.append(f"declared field(s) {list(self.missing_fields)}")
+        if self.missing_columns:
+            parts.append(f"system column(s) {list(self.missing_columns)}")
+        if self.missing_tables:
+            parts.append(f"table(s) {list(self.missing_tables)}")
+        if self.missing_indexes:
+            parts.append(f"index(es) {list(self.missing_indexes)}")
+        return ", ".join(parts) or "nothing"
+
+
+def _first_values(connection: Any, sql: str) -> set[str]:
+    return {
+        str(row[next(iter(row.keys()))] if hasattr(row, "keys") else row[0])
+        for row in connection.execute(sql).fetchall()
+    }
+
+
+def observe_schema_drift(connection: Any, dialect: Any, schema: Schema) -> SchemaDrift:
+    """Read which declared fields, columns, tables and indexes are absent."""
+    table = dialect.rows_table(schema)
+    physical = _first_values(connection, dialect.columns_sql(table))
+    if not physical:
+        return SchemaDrift(table=table, rows_exist=False)
+    missing_fields = tuple(name for name in schema.fields if name not in physical)
+    missing_tables = tuple(
+        name
+        for name in dialect.schema_tables(schema)
+        if not _first_values(connection, dialect.columns_sql(name))
+    )
+    missing_columns = []
+    for owner_table, column, _type, _default in dialect.additive_columns(schema):
+        present = _first_values(connection, dialect.columns_sql(owner_table))
+        if present and column not in present:
+            missing_columns.append(f"{owner_table}.{column}")
+    wanted: dict[str, set[str]] = {}
+    for index, owner_table, _column in dialect.index_specs(schema):
+        wanted.setdefault(owner_table, set()).add(index)
+    for index, owner_table, _ddl in dialect.text_index_specs(schema):
+        wanted.setdefault(owner_table, set()).add(index)
+    missing_indexes = []
+    for owner_table, names in wanted.items():
+        if owner_table in missing_tables:
+            continue
+        present = _first_values(connection, dialect.indexes_sql(owner_table))
+        missing_indexes.extend(sorted(names - present))
+    return SchemaDrift(
+        table=table,
+        rows_exist=True,
+        missing_fields=missing_fields,
+        missing_columns=tuple(missing_columns),
+        missing_tables=missing_tables,
+        missing_indexes=tuple(missing_indexes),
+    )
+
+
+def refuse_unowned_drift(connection: Any, dialect: Any, schema: Schema) -> None:
+    """Raise before DDL when the opener cannot apply a deployed store's drift.
+
+    A store that does not exist yet is left to the creation path (and its
+    managed-database refusal). A store that exists, lacks something, and whose
+    tables this role does not own gets
+    :class:`~._errors.StoreSchemaOutdatedError` naming what is missing, who
+    owns it and the owner-side command -- never an ``ALTER TABLE`` that the
+    server would reject with ``must be owner of table``.
+    """
+    drift = observe_schema_drift(connection, dialect, schema)
+    if drift.current or not drift.rows_exist:
+        return
+    unowned = dialect.unalterable_tables(
+        connection,
+        [
+            name
+            for name in dialect.schema_tables(schema)
+            if name not in drift.missing_tables
+        ],
+    )
+    if not unowned:
+        return
+    from ._errors import StoreSchemaOutdatedError
+
+    current_user = dialect.current_role(connection)
+    owners = ", ".join(f"{table} (owner {owner})" for table, owner in unowned)
+    raise StoreSchemaOutdatedError(
+        f"Store {schema.name!r} is older than its declaration: missing "
+        f"{drift.describe()}. The opening role {current_user!r} does not own "
+        f"{owners}, so the store was NOT altered (runtime opens never run "
+        "DDL as a non-owner). Apply the change once as the table owner: "
+        "scitex_dev.store.migrate_store(target, schema[, namespace=..., "
+        "owner_role=...]) or `scitex-dev store migrate --dsn <owner-dsn> "
+        "--schema <module>:<SCHEMA> [--owner-role <owner>] [--all-namespaces]`; "
+        "then open again.",
+        schema_name=schema.name,
+        table=drift.table,
+        missing_fields=drift.missing_fields,
+        missing_columns=drift.missing_columns,
+        missing_objects=bool(drift.missing_tables or drift.missing_indexes),
+        owners=tuple(unowned),
+        current_user=current_user,
+    )
+
+
+# EOF

@@ -41,6 +41,8 @@ absent from another store."**
 | `_store.py` | `Store` — the write door, the batch, the oplog append |
 | `_open.py` | how `Store()` opens: the bounded open, the lock-free fast path, the locked migration |
 | `_provision.py` | privileged owner/default-ACL migration and read-only validation |
+| `_schema_drift.py` | read-only drift observation; the runtime no-DDL-as-non-owner gate |
+| `_migrate.py` | owner-side `migrate_store` / `migrate_stores` for deployed stores |
 | `_read_door.py` | `ReadDoor` — `get` / `rows` / `search` / `count` / `tally` |
 | `_query.py` | `Query`, `eq`/`gte`/`contains`/… — the search vocabulary |
 | `_query_sql.py` | the only place a `Query` becomes SQL |
@@ -108,6 +110,45 @@ default-ACL checks without mutation. If managed roles exist and normal
 `Store(...)` construction observes a need for DDL, it raises
 `StoreProvisionError`; an application retry never creates shared tables under
 whichever login happened to start first.
+
+## Runtime opens never run DDL as a non-owner
+
+When a package declares a new field, deployed stores lack its column. A
+`Store(...)` open whose role OWNS the tables (a developer's local store)
+still adds it, as before. An open whose role does not own them -- a hub
+tenant login with `SELECT`/`INSERT`/`UPDATE` only -- now raises
+`StoreSchemaOutdatedError` before any DDL is sent. The error names the
+missing fields, columns and indexes, the owning role, and the command to
+run. It subclasses both `StoreProvisionError` and `SchemaEvolutionError`.
+
+There is no degraded mode that opens without the column: a store that
+silently drops a declared field on write is worse than one that refuses.
+
+The owner applies the change once, from provisioning or deploy:
+
+```python
+from scitex_dev.store import StoreTarget, migrate_stores
+
+migrate_stores(
+    StoreTarget.postgres(owner_dsn, pkg="deploy"),
+    schemas,                      # e.g. scitex_clew.tenant.tenant_schemas()
+    all_namespaces=True,          # every tenant namespace holding each store
+    owner_role="scitex_cloud_owner",
+)
+```
+
+```bash
+scitex-dev store migrate --dsn "$OWNER_DSN" \
+    --schema scitex_clew.tenant:tenant_schemas \
+    --owner-role scitex_cloud_owner --all-namespaces [--dry-run] [--json]
+```
+
+`migrate_store` / `migrate_stores` add only optional declared fields, system
+columns and indexes, in one transaction per store under the store's schema
+lock, and verify the catalogue afterwards. They never create tables. A new
+store needs grants and, for a tenant, row-level security, which
+`provision_store_acl` / `provision_tenant_store` set up. The CLI exits 1 when
+any store failed and continues with the others.
 
 ## Two places with no default, on purpose
 

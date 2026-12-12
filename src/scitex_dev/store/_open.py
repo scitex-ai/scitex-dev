@@ -15,8 +15,12 @@ fast path (the store is already current)
     every opener on the advisory lock even when there was nothing to do.
 
 migration path (anything is missing)
-    The original behaviour: under the dialect's transaction-scoped schema
-    lock (bounded by ``lock_timeout``), re-probe, refuse on a managed
+    First a read-only ownership gate: when the store's tables EXIST and this
+    role does not own them, the open raises
+    :class:`~._errors.StoreSchemaOutdatedError` without sending any DDL --
+    the owner applies the change with :func:`~._migrate.migrate_store`.
+    Otherwise the original behaviour: under the dialect's transaction-scoped
+    schema lock (bounded by ``lock_timeout``), re-probe, refuse on a managed
     database, create, evolve and migrate.
 
 BOTH run inside the dialect's :meth:`~._dialect.Dialect.open_deadline`, so
@@ -33,6 +37,7 @@ from typing import Any
 
 from ._dialect._postgres_bounds import store_open_timeout_s
 from ._policy import Schema
+from ._schema_drift import refuse_unowned_drift
 from ._target import StoreTarget
 
 __all__ = ["SchemaOpening"]
@@ -63,6 +68,9 @@ class SchemaOpening:
                     # this adds no column (type drift still raises).
                     self.schema_evolution = self._ensure_declared_fields_locked()
                 else:
+                    # A deployed store this role does not own is never
+                    # altered at runtime: refuse, typed, before any DDL.
+                    refuse_unowned_drift(self._connection, self.dialect, schema)
                     self._migrate_schema(target, schema)
         except BaseException:
             # An explicit schema refusal is a normal launch-gate result, and a

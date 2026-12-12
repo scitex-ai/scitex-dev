@@ -217,6 +217,10 @@ from ._icons import register_icons_command
 
 register_icons_command(main)
 
+from ._store import register_store_commands
+
+register_store_commands(main)
+
 from .ecosystem._registry import register_ecosystem_commands
 
 ecosystem_group = register_ecosystem_commands(main)

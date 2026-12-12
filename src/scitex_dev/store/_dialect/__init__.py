@@ -401,6 +401,22 @@ class Dialect(ABC):
             self.identity_table(schema),
         ]
 
+    # -- privileges -----------------------------------------------------
+    def unalterable_tables(
+        self, connection: Any, tables: Sequence[str]
+    ) -> list[tuple[str, str]]:
+        """``(table, owner)`` for each existing table this role cannot ALTER.
+
+        Asked before any runtime DDL so a least-privilege login gets a typed
+        refusal instead of a server error mid-migration. The base answer is
+        "none": a backend without table ownership lets its opener evolve.
+        """
+        return []
+
+    def current_role(self, connection: Any) -> str:
+        """The role the connection acts as, for error messages only."""
+        return ""
+
     @abstractmethod
     def indexes_sql(self, table: str) -> str:
         """A SELECT returning one row per existing INDEX on ``table``.

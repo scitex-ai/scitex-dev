@@ -393,6 +393,37 @@ class PostgresDialect(Dialect):
         return f"pg:{system_identifier}/{database}"
 
     # -- concurrency -----------------------------------------------------
+    def unalterable_tables(
+        self, connection: Any, tables: Sequence[str]
+    ) -> list[tuple[str, str]]:
+        """Existing tables in ``current_schema()`` whose owner this role is not.
+
+        ``ALTER TABLE`` and ``CREATE INDEX`` require the privileges OF the
+        owner: being the owner, a member that inherits it, or a superuser --
+        exactly what ``pg_has_role(current_user, owner, 'USAGE')`` answers.
+        SELECT/INSERT/UPDATE grants never confer it.
+        """
+        if not tables:
+            return []
+        found = connection.execute(
+            "SELECT c.relname AS table_name, "
+            "pg_get_userbyid(c.relowner) AS owner, "
+            "pg_has_role(current_user, c.relowner, 'USAGE') AS can_alter "
+            "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') "
+            "AND c.relname = ANY(%s) ORDER BY c.relname",
+            (list(tables),),
+        ).fetchall()
+        return [
+            (str(row["table_name"]), str(row["owner"]))
+            for row in found
+            if not row["can_alter"]
+        ]
+
+    def current_role(self, connection: Any) -> str:
+        row = connection.execute("SELECT current_user AS role").fetchone()
+        return str(row["role"])
+
     def is_unique_violation(self, exc: BaseException) -> bool:
         try:
             from psycopg.errors import UniqueViolation
