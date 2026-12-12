@@ -10,6 +10,28 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `Store(...)` no longer runs DDL on a deployed store its role does not own.
+  When a package declared a new field, every least-privilege opener (hub
+  tenant logins with SELECT/INSERT/UPDATE only) failed with
+  `InsufficientPrivilege: must be owner of table ...` from the automatic
+  `ALTER TABLE`. Such an open now raises `StoreSchemaOutdatedError` before
+  any DDL. It names the missing fields, the owner and the migration command,
+  and subclasses `StoreProvisionError` and `SchemaEvolutionError`. An opener
+  that owns the tables still evolves them as before.
+
+### Added
+
+- `migrate_store()`, `migrate_stores()` and `store_namespaces()`: the
+  owner-side migration for deployed stores. They add only optional declared
+  fields, system columns and indexes, in one verified transaction per store,
+  optionally across every namespace (`all_namespaces=True`) and as a
+  `SET ROLE` owner (`owner_role=`). They never create tables.
+- `scitex-dev store migrate --dsn <owner-dsn> --schema <module:attr|store>
+  [--namespace NS | --all-namespaces] [--owner-role ROLE] [--dry-run]
+  [--json]`: the CLI for provisioning and deploy steps.
+
 ## [0.71.5] - 2026-12-12
 
 ### Fixed
