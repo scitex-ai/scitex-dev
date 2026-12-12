@@ -107,6 +107,7 @@ from ._errors import (
     StoreIdentityUnknownError,
     StoreOpenTimeoutError,
     StoreProvisionError,
+    StoreSchemaOutdatedError,
     StoreTargetError,
     SupersededFenceError,
     WriterConflictError,
@@ -120,6 +121,12 @@ from ._identity import (
     StoreIdentity,
     assert_same_store,
     compare_identity,
+)
+from ._migrate import (
+    StoreMigrationResult,
+    migrate_store,
+    migrate_stores,
+    store_namespaces,
 )
 from ._merge import MergeConflict, MergeOutcome, merge_field
 from ._notify import Hint, channel_for, decode_hint, encode_hint
@@ -171,6 +178,7 @@ from ._relay import (
 from ._relay_ssh import SshPsqlTransport, aliases_for, ring_argv
 from ._replication import ReplayResult, outstanding, pull, replay, sync
 from ._row import Row
+from ._schema_drift import SchemaDrift
 from ._schema_evolution import SchemaEvolutionResult
 from ._store import PutResult, Store
 from ._target import Backend, StoreTarget
@@ -234,6 +242,7 @@ __all__ = [  # noqa: RUF022 - repository test requires Python's sorted() order
     "RevisionMismatchError",
     "Row",
     "Schema",
+    "SchemaDrift",
     "SchemaError",
     "SchemaEvolutionError",
     "SchemaEvolutionResult",
@@ -245,10 +254,12 @@ __all__ = [  # noqa: RUF022 - repository test requires Python's sorted() order
     "StoreIdentity",
     "StoreIdentityMismatchError",
     "StoreIdentityUnknownError",
+    "StoreMigrationResult",
     "StoreOpenTimeoutError",
     "StorePlugin",
     "StorePluginProvider",
     "StoreProvisionError",
+    "StoreSchemaOutdatedError",
     "StoreTarget",
     "StoreTargetError",
     "SupersededFenceError",
@@ -287,6 +298,8 @@ __all__ = [  # noqa: RUF022 - repository test requires Python's sorted() order
     "lt",
     "lte",
     "merge_field",
+    "migrate_store",
+    "migrate_stores",
     "ne",
     "nonempty",
     "open_tenant_store",
@@ -299,6 +312,7 @@ __all__ = [  # noqa: RUF022 - repository test requires Python's sorted() order
     "resolve_target",
     "ring_argv",
     "socket_dsn",
+    "store_namespaces",
     "sync",
     "verify_adoption",
 ]
