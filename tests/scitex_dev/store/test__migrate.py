@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Runtime opens never run DDL as a non-owner; the owner migrates explicitly.
 
 The shape is the hub's, on a throwaway cluster: a NOLOGIN owner role owns a
@@ -10,21 +9,18 @@ as scitex-clew 0.55 did with ``claims_rows.source_references``.
 
 from __future__ import annotations
 
-import os
 import secrets
-import subprocess
 import sys
 import textwrap
 from contextlib import ExitStack
-from pathlib import Path
 from urllib.parse import quote, urlencode
 from uuid import uuid4
 
 import psycopg
 import pytest
+from click.testing import CliRunner
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
-
 from scitex_dev.store import (
     NEW_RECORD,
     FieldKind,
@@ -325,10 +321,21 @@ def test_migration_refuses_a_store_that_was_never_provisioned(pg_schemas, card_s
         migrating(target, card_schema, namespace=namespace)
 
 
-def test_cli_migrates_a_tenant_namespace(tenant, tmp_path):
+@pytest.fixture
+def schema_module_dir(tmp_path):
+    """``tmp_path`` importable for the duration of one test (no monkeypatch)."""
+    sys.path.insert(0, str(tmp_path))
+    try:
+        yield tmp_path
+    finally:
+        sys.path.remove(str(tmp_path))
+        sys.modules.pop("evolved_schema_for_cli", None)
+
+
+def test_cli_migrates_a_tenant_namespace(tenant, schema_module_dir):
     # Arrange
     scope, owner, _migration, _login = tenant
-    module = tmp_path / "evolved_schema_for_cli.py"
+    module = schema_module_dir / "evolved_schema_for_cli.py"
     module.write_text(
         textwrap.dedent(
             """
@@ -353,19 +360,12 @@ def test_cli_migrates_a_tenant_namespace(tenant, tmp_path):
             """
         )
     )
-    import scitex_dev
+    from scitex_dev._cli._root import main
 
-    package_root = Path(scitex_dev.__file__).resolve().parent.parent
-    env = {
-        **os.environ,
-        "PYTHONPATH": os.pathsep.join([str(tmp_path), str(package_root)]),
-    }
     # Act
-    outcome = subprocess.run(
+    outcome = CliRunner().invoke(
+        main,
         [
-            sys.executable,
-            "-m",
-            "scitex_dev",
             "store",
             "migrate",
             "--dsn",
@@ -377,13 +377,12 @@ def test_cli_migrates_a_tenant_namespace(tenant, tmp_path):
             "--owner-role",
             owner,
         ],
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=300,
     )
     # Assert
-    assert (outcome.returncode, "summary" in _columns(scope.namespace)) == (0, True)
+    assert (outcome.exit_code, "summary" in _columns(scope.namespace)) == (
+        0,
+        True,
+    ), outcome.output
 
 
 # EOF
