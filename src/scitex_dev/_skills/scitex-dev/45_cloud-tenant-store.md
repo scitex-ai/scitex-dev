@@ -18,6 +18,14 @@ owner owns the namespace and tables; tenant logins receive USAGE, SELECT,
 INSERT, and necessary UPDATE privileges, with no role memberships, namespace
 CREATE, DELETE, or TRUNCATE. Existing tables require an explicit migration.
 
+When a package declares a new field, tenant opens raise
+`StoreSchemaOutdatedError` and send no DDL. Run the owner-side migration
+from provisioning or deploy, never from a request worker:
+`scitex-dev store migrate --dsn "$OWNER_DSN" --schema <module>:<schemas>
+--owner-role <owner> --all-namespaces`, or the Python API
+`migrate_stores(...)`. It adds only optional fields, system columns and
+indexes, and never creates tables.
+
 All four physical tables have ENABLE and FORCE RLS, including oplog payloads,
 cursors, and identity metadata. A restrictive PUBLIC boundary checks
 `session_user` against the tenant login, alongside the tenant's permissive

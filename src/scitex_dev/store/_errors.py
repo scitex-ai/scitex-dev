@@ -29,6 +29,7 @@ __all__ = [
     "StoreIdentityUnknownError",
     "StoreOpenTimeoutError",
     "StoreProvisionError",
+    "StoreSchemaOutdatedError",
     "StoreTargetError",
     "SupersededFenceError",
     "WriterConflictError",
@@ -55,6 +56,62 @@ class SchemaEvolutionError(SchemaError):
     unexpectedly non-null fields need a reviewed migration with an explicit
     backfill rather than a guess in a process startup path.
     """
+
+
+class StoreSchemaOutdatedError(StoreProvisionError, SchemaEvolutionError):
+    """A deployed store lacks declared fields its opener may not add.
+
+    Raised by ``Store()`` BEFORE any DDL is attempted, when the store's
+    tables exist but a newly declared field, additive column or index is
+    missing and the opening role does not own those tables. Least-privilege
+    logins (a hub tenant with SELECT/INSERT/UPDATE only) used to reach the
+    ``ALTER TABLE`` and fail with an untyped ``InsufficientPrivilege: must be
+    owner of table``. Runtime opens never need DDL privileges: the owner
+    applies the change once with :func:`scitex_dev.store.migrate_store` (CLI:
+    ``scitex-dev store migrate``), then every login opens normally.
+
+    It is both a :class:`StoreProvisionError` (the repair is a privileged
+    provisioning step) and a :class:`SchemaEvolutionError` (the declared and
+    physical schema disagree), so handlers written for either still catch it.
+
+    Attributes
+    ----------
+    schema_name : str
+        The declared store schema.
+    table : str
+        The rows table the declaration evolves.
+    missing_fields : tuple of str
+        Declared fields with no physical column.
+    missing_columns : tuple of str
+        ``table.column`` system columns not yet added.
+    missing_objects : bool
+        Whether a table or index ``create_sql`` builds is absent.
+    owners : tuple of (str, str)
+        ``(table, owner role)`` for each table this role may not alter.
+    current_user : str
+        The role the store was opened as.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        schema_name: str,
+        table: str,
+        missing_fields: tuple[str, ...] = (),
+        missing_columns: tuple[str, ...] = (),
+        missing_objects: bool = False,
+        owners: tuple[tuple[str, str], ...] = (),
+        current_user: str = "",
+    ) -> None:
+        super().__init__(message)
+        self.schema_name = schema_name
+        self.table = table
+        self.missing_fields = missing_fields
+        self.missing_columns = missing_columns
+        self.missing_objects = missing_objects
+        self.owners = owners
+        self.current_user = current_user
 
 
 class FieldPolicyError(SchemaError):
