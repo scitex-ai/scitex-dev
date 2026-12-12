@@ -10,6 +10,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.72.0] - 2026-12-13
+
 ### Fixed
 
 - `Store(...)` no longer runs DDL on a deployed store its role does not own.
