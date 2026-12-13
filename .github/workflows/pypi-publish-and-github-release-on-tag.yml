@@ -1,8 +1,9 @@
 name: release
 
-# Tag push validates the immutable source and builds its whole distributions.
-# Publication is a deliberate protected-main workflow_dispatch after normal
-# main promotion and exact publisher selection in Organization Group6.
+# A pushed vX.Y.Z tag publishes: ci-sif-matrix (dev-release) binds the tag to
+# its commit, refuses a commit not promoted to protected main, runs the full
+# test matrix and builds; release-identity.py binds the version to the tag.
+# workflow_dispatch from main with an existing tag remains a re-run path.
 # PyPI retains this caller filename, pypi environment and manual OIDC flow.
 # The central reusable workflow cannot impersonate that Trusted Publisher.
 on:
@@ -44,7 +45,7 @@ jobs:
     needs:
     - runner-admission
     - test-and-build
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ${{ fromJSON(needs.runner-admission.outputs.runs_on) }}
     timeout-minutes: 30
     environment:
@@ -259,7 +260,7 @@ jobs:
     - runner-admission
     - test-and-build
     - publish
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ${{ fromJSON(needs.runner-admission.outputs.runs_on) }}
     timeout-minutes: 15
     permissions:

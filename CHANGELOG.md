@@ -10,6 +10,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- CI: a pushed `vX.Y.Z` tag now publishes to PyPI and creates the GitHub
+  release without a manual `workflow_dispatch`. The dev-release gate still
+  binds the tag to its commit, refuses a commit not on protected main, runs
+  the test matrix and checks tag == package version before publishing; the
+  OIDC claim check (`release-identity.py oidc`) accepts the tag-push identity
+  as well as the dispatch-from-main re-run path.
+
 ## [0.72.0] - 2026-12-13
 
 ### Fixed

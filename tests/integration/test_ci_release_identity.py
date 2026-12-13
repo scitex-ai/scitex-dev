@@ -221,9 +221,39 @@ def test_present_malformed_job_workflow_ref_refuses(value):
         identity.verify_oidc(synthetic_token(fields), "a" * 40)
 
 
+def tag_push_claims():
+    fields = claims()
+    fields.update(ref="refs/tags/v0.62.3", event_name="push",
+                  workflow_ref=fields["workflow_ref"].replace("refs/heads/main", "refs/tags/v0.62.3"))
+    return fields
+
+
+def test_tag_push_publisher_claims_accept():
+    # Arrange
+    token = synthetic_token(tag_push_claims())
+    # Act
+    result = identity.verify_oidc(token, "a" * 40)
+    # Assert
+    assert result is None
+
+
+@pytest.mark.parametrize("field,value", [("ref", "refs/tags/latest"), ("ref", "refs/heads/main"),
+                                         ("workflow_ref", "scitex-ai/scitex-dev/.github/workflows/"
+                                          "pypi-publish-and-github-release-on-tag.yml@refs/heads/main"),
+                                         ("event_name", "workflow_dispatch"), ("sha", "b" * 40)])
+def test_incorrect_tag_push_publisher_claims_refuse(field, value):
+    # Arrange
+    fields = tag_push_claims()
+    fields[field] = value
+    # Act
+    # Assert
+    with pytest.raises(ValueError, match="^oidc-publisher-claims-mismatch$"):
+        identity.verify_oidc(synthetic_token(fields), "a" * 40)
+
+
 @pytest.mark.parametrize("field,value", [("runner_environment", "github-hosted"),
                                          ("job_workflow_ref", "scitex-ai/.github/.github/workflows/ci-sif-matrix.yml@refs/heads/main"),
-                                         ("ref", "refs/tags/v0.62.3"),
+                                         ("ref", "refs/tags/v0.62.3"), ("ref", "refs/heads/develop"),
                                          ("sha", "b" * 40), ("repository", "outside/project"),
                                          ("environment", "other"), ("event_name", "pull_request")])
 def test_incorrect_publisher_claims_refuse(field, value):
@@ -243,7 +273,8 @@ def test_native_publish_and_release_keep_full_guards_and_original_identity():
     # Act
     jobs = [workflow["jobs"][name] for name in ("publish", "release")]
     # Assert
-    assert (all(job["if"] == "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'" for job in jobs)
+    assert (all(job["if"] == ("(github.event_name == 'push' && github.ref_type == 'tag') || "
+                                "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')") for job in jobs)
             and all(job["steps"][1]["run"].endswith('test "$NATIVE_AUTHORIZED" = true\n') for job in jobs)
             and workflow["jobs"]["publish"]["environment"]["name"] == "pypi"
             and workflow["jobs"]["publish"]["permissions"]["id-token"] == "write"
