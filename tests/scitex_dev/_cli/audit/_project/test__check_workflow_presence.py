@@ -29,7 +29,6 @@ class _StubViolation:
 # The baseline (library-category) workflow filenames that satisfy every
 # _BASELINE_REQUIREMENT pattern. Kept in lockstep with the checker.
 _BASELINE_FILES = (
-    "cla.yml",
     "pytest-matrix-on-ubuntu-py3-12.yml",
     "import-smoke-on-ubuntu-py3-12.yml",
     _CANONICAL_PYPI_PUBLISH_WORKFLOW,
@@ -81,6 +80,17 @@ class TestPS165WorkflowPresence:
         check_ps165_workflow_presence(tmp_path, _StubViolation, out)
         # Assert — the finding identifies the missing pytest matrix workflow
         assert "pytest" in out[0].detail
+
+    def test_repo_without_own_cla_caller_is_not_flagged(
+        self, tmp_path: Path
+    ) -> None:
+        # Arrange — baseline without cla.yml: the organization ruleset runs CLA
+        _write_workflows(tmp_path, *_BASELINE_FILES)
+        out: list = []
+        # Act
+        check_ps165_workflow_presence(tmp_path, _StubViolation, out)
+        # Assert
+        assert not any("cla" in v.detail.lower() for v in out)
 
     def test_full_baseline_set_produces_no_finding(self, tmp_path: Path) -> None:
         # Arrange — control arm: every baseline workflow present
