@@ -17,7 +17,7 @@ smoke, quality audit and RTD Sphinx to the org reusable workflows. PS-165 counts
 those jobs only when the complete parsed caller configuration equals the
 owning bundled `ci.yml.tmpl`. Comments, layout and key order may differ. Changed
 pins, triggers, concurrency, inputs, secrets, extra jobs or missing jobs do not
-qualify. CLA, the exact OIDC publishing filename and release sync still require
+qualify. The exact OIDC publishing filename and release sync still require
 separate files. The filename patterns below remain supported for legacy checks.
 
 Recognition is owned by
