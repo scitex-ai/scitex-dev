@@ -82,6 +82,12 @@ EXCEPTION_SECRETS_DEFAULT: frozenset[str] = frozenset(
         # name and does not need to. ``GITHUB_`` is reserved by GitHub Actions
         # on the secret-name surface, so ``GH_`` is the canonical namespace.
         "GH_PERSONAL_ACCESS_TOKEN",
+        # The organization secret holding the private key of the CLA ledger
+        # GitHub App. Callers of the org CLA workflow pass it as
+        # `secrets.CLA_LEDGER_APP_PRIVATE_KEY` (with `ledger_app_id`) in place
+        # of a personal access token. It is one org-level secret shared with
+        # the selected repositories, so a per-package prefix cannot apply.
+        "CLA_LEDGER_APP_PRIVATE_KEY",
         # Third-party-pinned service tokens.
         "CODECOV_TOKEN",
         "GHCR_PAT",
