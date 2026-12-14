@@ -513,4 +513,9 @@ class TestCheckPS168PerPackageExceptions:
 
 def test_cla_ledger_app_secret_is_ecosystem_exception():
     """The org CLA ledger App key is shared org-wide, so PS-168 exempts it by default."""
-    assert "CLA_LEDGER_APP_PRIVATE_KEY" in EXCEPTION_SECRETS_DEFAULT
+    # Arrange
+    name = "CLA_LEDGER_APP_PRIVATE_KEY"
+    # Act
+    exempt = name in EXCEPTION_SECRETS_DEFAULT
+    # Assert
+    assert exempt
