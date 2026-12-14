@@ -10,6 +10,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.72.1] - 2026-12-14
+
+### Fixed
+
+- PS-168 (secret env-var prefix) no longer flags `CLA_LEDGER_APP_PRIVATE_KEY`.
+  It is the organization secret of the CLA ledger GitHub App, shared with
+  every repository that calls the organization CLA workflow, so it cannot
+  carry a per-package prefix. Repositories no longer need a local
+  `ps168_secret_exceptions` entry for it.
+
 ## [0.72.0] - 2026-12-13
 
 ### Fixed
