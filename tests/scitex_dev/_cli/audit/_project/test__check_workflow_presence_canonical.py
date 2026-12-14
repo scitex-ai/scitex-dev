@@ -102,7 +102,7 @@ def test_incomplete_caller_supplies_no_jobs(generated_repo, job):
 
 
 @pytest.mark.parametrize("name", [
-    "cla.yml", _CANONICAL_PYPI_PUBLISH_WORKFLOW,
+    _CANONICAL_PYPI_PUBLISH_WORKFLOW,
     "sync-main-to-release-tag-on-push.yml",
 ])
 def test_caller_does_not_replace_independent_workflows(generated_repo, name):
@@ -113,6 +113,16 @@ def test_caller_does_not_replace_independent_workflows(generated_repo, name):
     check_ps165_workflow_presence(generated_repo, Violation, findings)
     # Assert
     assert len(findings) == 1
+
+
+def test_missing_cla_caller_is_not_a_finding(generated_repo):
+    # Arrange — the organization ruleset runs CLA; no repository caller
+    (generated_repo / ".github/workflows/cla.yml").unlink()
+    findings = []
+    # Act
+    check_ps165_workflow_presence(generated_repo, Violation, findings)
+    # Assert
+    assert findings == []
 
 
 def test_valid_caller_does_not_hide_other_bad_workflow(generated_repo):
