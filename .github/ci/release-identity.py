@@ -134,12 +134,19 @@ def verify_oidc(jwt, commit):
             "oidc-token-shape-refused")
     claims = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
     require(isinstance(claims, dict), "oidc-claims-shape-refused")
-    workflow = "scitex-ai/scitex-dev/.github/workflows/pypi-publish-and-github-release-on-tag.yml@refs/heads/main"
+    # A pushed vX.Y.Z tag publishes (the shared release gate has already bound
+    # the tag commit to protected main); a dispatch from main is the re-run path.
+    ref, event = claims.get("ref"), claims.get("event_name")
+    require((event == "push" and isinstance(ref, str)
+             and re.fullmatch(r"refs/tags/v[0-9]+\.[0-9]+\.[0-9]+", ref) is not None)
+            or (event == "workflow_dispatch" and ref == "refs/heads/main"),
+            "oidc-publisher-claims-mismatch")
+    workflow = f"scitex-ai/scitex-dev/.github/workflows/pypi-publish-and-github-release-on-tag.yml@{ref}"
     expected = {
         "iss": "https://token.actions.githubusercontent.com", "aud": "pypi",
         "repository": "scitex-ai/scitex-dev", "repository_owner": "scitex-ai",
         "sub": "repo:scitex-ai/scitex-dev:environment:pypi", "environment": "pypi",
-        "ref": "refs/heads/main", "sha": commit, "event_name": "workflow_dispatch",
+        "ref": ref, "sha": commit, "event_name": event,
         "workflow_ref": workflow,
         "runner_environment": "self-hosted",
     }
