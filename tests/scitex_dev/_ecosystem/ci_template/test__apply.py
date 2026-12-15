@@ -17,7 +17,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from scitex_dev._ecosystem.ci_template import (
     ApplyError,
     BranchProtectionGateError,
@@ -100,11 +99,22 @@ def _parse(body: str) -> dict:
 
 def test_all_callers_forward_runner_preference_to_authoritative_membership_gate():
     # Arrange
-    expected = '${{ vars.CI_RUNS_ON || \'["ubuntu-latest"]\' }}'
+    expected = "${{ vars.CI_RUNS_ON || '[\"ubuntu-latest\"]' }}"
     # Act
     data = _parse(_render_ci())
     # Assert
     assert all(job["with"]["runs_on"] == expected for job in data["jobs"].values())
+
+
+def test_rtd_caller_grants_the_write_scopes_its_callee_jobs_request():
+    # A repo whose default GITHUB_TOKEN is read-only otherwise gets a
+    # startup_failure on every ci.yml run (measured on scitex-repl, 2026-12-15).
+    # Arrange
+    expected = {"contents": "write", "pull-requests": "write"}
+    # Act
+    data = _parse(_render_ci())
+    # Assert
+    assert data["jobs"]["rtd-sphinx-build"]["permissions"] == expected
 
 
 # --------------------------------------------------------------------------- #
@@ -176,7 +186,9 @@ def test_caller_jobs_are_thin_delegations_with_no_second_body():
     # excluded implicitly by the exact-key-set equality.
     # Arrange
     doc = _parse(_render_ci())
-    allowed = {"uses", "secrets", "with"}
+    # `permissions` is a token grant, not a body: a caller must grant what its
+    # callee's jobs request, or a read-only-default repo gets startup_failure.
+    allowed = {"uses", "secrets", "with", "permissions"}
     forbidden = {"runs-on", "steps", "container", "services"}
     # Act
     jobs = doc["jobs"].values()
@@ -330,8 +342,7 @@ def test_emitted_job_names_prefixes_match_caller_job_ids():
     caller_ids = set(doc["jobs"])
     # Act
     prefixes = {
-        n.split(" / ")[0]
-        for n in emitted_job_names(["3.12"], include_preserved=False)
+        n.split(" / ")[0] for n in emitted_job_names(["3.12"], include_preserved=False)
     }
     # Assert
     assert prefixes == caller_ids
@@ -468,6 +479,7 @@ def test_gate_silently_passes_when_no_protection(tmp_path):
 def test_poisoned_context_is_filtered_out():
     # Arrange — a context name that is actually a serialised 404 error body
     from scitex_dev._ecosystem.ci_template._apply import _is_poisoned_context
+
     poisoned = (
         '{"message":"Branch not protected",'
         '"documentation_url":"https://docs.github.com/rest/branches/'
@@ -482,6 +494,7 @@ def test_poisoned_context_is_filtered_out():
 def test_normal_context_is_not_flagged_as_poisoned():
     # Arrange
     from scitex_dev._ecosystem.ci_template._apply import _is_poisoned_context
+
     # Act
     flagged = _is_poisoned_context("pytest-matrix / pytest-matrix-on-ubuntu-py3.12")
     # Assert
@@ -504,6 +517,7 @@ def test_gate_silently_passes_when_only_poisoned_context_recorded(tmp_path):
 
     def fake_gh_api_get(endpoint):
         import json as _json
+
         return 0, _json.dumps({"contexts": poisoned})
 
     orig = _apply_mod._gh_api_get
@@ -579,8 +593,11 @@ def test_live_apply_retains_hosted_fallback_for_unqualified_contributors(tmp_pat
     # Act
     result = _apply_live(repo)
     # Assert — actual emitted caller jobs retain the declared safe default.
-    assert all("ubuntu-latest" in job["with"]["runs_on"]
-               for body in result.rendered.values() for job in _parse(body)["jobs"].values())
+    assert all(
+        "ubuntu-latest" in job["with"]["runs_on"]
+        for body in result.rendered.values()
+        for job in _parse(body)["jobs"].values()
+    )
 
 
 def test_live_apply_deletes_superseded_pr_ci_workflow(tmp_path):
@@ -628,7 +645,9 @@ def test_live_apply_deletes_import_smoke_standalone_workflow(tmp_path):
     # Act
     _apply_live(repo)
     # Assert
-    assert not (repo / ".github" / "workflows" / "import-smoke-on-ubuntu-py3-11.yml").exists()
+    assert not (
+        repo / ".github" / "workflows" / "import-smoke-on-ubuntu-py3-11.yml"
+    ).exists()
 
 
 def test_live_apply_deletes_pytest_matrix_standalone_workflow(tmp_path):
@@ -640,7 +659,9 @@ def test_live_apply_deletes_pytest_matrix_standalone_workflow(tmp_path):
     # Act
     _apply_live(repo)
     # Assert
-    assert not (repo / ".github" / "workflows" / "pytest-matrix-on-ubuntu-py3-11.yml").exists()
+    assert not (
+        repo / ".github" / "workflows" / "pytest-matrix-on-ubuntu-py3-11.yml"
+    ).exists()
 
 
 def test_live_apply_deletes_dep_hygiene_standalone_workflow(tmp_path):
@@ -667,7 +688,9 @@ def test_live_apply_deletes_quality_audit_standalone_workflow(tmp_path):
     _apply_live(repo)
     # Assert
     assert not (
-        repo / ".github" / "workflows"
+        repo
+        / ".github"
+        / "workflows"
         / "scitex-fake-quality-audit-on-ubuntu-latest.yml"
     ).exists()
 
@@ -690,7 +713,9 @@ def test_live_apply_preserves_publish_workflow(tmp_path):
     # Act
     _apply_live(repo)
     # Assert
-    assert (repo / ".github" / "workflows" / "pypi-publish-and-github-release-on-tag.yml").is_file()
+    assert (
+        repo / ".github" / "workflows" / "pypi-publish-and-github-release-on-tag.yml"
+    ).is_file()
 
 
 def test_live_apply_deletes_superseded_rtd_sphinx_workflow(tmp_path):
@@ -719,6 +744,7 @@ def test_rtd_sphinx_stays_protected_when_ci_yml_lacks_the_superseding_job():
     # that ever drops that job must re-protect the standalone files.
     # Arrange
     from scitex_dev._ecosystem.ci_template import eligible_for_delete
+
     body_without_rtd = "name: ci\njobs:\n  pytest-matrix:\n    uses: x@main\n"
     from scitex_dev._ecosystem.ci_template import superseded_protected_prefixes
 
@@ -778,9 +804,7 @@ def test_written_ci_yml_is_parseable_yaml(tmp_path):
     repo = _make_repo(tmp_path)
     # Act
     _apply_live(repo)
-    parsed = yaml.safe_load(
-        (repo / ".github" / "workflows" / "ci.yml").read_text()
-    )
+    parsed = yaml.safe_load((repo / ".github" / "workflows" / "ci.yml").read_text())
     # Assert
     assert parsed["name"] == "ci"
 
