@@ -3,8 +3,8 @@
 
 Public entry point for a package's own ``<pkg> skills install`` command, so
 every package installs into ``~/.scitex/skills/<pkg>/public/<skill>/`` (plus
-the ``~/.claude/skills`` / ``~/.codex/skills`` links and the one-release
-``~/.scitex/dev/skills`` shim) through the same code path as
+the ``~/.agents/skills`` hub links, ``~/.claude/skills`` links to the hub and
+the one-release ``~/.scitex/dev/skills`` shim) through the same code path as
 ``scitex-dev skills install --package <pkg>``::
 
     from scitex_dev.cli import install_package_skills
@@ -39,7 +39,8 @@ def install_package_skills(
     as_json : bool
         Emit the ``scitex-skills-layout/1`` JSON report.
     harness_links : bool
-        Link each skill into ``~/.claude/skills`` and ``~/.codex/skills``.
+        Link each skill into ``~/.agents/skills`` and ``~/.claude/skills``
+        (through the hub).
 
     Returns
     -------

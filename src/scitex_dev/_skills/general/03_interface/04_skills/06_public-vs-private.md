@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Skills Public Vs Private
-  [DETAILS] Decision rule for every skill — does it belong in the public package (`src/<pkg>/_skills/<pip-name>/`, shipped to PyPI and GitHub) or in the private side of the one skills root (`~/.scitex/skills/<pkg>/private/<skill>/`, linked into `~/.claude/skills/` and `~/.codex/skills/`)? States the single placement rule (`~/.scitex/skills/<pkg>/{public,private}/<skill>/`), the `scitex-dev skills install` command that builds it, and the `scitex-dev skills audit-layout` check. A skill is private if it names any specific hostname, container, credential, zone ID, fleet role, or incident detail; otherwise it is public. Includes the decision flow, split-pattern (public = pattern / private = operational recipe), and the grep-based safety check to run before `git push`. Use when starting any new skill or auditing an existing one for leaked fleet-internal details.
+  [DETAILS] Decision rule for every skill — does it belong in the public package (`src/<pkg>/_skills/<pip-name>/`, shipped to PyPI and GitHub) or in the private side of the one skills root (`~/.scitex/skills/<pkg>/private/<skill>/`, linked into the `~/.agents/skills/` hub and, through it, `~/.claude/skills/`)? States the single placement rule (`~/.scitex/skills/<pkg>/{public,private}/<skill>/`), the `scitex-dev skills install` command that builds it, and the `scitex-dev skills audit-layout` check. A skill is private if it names any specific hostname, container, credential, zone ID, fleet role, or incident detail; otherwise it is public. Includes the decision flow, split-pattern (public = pattern / private = operational recipe), and the grep-based safety check to run before `git push`. Use when starting any new skill or auditing an existing one for leaked fleet-internal details.
 tags: [scitex-general-interface-skills-public-vs-private]
 ---
 
@@ -22,8 +22,9 @@ ships, you cannot easily unship.
 
 `<pkg>` is the package name without the `scitex-` prefix (`io`, `orochi`,
 `notification`, `dev`, ...). `ls ~/.scitex/skills/*/private` lists every
-private skill. `~/.claude/skills/<skill>` and `~/.codex/skills/<skill>` are
-symlinks into this tree and nothing else.
+private skill. `~/.agents/skills/<skill>` (the hub, read natively by Codex) is a
+symlink into this tree; `~/.claude/skills/<skill>` links to the hub entry.
+Nothing is written into `~/.codex/skills/`.
 
 | Kind | Home |
 |---|---|

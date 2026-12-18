@@ -33,13 +33,17 @@ def test_install_writes_public_side(home):
     assert (code, skill.is_file()) == (0, True)
 
 
-def test_install_links_claude_harness(home):
+def test_install_links_claude_harness_through_agents_hub(home):
     # Arrange
     link = home / ".claude" / "skills" / "scitex-dev"
+    hub = home / ".agents" / "skills" / "scitex-dev"
     # Act
     install_package_skills("scitex-dev", no_link=True)
     # Assert
-    assert os.readlink(link) == str(home / ".scitex/skills/dev/public/scitex-dev")
+    assert (os.readlink(link), hub.resolve()) == (
+        str(hub),
+        home / ".scitex/skills/dev/public/scitex-dev",
+    )
 
 
 def test_no_harness_links_leaves_claude_untouched(home):
