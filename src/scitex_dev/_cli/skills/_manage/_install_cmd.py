@@ -43,7 +43,9 @@ def register(skills):
                     "skills are installed into <pkg>/public/ (generated, "
                     "untracked), private skills already under <pkg>/private/ "
                     "are reported, and every skill is symlinked into "
-                    "~/.claude/skills/ and ~/.codex/skills/. Only symlinks it "
+                    "~/.agents/skills/ (the hub Codex reads), with ~/.claude/skills/ "
+                    "entries linking to the hub entry; old ~/.codex/skills/ links "
+                    "the hub covers are removed. Only symlinks it "
                     "owns or that point into old skill homes are replaced; "
                     "anything else is reported as a conflict. A managed "
                     "~/.scitex/dev/skills/ store becomes a deprecated shim. "
@@ -119,7 +121,7 @@ def register(skills):
     @click.option(
         "--no-harness-links",
         is_flag=True,
-        help="Layout install only: skip ~/.claude/skills and ~/.codex/skills links.",
+        help="Layout install only: skip ~/.agents/skills and ~/.claude/skills links.",
     )
     @click.option("--dry-run", is_flag=True, help="Preview without copying.")
     @click.option("--json", "as_json", is_flag=True, help="Output as JSON.")

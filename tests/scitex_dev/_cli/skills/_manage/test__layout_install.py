@@ -73,14 +73,24 @@ def test_install_writes_public_side(cli, home):
     ) == (0, True)
 
 
-@pytest.mark.parametrize("harness", [".claude", ".codex"])
-def test_install_links_each_harness(cli, home, harness):
+def test_install_links_hub_and_chains_claude_through_it(cli, home):
+    # Arrange
+    hub = home / ".agents" / "skills" / "scitex-dev"
+    # Act
+    _install(cli)
+    # Assert
+    assert (
+        os.readlink(hub),
+        os.readlink(home / ".claude" / "skills" / "scitex-dev"),
+    ) == (str(home / ".scitex/skills/dev/public/scitex-dev"), str(hub))
+
+
+def test_install_writes_nothing_into_codex(cli, home):
     # Arrange
     # Act
     _install(cli)
-    link = home / harness / "skills" / "scitex-dev"
     # Assert
-    assert os.readlink(link) == str(home / ".scitex/skills/dev/public/scitex-dev")
+    assert list((home / ".codex" / "skills").iterdir()) == []
 
 
 def test_install_turns_managed_old_store_into_shim(cli, home):
