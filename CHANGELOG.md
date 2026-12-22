@@ -10,6 +10,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `ensure_dotscitex_managed_by_git(migrate_packages=...)` limits the move of stray
+  runtime files to the named packages. By default a caller that starts one agent
+  also moved the live logs, images and archives of every other package.
+
 ## [0.72.0] - 2026-12-13
 
 ### Fixed

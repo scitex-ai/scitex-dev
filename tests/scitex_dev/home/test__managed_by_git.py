@@ -631,3 +631,40 @@ def test_migrate_runtime_files_skips_unstatable_symlink_targets(tmp_path):
         vault.chmod(0o755)
     # Assert
     assert moved == []
+
+
+def _two_packages_with_logs(tmp_path):
+    for package in ("mine", "other"):
+        folder = tmp_path / ".scitex" / package / "logs"
+        folder.mkdir(parents=True)
+        (folder / "run.log").write_text("line\n")
+    return tmp_path
+
+
+def test_only_named_packages_are_migrated(tmp_path):
+    # Arrange
+    home = _two_packages_with_logs(tmp_path)
+    # Act
+    result = ensure_dotscitex_managed_by_git(home, migrate_packages=("mine",))
+    # Assert
+    assert result["runtime_migrated"] == [
+        "mine/logs/run.log -> mine/runtime/logs/run.log"
+    ]
+
+
+def test_an_unnamed_package_keeps_its_live_file(tmp_path):
+    # Arrange
+    home = _two_packages_with_logs(tmp_path)
+    # Act
+    ensure_dotscitex_managed_by_git(home, migrate_packages=("mine",))
+    # Assert
+    assert not (home / ".scitex/other/logs/run.log").is_symlink()
+
+
+def test_all_packages_are_migrated_by_default(tmp_path):
+    # Arrange
+    home = _two_packages_with_logs(tmp_path)
+    # Act
+    result = ensure_dotscitex_managed_by_git(home)
+    # Assert
+    assert len(result["runtime_migrated"]) == 2
