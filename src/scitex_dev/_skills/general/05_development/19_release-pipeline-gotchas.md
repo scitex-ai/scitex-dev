@@ -36,6 +36,16 @@ allowlist entry, impersonate a signer or change the ledger to clear a release.
 A transport/baseline attribution rule requires its own existing proof; it is
 not permission to ignore an uncovered contributor.
 
+## Open the promotion PR yourself, before the tag
+
+Pushing the tag first makes the shared promotion step open the
+develop -> main PR with the workflow token. GitHub starts no checks for such a
+PR, so a required check (the organization's CLA) never runs and the merge is
+refused; waiting does not help. Open that PR from a member account, wait for
+its checks, then tag. If the tag is already out: close the automatic PR, open
+your own, merge it when green, and re-run the failed jobs of the same run
+(scitex-ai/.github#172; scitex-hpc 0.11.1).
+
 ## Published tags and artifact filenames are immutable
 
 Never delete, move or force-push a published release tag. When source or

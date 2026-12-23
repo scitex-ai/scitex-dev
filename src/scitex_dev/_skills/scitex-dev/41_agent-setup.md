@@ -105,7 +105,8 @@ scitex dev dev skills install --package scitex-dev --dry-run --json
 ```
 
 Without `--directory`, install builds `~/.scitex/skills/<pkg>/{public,private}/`
-and links each skill into `~/.claude/skills/` and `~/.codex/skills/` (rule:
+and links each skill into the hub `~/.agents/skills/` (Codex reads it), with
+`~/.claude/skills/<skill>` linking to the hub entry (rule:
 `general/03_interface/04_skills/06_public-vs-private.md`). Discovery uses the leaf
 `scitex_dev.skills` declarations, real distribution ownership and central
 opt-outs. Duplicate namespaces refuse selection. Full refresh reconciles clean

@@ -43,6 +43,8 @@ from collections.abc import Iterable, Mapping
 from fnmatch import fnmatchcase
 from pathlib import Path
 
+from ._lock import managed_home_lock
+
 #: Directory name managed under the user's home.
 DOTSCITEX_DIRNAME = ".scitex"
 
@@ -174,7 +176,10 @@ def _merge_gitignore(path: Path, block: str) -> bool:
 
 
 def _migrate_runtime_files(
-    root: Path, *, extra_ignore: Iterable[str] = ()
+    root: Path,
+    *,
+    extra_ignore: Iterable[str] = (),
+    packages: Iterable[str] | None = None,
 ) -> list[str]:
     """Move stray runtime files under ``<pkg>/runtime/``, leaving symlinks.
 
@@ -184,6 +189,7 @@ def _migrate_runtime_files(
     the old path. Files already under any ``runtime/`` component, inside
     ``.git``, or that are dirs/symlinks are never touched. An existing
     target is never clobbered. Returns the moved paths (``old -> new``).
+    ``packages`` limits the moves to those package dirs; ``None`` means all.
 
     Fleet symlink migration (2026-10-06): the tree may contain symlinks to
     per-host live state outside the repo. A candidate reached through such
@@ -192,10 +198,14 @@ def _migrate_runtime_files(
     moved: list[str] = []
     root_real = root.resolve()
     ignored_dirs = tuple(pattern for pattern in extra_ignore if pattern.endswith("/"))
+    only = None if packages is None else frozenset(packages)
     pkgs = sorted(
         p
         for p in root.iterdir()
-        if p.is_dir() and not p.is_symlink() and p.name != ".git"
+        if p.is_dir()
+        and not p.is_symlink()
+        and p.name != ".git"
+        and (only is None or p.name in only)
     )
     for pkg in pkgs:
         runtime_base = pkg / "runtime"
@@ -270,52 +280,62 @@ def ensure_dotscitex_managed_by_git(
     commit_message: str = "scitex-dev: manage .scitex (specs + config)",
     actor_name: str = "scitex-dev",
     actor_email: str = "scitex-dev@local",
+    migrate_packages: Iterable[str] | None = None,
 ) -> dict:
     """Adopt ``~/.scitex`` into git management; return the outcome envelope.
 
     Idempotent: safe to call on every launch path. A second call with no
     changes stages and commits nothing.
+
+    ``migrate_packages`` names the packages whose stray runtime files may be
+    moved (default: all). A caller that acts for one package should name it:
+    other packages may have live writers and readers on those paths.
+
+    Calls from several processes run one after another: git refuses a second
+    writer, and one call could commit what another had just staged.
     """
     base = Path(os.path.expanduser(home) if home else "~").expanduser()
     root = base / DOTSCITEX_DIRNAME
     root.mkdir(parents=True, exist_ok=True)
+    with managed_home_lock(root):
+        initialized = not (root / ".git").exists()
+        if initialized:
+            _run_git(root, "init", "-q")
 
-    initialized = not (root / ".git").exists()
-    if initialized:
-        _run_git(root, "init", "-q")
-
-    track_list = sorted(set(track))
-    extra_ignore = tuple(extra_ignore)
-    gitignore_changed = _merge_gitignore(
-        root / ".gitignore", _managed_block(track_list, extra_ignore)
-    )
-    moved = _migrate_runtime_files(root, extra_ignore=extra_ignore)
-
-    _run_git(root, "add", "-A")
-    committed = False
-    if commit and _index_has_staged_changes(root):
-        _run_git(
-            root,
-            "-c",
-            f"user.name={actor_name}",
-            "-c",
-            f"user.email={actor_email}",
-            "commit",
-            "-q",
-            "-m",
-            commit_message,
+        track_list = sorted(set(track))
+        extra_ignore = tuple(extra_ignore)
+        gitignore_changed = _merge_gitignore(
+            root / ".gitignore", _managed_block(track_list, extra_ignore)
         )
-        committed = True
-    try:
-        head = _run_git(root, "rev-parse", "HEAD")
-    except RuntimeError:
-        head = ""  # fresh repo, nothing trackable yet: initialized, uncommitted
-    return {
-        "root": str(root),
-        "initialized": initialized,
-        "gitignore_changed": gitignore_changed,
-        "runtime_migrated": moved,
-        "committed": committed,
-        "head": head,
-        "clean": not bool(_run_git(root, "status", "--porcelain")),
-    }
+        moved = _migrate_runtime_files(
+            root, extra_ignore=extra_ignore, packages=migrate_packages
+        )
+
+        _run_git(root, "add", "-A")
+        committed = False
+        if commit and _index_has_staged_changes(root):
+            _run_git(
+                root,
+                "-c",
+                f"user.name={actor_name}",
+                "-c",
+                f"user.email={actor_email}",
+                "commit",
+                "-q",
+                "-m",
+                commit_message,
+            )
+            committed = True
+        try:
+            head = _run_git(root, "rev-parse", "HEAD")
+        except RuntimeError:
+            head = ""  # fresh repo, nothing trackable yet: initialized, uncommitted
+        return {
+            "root": str(root),
+            "initialized": initialized,
+            "gitignore_changed": gitignore_changed,
+            "runtime_migrated": moved,
+            "committed": committed,
+            "head": head,
+            "clean": not bool(_run_git(root, "status", "--porcelain")),
+        }

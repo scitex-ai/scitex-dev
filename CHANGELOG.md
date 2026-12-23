@@ -10,6 +10,47 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.73.0] - 2026-12-23
+
+### Changed
+
+- `scitex-dev skills install` links every skill through one place, `~/.agents/skills`.
+  `~/.claude/skills` points there, and `~/.codex/skills` is no longer written, because
+  Codex reads `~/.agents/skills` itself and listed each skill twice.
+
+### Added
+
+- PS-171 warns when a package lets Codecov comment on every pull request, and the guide
+  for new packages has these comments off.
+- PS-121 knows a setuptools package that builds its documentation at release: the
+  bundle is declared in package-data and a script or workflow under `.github` runs
+  Sphinx into `_sphinx_html`. The folder then need not be committed. The declaration
+  alone does not count: it ships whatever the folder holds, also nothing.
+- `ensure_dotscitex_managed_by_git(migrate_packages=...)` limits the move of stray
+  runtime files to the named packages. By default a caller that starts one agent
+  also moved the live logs, images and archives of every other package.
+
+### Fixed
+
+- A store that lacks only an index opens also for a role that may not create it, with a
+  warning that names the command for the owner. A package that declared one more index
+  used to lock every such role out until the owner had migrated the store. A missing
+  field, column or table is refused as before. Outside a managed database an owner still
+  gets the index created on opening; in a managed one nobody does, as before.
+- The audit no longer asks for a `SCITEX_` prefix on `BASH_COMPLETION_USER_DIR`, a
+  variable of the bash-completion program that our completion installer reads.
+- A write to a store no longer reads the whole change log to number itself. The log
+  only grows, so every write became slower with the age of the store: 19 ms for this
+  step with 74,000 entries, now 0.15 ms.
+- Several processes may call `ensure_dotscitex_managed_by_git` at the same time.
+  Two agents started together both staged and committed in `~/.scitex`, and one
+  start failed on the git commit. The calls now run one after another.
+- The CI template gives the documentation job the write permissions its called workflow
+  asks for. Without them every run failed at the start in a repository whose default
+  token is read-only.
+- PS-168 no longer asks for a package prefix on `CLA_LEDGER_APP_PRIVATE_KEY`, a secret
+  that belongs to the organization.
+
 ## [0.72.0] - 2026-12-13
 
 ### Fixed

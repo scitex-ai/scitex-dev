@@ -3,7 +3,9 @@
 
 1. Install each owning package's public skills into ``<pkg>/public/``.
 2. Report private skills already present under ``<pkg>/private/``.
-3. Link every skill into ``~/.claude/skills/`` and ``~/.codex/skills/``.
+3. Link every skill into the hub ``~/.agents/skills/`` (Codex reads it), link
+   ``~/.claude/skills/<skill>`` to the hub entry, and drop the duplicate
+   ``~/.codex/skills/`` links an older version wrote.
 4. Turn a managed pre-layout store ``~/.scitex/dev/skills/`` into a
    deprecation shim of symlinks (kept for one release).
 """

@@ -101,13 +101,14 @@ ignore:
   - "tests/**"
   - "examples/**"
 
-comment:
-  layout: "diff, files"
-  require_changes: true
+# No comment on every pull request; status and badge stay.
+comment: false
 ```
 
 Rationale:
 
+- `comment: false` — without it Codecov comments on every pull request, and
+  GitHub mails each comment to everybody watching. Audited by PS-171 (W).
 - `codecov.branch: develop` — the codecov page's headline number and
   the unbranched `/graph/badge.svg` follow develop. Without this, the
   badge points at `main` (the release-mirror branch) and shows the

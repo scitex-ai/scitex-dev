@@ -509,3 +509,13 @@ class TestCheckPS168PerPackageExceptions:
         check_ps168_secret_env_prefix(tmp_path, "newb", _StubViolation, out)
         # Assert — exactly the un-declared secret remains flagged
         assert [("OTHER_RANDOM_TOKEN" in v.detail) for v in out] == [True]
+
+
+def test_cla_ledger_app_secret_is_ecosystem_exception():
+    """The org CLA ledger App key is shared org-wide, so PS-168 exempts it by default."""
+    # Arrange
+    name = "CLA_LEDGER_APP_PRIVATE_KEY"
+    # Act
+    exempt = name in EXCEPTION_SECRETS_DEFAULT
+    # Assert
+    assert exempt

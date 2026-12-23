@@ -47,13 +47,131 @@ def test_short_name_drops_scitex_prefix(distribution, expected):
     assert result == expected
 
 
-def test_public_skill_is_linked_into_existing_harness(home, root):
+def _kinds(actions, harness=".claude"):
+    return [a.kind for a in actions if f"/{harness}/" in str(a.path)]
+
+
+def test_public_skill_is_linked_into_hub_and_claude_chains_to_it(home, root):
+    # Arrange
+    target = _skill(root, "io", "public", "scitex-io")
+    hub = home / ".agents" / "skills" / "scitex-io"
+    # Act
+    apply(plan_harness_links(root, home))
+    # Assert
+    assert (
+        os.readlink(hub),
+        os.readlink(home / ".claude" / "skills" / "scitex-io"),
+    ) == (str(target), str(hub))
+
+
+def test_hub_is_created_when_absent(home, root):
     # Arrange
     target = _skill(root, "io", "public", "scitex-io")
     # Act
     apply(plan_harness_links(root, home))
     # Assert
-    assert os.readlink(home / ".claude" / "skills" / "scitex-io") == str(target)
+    assert (home / ".agents" / "skills" / "scitex-io").resolve() == target
+
+
+def test_direct_claude_link_into_tree_is_rechained_through_hub(home, root):
+    # Arrange
+    target = _skill(root, "io", "public", "scitex-io")
+    link = home / ".claude" / "skills" / "scitex-io"
+    link.symlink_to(target)
+    # Act
+    actions = plan_harness_links(root, home)
+    apply(actions)
+    # Assert
+    assert (_kinds(actions), os.readlink(link)) == (
+        ["relink"],
+        str(home / ".agents" / "skills" / "scitex-io"),
+    )
+
+
+def test_nothing_is_written_into_codex(home, root):
+    # Arrange
+    _skill(root, "io", "public", "scitex-io")
+    codex = home / ".codex" / "skills"
+    codex.mkdir(parents=True)
+    # Act
+    apply(plan_harness_links(root, home))
+    # Assert
+    assert list(codex.iterdir()) == []
+
+
+def test_codex_duplicate_of_hub_entry_is_retired(home, root):
+    # Arrange
+    target = _skill(root, "io", "public", "scitex-io")
+    codex = home / ".codex" / "skills"
+    codex.mkdir(parents=True)
+    (codex / "scitex-io").symlink_to(target)
+    # Act
+    actions = plan_harness_links(root, home)
+    apply(actions)
+    # Assert
+    assert (_kinds(actions, ".codex"), os.path.lexists(codex / "scitex-io")) == (
+        ["unlink-retired"],
+        False,
+    )
+
+
+def test_codex_entries_the_hub_does_not_cover_are_kept(home, root, tmp_path):
+    # Arrange
+    _skill(root, "io", "public", "scitex-io")
+    foreign = tmp_path / "foreign-io"
+    foreign.mkdir()
+    codex = home / ".codex" / "skills"
+    (codex / ".system").mkdir(parents=True)
+    (codex / "scitex-io").symlink_to(foreign)
+    (codex / "codex-only").symlink_to(foreign)
+    # Act
+    actions = plan_harness_links(root, home)
+    apply(actions)
+    # Assert
+    assert (_kinds(actions, ".codex"), sorted(p.name for p in codex.iterdir())) == (
+        [],
+        [".system", "codex-only", "scitex-io"],
+    )
+
+
+def test_stale_claude_link_to_owned_hub_entry_is_pruned(home, root):
+    # Arrange
+    _skill(root, "io", "public", "scitex-io")
+    hub = home / ".agents" / "skills"
+    hub.mkdir(parents=True)
+    (hub / "gone").symlink_to(root / "io" / "public" / "gone")
+    stale = home / ".claude" / "skills" / "gone"
+    stale.symlink_to(hub / "gone")
+    # Act
+    apply(plan_harness_links(root, home))
+    # Assert
+    assert (os.path.lexists(stale), os.path.lexists(hub / "gone")) == (False, False)
+
+
+def test_claude_link_to_unowned_hub_entry_is_kept(home, root, tmp_path):
+    # Arrange
+    _skill(root, "io", "public", "scitex-io")
+    hub = home / ".agents" / "skills"
+    hub.mkdir(parents=True)
+    (hub / "dotfiles-skill").symlink_to(tmp_path)
+    kept = home / ".claude" / "skills" / "dotfiles-skill"
+    kept.symlink_to(hub / "dotfiles-skill")
+    # Act
+    apply(plan_harness_links(root, home))
+    # Assert
+    assert (kept.is_symlink(), (hub / "dotfiles-skill").is_symlink()) == (True, True)
+
+
+def test_harnesses_without_hub_link_straight_into_tree(home, root):
+    # Arrange
+    target = _skill(root, "io", "public", "scitex-io")
+    # Act
+    apply(plan_harness_links(root, home, harnesses=(".claude",)))
+    # Assert
+    assert (
+        os.readlink(home / ".claude" / "skills" / "scitex-io"),
+        (home / ".agents").exists(),
+    ) == (str(target), False)
 
 
 def test_absent_harness_gets_no_links(home, root):
@@ -83,7 +201,7 @@ def test_real_directory_in_harness_is_a_conflict_and_kept(home, root):
     actions = plan_harness_links(root, home)
     apply(actions)
     # Assert
-    assert ([a.kind for a in actions], real.is_symlink()) == (["conflict"], False)
+    assert (_kinds(actions), real.is_symlink()) == (["conflict"], False)
 
 
 def test_foreign_symlink_is_a_conflict_and_kept(home, root, tmp_path):
@@ -97,7 +215,7 @@ def test_foreign_symlink_is_a_conflict_and_kept(home, root, tmp_path):
     actions = plan_harness_links(root, home)
     apply(actions)
     # Assert
-    assert ([a.kind for a in actions], link.resolve()) == (["conflict"], foreign)
+    assert (_kinds(actions), link.resolve()) == (["conflict"], foreign)
 
 
 @pytest.mark.parametrize(
@@ -113,7 +231,7 @@ def test_symlink_into_old_skill_home_is_relinked(home, root, legacy):
     actions = plan_harness_links(root, home)
     apply(actions)
     # Assert
-    assert ([a.kind for a in actions], link.resolve()) == (["relink"], target)
+    assert (_kinds(actions), link.resolve()) == (["relink"], target)
 
 
 def test_owned_link_to_removed_skill_is_pruned(home, root):
@@ -134,7 +252,7 @@ def test_duplicate_skill_name_is_a_conflict(home, root):
     # Act
     actions = plan_harness_links(root, home)
     # Assert
-    assert [a.kind for a in actions] == ["conflict"]
+    assert [a.kind for a in actions] == ["conflict", "conflict"]
 
 
 def test_rerun_is_idempotent(home, root):
@@ -144,7 +262,7 @@ def test_rerun_is_idempotent(home, root):
     # Act
     actions = plan_harness_links(root, home)
     # Assert
-    assert [a.kind for a in actions] == ["ok"]
+    assert [a.kind for a in actions] == ["ok", "ok"]
 
 
 def test_private_skills_are_reported(root):
