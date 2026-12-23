@@ -79,7 +79,8 @@ def _wheel_artifact_globs(repo: Path) -> tuple[list[str], list[str]]:
     BACKEND SCOPE, STATED RATHER THAN IMPLIED: this reads hatchling's
     ``[tool.hatch.build.targets.*]`` spelling. setuptools, poetry and pdm
     express packaged-artifact inclusion differently, so for those backends
-    this returns empty and PS-121 falls back to the source-tree check —
+    this returns empty and PS-121 falls back to the source-tree check
+    (setuptools: :func:`_setuptools_builds_docs_at_release` first) —
     i.e. it stays as noisy as it is today rather than becoming quietly
     permissive. That is the deliberate direction of the error: a false
     POSITIVE is arguable and visible, a false NEGATIVE is silent.
@@ -115,6 +116,47 @@ def _wheel_artifact_globs(repo: Path) -> tuple[list[str], list[str]]:
     return (_globs("wheel"), _globs("sdist"))
 
 
+#: A step that builds the documentation: a release script, a workflow, or the shared
+#: release workflow's own inputs for it.
+#: A command with its arguments, not a job that is called ``rtd-sphinx-build``.
+_SPHINX_RUN = re.compile(
+    r"(?:^|[\s;&|(\"'])sphinx-build[ \t]+[^\s/:]"
+    r"|-m[ \t]+sphinx[ \t]+\S"
+    r"|\bdocs_build_command:[ \t]*[^\s'\"]",
+    re.MULTILINE,
+)
+
+
+def _setuptools_builds_docs_at_release(repo: Path) -> bool:
+    """Whether a setuptools package puts documentation into its wheel at release.
+
+    Two things have to be there. The declaration in
+    ``[tool.setuptools.package-data]`` alone says nothing: every setuptools package
+    of ours has it, and it ships whatever the folder holds, also nothing. So a file
+    under ``.github`` must also build Sphinx INTO ``_sphinx_html``.
+    """
+    try:
+        import tomllib
+
+        text = (repo / "pyproject.toml").read_text(encoding="utf-8", errors="replace")
+        data = tomllib.loads(text)
+    except (OSError, ValueError):
+        return False
+    declared = data.get("tool", {}).get("setuptools", {}).get("package-data", {})
+    entries = [entry for value in declared.values() for entry in value]
+    if not any(str(entry).startswith("_sphinx_html") for entry in entries):
+        return False
+    for path in sorted((repo / ".github").rglob("*")):
+        if path.suffix not in (".yml", ".yaml", ".sh") or not path.is_file():
+            continue
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        # a comment that mentions Sphinx builds nothing
+        code = "\n".join(line for line in lines if not line.lstrip().startswith("#"))
+        if _SPHINX_RUN.search(code) and "_sphinx_html" in code:
+            return True
+    return False
+
+
 def check_sphinx_html(repo: Path, violation_cls: type, out: list) -> None:
     """Append PS-121 / PS-122 violations.
 
@@ -128,7 +170,11 @@ def check_sphinx_html(repo: Path, violation_cls: type, out: list) -> None:
 
     wheel_globs, sdist_globs = _wheel_artifact_globs(repo)
 
-    if _src_pkg_with_html(repo) is None and not wheel_globs:
+    if (
+        _src_pkg_with_html(repo) is None
+        and not wheel_globs
+        and not _setuptools_builds_docs_at_release(repo)
+    ):
         out.append(
             violation_cls(
                 "PS-121",
@@ -142,7 +188,9 @@ def check_sphinx_html(repo: Path, violation_cls: type, out: list) -> None:
                     "the in-wheel _sphinx_html/ — without it the package is "
                     "invisible at https://scitex.ai/apps/docs/. EITHER build "
                     "the bundle at release time and declare it on the WHEEL "
-                    "target, OR commit it to the source tree. Do NOT add a CI "
+                    "target (setuptools: declare it in package-data AND run "
+                    "sphinx into _sphinx_html in a script or workflow under "
+                    ".github), OR commit it to the source tree. Do NOT add a CI "
                     "step that commits the bundle to a protected default "
                     "branch: that push is rejected, and the usual guards "
                     "(`|| echo`, continue-on-error) report success anyway."
