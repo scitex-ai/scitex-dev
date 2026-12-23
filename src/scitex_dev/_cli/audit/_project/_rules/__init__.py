@@ -114,6 +114,7 @@ _SEVERITY_OVERRIDES: dict[str, str] = {
     "PS-159": "W",  # README figure/table numbering broken (warn)
     "PS-160": "W",  # README figure/table missing caption (warn)
     "PS-161": "W",  # codecov.yml coverage target below 90 (warn)
+    "PS-171": "W",  # Codecov may comment on every pull request (warn)
     "PS-162": "W",  # README missing Codecov badge (warn)
     "PS-163": "W",  # README missing Read-the-Docs badge (warn)
     "PS-150": "W",  # [dev] missing scitex-dev pin — audit gate silently skips
@@ -212,6 +213,7 @@ _SLUGS: dict[str, str] = {
     "PS-159": "readme-figures-tables-numbering",
     "PS-160": "readme-figures-tables-missing-caption",
     "PS-161": "readme-codecov-coverage-target-too-low",
+    "PS-171": "codecov-comments-on-pull-requests",
     "PS-162": "readme-missing-codecov-badge",
     "PS-163": "readme-missing-rtd-badge",
     "PS-150": "dev-extras-missing-scitex-dev",

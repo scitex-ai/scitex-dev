@@ -145,6 +145,17 @@ RULES_S1_README_EXTENDED: list[Rule] = [
             slug="readme-codecov-coverage-target-too-low",
         ),
         Rule(
+            "PS-171",
+            "§1",
+            (
+                "the repository uploads coverage, but its codecov.yml lacks "
+                "`comment: false` (or there is no codecov.yml) — Codecov then "
+                "comments on every pull request and GitHub mails each comment "
+                "to everybody watching."
+            ),
+            slug="codecov-comments-on-pull-requests",
+        ),
+        Rule(
             "PS-162",
             "§1",
             (
