@@ -16,6 +16,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   runtime files to the named packages. By default a caller that starts one agent
   also moved the live logs, images and archives of every other package.
 
+### Fixed
+
+- Several processes may call `ensure_dotscitex_managed_by_git` at the same time.
+  Two agents started together both staged and committed in `~/.scitex`, and one
+  start failed on the git commit. The calls now run one after another.
+
 ## [0.72.0] - 2026-12-13
 
 ### Fixed
