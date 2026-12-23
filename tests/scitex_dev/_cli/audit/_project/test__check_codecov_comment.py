@@ -8,6 +8,7 @@ from scitex_dev._cli.audit._project._violation import Violation
 
 OWN = "jobs:\n  t:\n    steps:\n      - uses: codecov/codecov-action@v5\n"
 SHARED = "jobs:\n  t:\n    uses: scitex-ai/.github/.github/workflows/pytest-matrix.yml@v1\n"
+FOR_OTHERS = "on:\n  workflow_call:\n" + OWN
 NONE = "jobs:\n  t:\n    steps:\n      # codecov is not used here\n      - run: pytest\n"
 
 
@@ -40,7 +41,7 @@ def test_silent_when_the_comment_is_off(tmp_path, name):
     assert out == []
 
 
-@pytest.mark.parametrize("workflow, config", [(NONE, None), (OWN, "comment: [\n")])
+@pytest.mark.parametrize("workflow, config", [(NONE, None), (FOR_OTHERS, None), (OWN, "comment: [\n")])
 def test_silent_without_uploads_or_with_an_unreadable_config(tmp_path, workflow, config):
     # Arrange
     repo, out = _repo(tmp_path, workflow, config), []

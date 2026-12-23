@@ -15,17 +15,23 @@ from pathlib import Path
 _CONFIGS = ("codecov.yml", ".codecov.yml", ".github/codecov.yml")
 
 #: An upload step of the repository's own, or the shared test workflow, which uploads.
-_UPLOADS = re.compile(r"^[^#\n]*(?:codecov|pytest-matrix\.yml@)", re.IGNORECASE | re.MULTILINE)
+_UPLOADS = re.compile(
+    r"^[^#\n]*\buses:\s*[\"']?(?:codecov/|\S*/pytest-matrix\.yml@)", re.MULTILINE
+)
+
+#: A workflow other repositories call: it uploads for the caller, not for this one.
+_SHARED = re.compile(r"^\s*workflow_call\s*:", re.MULTILINE)
 
 
 def _uploads_coverage(repo: Path) -> bool:
     """Whether a workflow of *repo* sends coverage to Codecov."""
     folder = repo / ".github" / "workflows"
-    return any(
-        _UPLOADS.search(path.read_text(encoding="utf-8", errors="replace"))
+    texts = (
+        path.read_text(encoding="utf-8", errors="replace")
         for pattern in ("*.yml", "*.yaml")
         for path in sorted(folder.glob(pattern))
     )
+    return any(_UPLOADS.search(text) and not _SHARED.search(text) for text in texts)
 
 
 def check_codecov_comment(repo: Path, violation_cls: type, out: list) -> None:
