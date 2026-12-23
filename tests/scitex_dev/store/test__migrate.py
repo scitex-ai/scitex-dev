@@ -41,6 +41,12 @@ from scitex_dev.store import (
     provision_tenant_store,
 )
 from scitex_dev.store._dialect._postgres import PostgresDialect
+from scitex_dev.store._provision import (
+    DEFAULT_OWNER_ROLE,
+    DEFAULT_WRITER_ROLE,
+    provision_store_acl,
+)
+from scitex_dev.store.testing import ephemeral_cluster_dsn
 
 from .conftest import BASE_DSN, scoped_dsn
 
@@ -460,6 +466,80 @@ def test_an_owner_still_gets_the_index_created(pg_schemas, card_schema):
         names = store._first_column_values(store.dialect.indexes_sql("cards_rows"))
     # Assert
     assert "cards_rows_id_idx" in names
+
+
+# ---------------------------------------------------------------------------
+# the same on a managed database, where no opening ever creates anything
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def managed(card_schema):
+    """A managed store: the targets of its administrator and of an application.
+
+    On a server of its own, because the two roles that make a database managed
+    hold for the whole server, and other tests run on the shared one.
+    """
+    with ephemeral_cluster_dsn() as admin_dsn:
+        with psycopg.connect(admin_dsn, autocommit=True) as admin:
+            admin.execute(f"CREATE ROLE {DEFAULT_OWNER_ROLE} NOLOGIN")
+            admin.execute(f"CREATE ROLE {DEFAULT_WRITER_ROLE} NOLOGIN")
+            admin.execute(f"CREATE ROLE app LOGIN IN ROLE {DEFAULT_WRITER_ROLE}")
+            admin.execute(f"GRANT CREATE, USAGE ON SCHEMA public TO {DEFAULT_OWNER_ROLE}")
+        administrator = StoreTarget.postgres(admin_dsn, pkg="cards")
+        provision_store_acl(administrator, card_schema)
+        application = StoreTarget.postgres(
+            admin_dsn.replace("postgres@", "app@", 1), pkg="cards"
+        )
+        yield administrator, application
+
+
+def test_an_application_uses_a_managed_store_that_lacks_an_index(managed, card_schema):
+    # Arrange
+    _administrator, application = managed
+    # Act
+    with _open_restricted(application, _with_an_index_on_id(card_schema)) as store:
+        store.put({"id": "c1", "status": "kept"}, expected_revision=ANY_REVISION)
+        found = (store.get({"id": "c1"}).values["status"], store.missing_indexes)
+    # Assert
+    assert found == ("kept", ("cards_rows_id_idx",))
+
+
+def test_a_managed_store_gets_no_index_by_being_opened(managed, card_schema):
+    # Arrange
+    # The administrator could create it, but only a migration may.
+    administrator, _application = managed
+    dialect = _RecordingDialect()
+    # Act
+    with _open_restricted(
+        administrator, _with_an_index_on_id(card_schema), dialect
+    ) as store:
+        missing = store.missing_indexes
+    ddl = [s for s in dialect.sent if s.lstrip().upper().startswith(_DDL_PREFIXES)]
+    # Assert
+    assert (missing, ddl) == (("cards_rows_id_idx",), [])
+
+
+def test_a_missing_field_is_still_refused_on_a_managed_database(managed, card_schema):
+    # Arrange
+    _administrator, application = managed
+    # Act
+    opening = _open_restricted
+    # Assert
+    with pytest.raises(StoreProvisionError):
+        opening(application, _evolved(_with_an_index_on_id(card_schema)))
+
+
+def test_the_migration_adds_the_index_to_a_managed_store(managed, card_schema):
+    # Arrange
+    administrator, application = managed
+    indexed = _with_an_index_on_id(card_schema)
+    # Act
+    migrate_store(administrator, indexed, owner_role=DEFAULT_OWNER_ROLE)
+    with _open_restricted(application, indexed) as store:
+        missing = store.missing_indexes
+    # Assert
+    assert missing == ()
 
 
 # EOF

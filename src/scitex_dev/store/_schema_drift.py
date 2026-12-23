@@ -167,7 +167,7 @@ def indexes_to_do_without(
             "work but read the whole table. The role "
             f"{dialect.current_role(connection)!r} may not add them; "
             f"{', '.join(owners)} can, once, with `scitex-dev store migrate --dsn "
-            "<owner-dsn> --schema <module>:<SCHEMA>`."
+            "<owner-dsn> --schema <module>:<SCHEMA> [--owner-role <owner>]`."
         )
     return drift.missing_indexes
 
