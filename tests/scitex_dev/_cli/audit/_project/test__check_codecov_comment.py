@@ -9,6 +9,7 @@ from scitex_dev._cli.audit._project._violation import Violation
 OWN = "jobs:\n  t:\n    steps:\n      - uses: codecov/codecov-action@v5\n"
 SHARED = "jobs:\n  t:\n    uses: scitex-ai/.github/.github/workflows/pytest-matrix.yml@v1\n"
 FOR_OTHERS = "on:\n  workflow_call:\n" + OWN
+BOTH = "on:\n  pull_request:\n  workflow_call:\n" + OWN
 NONE = "jobs:\n  t:\n    steps:\n      # codecov is not used here\n      - run: pytest\n"
 
 
@@ -20,7 +21,7 @@ def _repo(root, workflow, config=None, name="codecov.yml"):
     return root
 
 
-@pytest.mark.parametrize("workflow", [OWN, SHARED])
+@pytest.mark.parametrize("workflow", [OWN, SHARED, BOTH])
 @pytest.mark.parametrize("config", [None, "", "coverage: {}\n", "comment:\n  layout: diff\n", "comment: true\n"])
 def test_fires_when_codecov_may_comment(tmp_path, workflow, config):
     # Arrange

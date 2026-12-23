@@ -19,8 +19,10 @@ _UPLOADS = re.compile(
     r"^[^#\n]*\buses:\s*[\"']?(?:codecov/|\S*/pytest-matrix\.yml@)", re.MULTILINE
 )
 
-#: A workflow other repositories call: it uploads for the caller, not for this one.
-_SHARED = re.compile(r"^\s*workflow_call\s*:", re.MULTILINE)
+#: A workflow other repositories call uploads for the caller, unless this
+#: repository's own pushes or pull requests start it too.
+_CALLED = re.compile(r"^\s*workflow_call\s*:", re.MULTILINE)
+_STARTS_HERE = re.compile(r"^\s*(?:push|pull_request)\s*:", re.MULTILINE)
 
 
 def _uploads_coverage(repo: Path) -> bool:
@@ -31,7 +33,11 @@ def _uploads_coverage(repo: Path) -> bool:
         for pattern in ("*.yml", "*.yaml")
         for path in sorted(folder.glob(pattern))
     )
-    return any(_UPLOADS.search(text) and not _SHARED.search(text) for text in texts)
+    return any(
+        _UPLOADS.search(text)
+        and (_STARTS_HERE.search(text) or not _CALLED.search(text))
+        for text in texts
+    )
 
 
 def check_codecov_comment(repo: Path, violation_cls: type, out: list) -> None:
