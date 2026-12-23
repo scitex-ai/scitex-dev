@@ -12,6 +12,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- PS-121 knows a setuptools package that builds its documentation at release: the
+  bundle is declared in package-data and a script or workflow under `.github` runs
+  Sphinx into `_sphinx_html`. The folder then need not be committed. The declaration
+  alone does not count: it ships whatever the folder holds, also nothing.
 - `ensure_dotscitex_managed_by_git(migrate_packages=...)` limits the move of stray
   runtime files to the named packages. By default a caller that starts one agent
   also moved the live logs, images and archives of every other package.
