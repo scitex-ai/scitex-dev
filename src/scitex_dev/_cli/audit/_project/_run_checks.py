@@ -83,6 +83,9 @@ def run_checks(
 
     check_ps184_readme_ecosystem(repo_root, Violation, violations)
     check_codecov_target(repo_root, Violation, violations)
+    from ._check_codecov_comment import check_codecov_comment
+
+    check_codecov_comment(repo_root, Violation, violations)
     # PS-HOOK-001: a `language: system` pre-commit hook invoking a Python tool
     # is a $PATH lottery — it resolves to whichever venv is active at commit
     # time. figrecipe's testmon hook ran ZERO tests fleet-wide while blocking
