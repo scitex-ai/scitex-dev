@@ -18,9 +18,21 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+import scitex_logging as slogging
+
 from ._policy import Schema
 
-__all__ = ["SchemaDrift", "observe_schema_drift", "refuse_unowned_drift"]
+__all__ = [
+    "SchemaDrift",
+    "indexes_to_do_without",
+    "observe_schema_drift",
+    "refuse_unowned_drift",
+]
+
+_logger = slogging.getLogger(__name__)
+
+#: ``(database, schema, table, indexes)`` this process has already warned about.
+_WARNED: set[tuple] = set()
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +58,17 @@ class SchemaDrift:
             or self.missing_columns
             or self.missing_tables
             or self.missing_indexes
+        )
+
+    @property
+    def only_indexes(self) -> bool:
+        """True when indexes are missing and nothing else is.
+
+        Every index of a store is a plain one (``CREATE INDEX``, never
+        UNIQUE), so without it a search is slower and its answer the same.
+        """
+        return bool(self.rows_exist and self.missing_indexes) and not (
+            self.missing_fields or self.missing_columns or self.missing_tables
         )
 
     def describe(self) -> str:
@@ -105,6 +128,48 @@ def observe_schema_drift(connection: Any, dialect: Any, schema: Schema) -> Schem
         missing_tables=missing_tables,
         missing_indexes=tuple(missing_indexes),
     )
+
+
+def indexes_to_do_without(
+    connection: Any, dialect: Any, schema: Schema, *, managed: bool
+) -> tuple[str, ...]:
+    """The missing indexes this role has to open the store without; usually none.
+
+    Not empty only when indexes are ALL that is missing and the opener may not
+    create them: it does not own the tables, or the database is ``managed``.
+    Refusing would lock every such role out of a working store when a package
+    declares one more index, until the owner has migrated it. An opener that
+    may create them gets an empty answer, and creates them as before.
+
+    Warns once per process and names what the owner has to run.
+    """
+    drift = observe_schema_drift(connection, dialect, schema)
+    if not drift.only_indexes:
+        return ()
+    unowned = dialect.unalterable_tables(connection, dialect.schema_tables(schema))
+    if not (unowned or managed):
+        return ()
+    place = next(
+        iter(
+            connection.execute(
+                "SELECT current_database() || '/' || current_schema() AS place"
+            )
+            .fetchone()
+            .values()
+        )
+    )
+    seen = (place, drift.table, drift.missing_indexes)
+    if seen not in _WARNED:
+        _WARNED.add(seen)
+        owners = sorted({owner for _table, owner in unowned}) or ["the store's owner"]
+        _logger.warning(
+            f"Store {schema.name!r} ({place}) lacks {drift.describe()}: searches "
+            "work but read the whole table. The role "
+            f"{dialect.current_role(connection)!r} may not add them; "
+            f"{', '.join(owners)} can, once, with `scitex-dev store migrate --dsn "
+            "<owner-dsn> --schema <module>:<SCHEMA>`."
+        )
+    return drift.missing_indexes
 
 
 def refuse_unowned_drift(connection: Any, dialect: Any, schema: Schema) -> None:

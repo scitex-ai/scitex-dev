@@ -22,6 +22,7 @@ from click.testing import CliRunner
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 from scitex_dev.store import (
+    ANY_REVISION,
     NEW_RECORD,
     FieldKind,
     FieldPolicy,
@@ -41,7 +42,7 @@ from scitex_dev.store import (
 )
 from scitex_dev.store._dialect._postgres import PostgresDialect
 
-from .conftest import BASE_DSN
+from .conftest import BASE_DSN, scoped_dsn
 
 _DDL_PREFIXES = ("ALTER", "CREATE", "DROP", 'UPDATE "')
 
@@ -383,6 +384,82 @@ def test_cli_migrates_a_tenant_namespace(tenant, schema_module_dir):
         0,
         True,
     ), outcome.output
+
+
+# ---------------------------------------------------------------------------
+# a store that lacks only an index
+# ---------------------------------------------------------------------------
+
+
+def _with_an_index_on_id(schema: Schema) -> Schema:
+    """``schema`` with one more index, on a column that already exists."""
+    indexed = FieldPolicy(
+        kind=FieldKind.TEXT,
+        role=FieldRole.IDENTITY,
+        required=True,
+        merge=MergeRule.IMMUTABLE,
+        indexed=True,
+    )
+    return Schema.build(schema.name, {**schema.fields, "id": indexed})
+
+
+def test_a_role_that_may_not_add_an_index_can_still_use_the_store(tenant, card_schema):
+    # Arrange
+    _scope, _owner, _migration, login = tenant
+    # Act
+    with _open_restricted(login, _with_an_index_on_id(card_schema)) as store:
+        store.put({"id": "c1", "status": "kept"}, expected_revision=ANY_REVISION)
+        found = store.get({"id": "c1"}).values["status"]
+    # Assert
+    assert found == "kept"
+
+
+def test_opening_without_an_index_sends_no_ddl_and_names_it(tenant, card_schema):
+    # Arrange
+    _scope, _owner, _migration, login = tenant
+    dialect = _RecordingDialect()
+    # Act
+    with _open_restricted(login, _with_an_index_on_id(card_schema), dialect) as store:
+        missing = store.missing_indexes
+    ddl = [s for s in dialect.sent if s.lstrip().upper().startswith(_DDL_PREFIXES)]
+    # Assert
+    assert (missing, ddl) == (("cards_rows_id_idx",), [])
+
+
+def test_a_missing_field_is_refused_also_when_an_index_is_missing(tenant, card_schema):
+    # Arrange
+    _scope, _owner, _migration, login = tenant
+    both = _evolved(_with_an_index_on_id(card_schema))
+    # Act
+    opening = _open_restricted
+    # Assert
+    with pytest.raises(StoreSchemaOutdatedError):
+        opening(login, both)
+
+
+def test_after_the_owners_migration_nothing_is_missing(tenant, card_schema):
+    # Arrange
+    scope, owner, migration, login = tenant
+    indexed = _with_an_index_on_id(card_schema)
+    migrate_store(migration, indexed, namespace=scope.namespace, owner_role=owner)
+    # Act
+    with _open_restricted(login, indexed) as store:
+        missing = store.missing_indexes
+    # Assert
+    assert missing == ()
+
+
+def test_an_owner_still_gets_the_index_created(pg_schemas, card_schema):
+    # Arrange
+    target = StoreTarget.postgres(scoped_dsn(pg_schemas("owner")), pkg="cards")
+    options = {"node": "node-owner", "writer_policy": WriterPolicy.MULTI_WRITER}
+    Store(target, card_schema, **options).close()
+    indexed = _with_an_index_on_id(card_schema)
+    # Act
+    with Store(target, indexed, **options) as store:
+        names = store._first_column_values(store.dialect.indexes_sql("cards_rows"))
+    # Assert
+    assert "cards_rows_id_idx" in names
 
 
 # EOF
