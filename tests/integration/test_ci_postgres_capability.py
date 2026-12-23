@@ -279,7 +279,18 @@ CAPABILITY_PREFLIGHT = (
     'verify-postgres-capability.py" \\\n    --bin-dir "$PGBIN"'
     ' --expected-version "$PG_CAPABILITY_VERSION"\n\n'
 )
-# Whole reviewed body after reversing ONLY the two PostgreSQL capability seams.
+# The throwaway server does not wait for the disk. Undoing exactly these pieces
+# has to give the reviewed body back.
+NO_DISK_WAIT = (
+    (
+        "# The cluster is deleted with the job, so nothing waits for the disk: on a\n"
+        "# runner whose disk was busy, opening a store outlasted its 60 s limit.\n",
+        "",
+    ),
+    ('"$PGBIN/initdb" --no-sync -D', '"$PGBIN/initdb" -D'),
+    (" -c fsync=off -c synchronous_commit=off -c full_page_writes=off", ""),
+)
+# Whole reviewed body after reversing ONLY the PostgreSQL seams.
 # This successor explicitly includes the bounded shared-runner worker policy;
 # all original installer, test/coverage flags and cleanup remain in the digest.
 REVIEWED_WORKER_BUDGET_RUN_SHA256 = "3d054a092770bc3773f025a5a5f59fc2daa4b9fb8adcb42005fdc59a81140043"
@@ -295,13 +306,16 @@ class SourceCompositionTests(unittest.TestCase):
         restored = text.replace(DECLARED_PG_SELECTION, ORIGINAL_PG_SELECTION).replace(
             CAPABILITY_PREFLIGHT, ""
         )
+        for changed, original in NO_DISK_WAIT:
+            restored = restored.replace(changed, original)
         observed = hashlib.sha256(restored.encode()).hexdigest()
         # Assert
         assert (
             text.count(DECLARED_PG_SELECTION),
             text.count(CAPABILITY_PREFLIGHT),
+            [text.count(changed) for changed, _ in NO_DISK_WAIT],
             observed,
-        ) == (1, 1, REVIEWED_WORKER_BUDGET_RUN_SHA256)
+        ) == (1, 1, [1, 1, 1], REVIEWED_WORKER_BUDGET_RUN_SHA256)
 
     def test_neutral_capability_check_precedes_full_installer_and_server(self):
         # Arrange
