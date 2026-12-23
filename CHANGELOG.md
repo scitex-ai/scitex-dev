@@ -22,6 +22,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The audit no longer asks for a `SCITEX_` prefix on `BASH_COMPLETION_USER_DIR`, a
+  variable of the bash-completion program that our completion installer reads.
 - A write to a store no longer reads the whole change log to number itself. The log
   only grows, so every write became slower with the age of the store: 19 ms for this
   step with 74,000 entries, now 0.15 ms.

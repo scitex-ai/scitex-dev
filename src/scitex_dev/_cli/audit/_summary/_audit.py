@@ -1122,6 +1122,8 @@ _ALLOWED_ENV_PREFIXES = (
     "PWD",
     "OLDPWD",
     "XDG_",
+    # Where bash-completion looks for a user's completion files.
+    "BASH_COMPLETION_",
     "SSH_",
     "SUDO_",
     "DBUS_",

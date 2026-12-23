@@ -205,6 +205,15 @@ class TestIsAllowedEnvWithPkgAllowlist:
         # Assert
         assert result is True
 
+    def test_the_variable_of_bash_completion_is_allowed(self):
+        # Arrange
+        from scitex_dev._cli.audit._summary._audit import _is_allowed_env
+
+        # Act
+        result = _is_allowed_env("BASH_COMPLETION_USER_DIR", ())
+        # Assert
+        assert result is True
+
     def test_pkg_allowlist_extends_the_universal_layer(self):
         # Arrange — SAC_FOO is not in the universal list; pkg_allowlist adds it.
         from scitex_dev._cli.audit._summary._audit import _is_allowed_env
