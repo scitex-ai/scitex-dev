@@ -10,8 +10,18 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.73.0] - 2026-12-23
+
+### Changed
+
+- `scitex-dev skills install` links every skill through one place, `~/.agents/skills`.
+  `~/.claude/skills` points there, and `~/.codex/skills` is no longer written, because
+  Codex reads `~/.agents/skills` itself and listed each skill twice.
+
 ### Added
 
+- PS-171 warns when a package lets Codecov comment on every pull request, and the guide
+  for new packages has these comments off.
 - PS-121 knows a setuptools package that builds its documentation at release: the
   bundle is declared in package-data and a script or workflow under `.github` runs
   Sphinx into `_sphinx_html`. The folder then need not be committed. The declaration
@@ -35,6 +45,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Several processes may call `ensure_dotscitex_managed_by_git` at the same time.
   Two agents started together both staged and committed in `~/.scitex`, and one
   start failed on the git commit. The calls now run one after another.
+- The CI template gives the documentation job the write permissions its called workflow
+  asks for. Without them every run failed at the start in a repository whose default
+  token is read-only.
+- PS-168 no longer asks for a package prefix on `CLA_LEDGER_APP_PRIVATE_KEY`, a secret
+  that belongs to the organization.
 
 ## [0.72.0] - 2026-12-13
 
