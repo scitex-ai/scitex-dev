@@ -103,12 +103,14 @@ cleanup_postgres() {
     scitex_release_run "$PGBIN/pg_ctl" -D "$PGDIR/data" -m immediate stop >/dev/null 2>&1 || true
 }
 trap cleanup_postgres EXIT
-scitex_release_run "$PGBIN/initdb" -D "$PGDIR/data" -A trust --encoding=UTF8 -U postgres >"$PGDIR/initdb.log" 2>&1 || {
+# The cluster is deleted with the job, so nothing waits for the disk: on a
+# runner whose disk was busy, opening a store outlasted its 60 s limit.
+scitex_release_run "$PGBIN/initdb" --no-sync -D "$PGDIR/data" -A trust --encoding=UTF8 -U postgres >"$PGDIR/initdb.log" 2>&1 || {
     echo "::error::PostgreSQL initdb failed in the verified CI image"
     tail -40 "$PGDIR/initdb.log"
     exit 1
 }
-scitex_release_run "$PGBIN/pg_ctl" -D "$PGDIR/data" -o "-k $PGDIR -h '' -p 5432" -w -t 60 start >"$PGDIR/start.log" 2>&1 || {
+scitex_release_run "$PGBIN/pg_ctl" -D "$PGDIR/data" -o "-k $PGDIR -h '' -p 5432 -c fsync=off -c synchronous_commit=off -c full_page_writes=off" -w -t 60 start >"$PGDIR/start.log" 2>&1 || {
     echo "::error::throwaway PostgreSQL cluster failed to start"
     tail -40 "$PGDIR/start.log"
     exit 1

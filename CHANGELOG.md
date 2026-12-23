@@ -16,6 +16,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   runtime files to the named packages. By default a caller that starts one agent
   also moved the live logs, images and archives of every other package.
 
+### Changed
+
+- CI: the throwaway PostgreSQL of the test jobs no longer waits for the disk
+  (`initdb --no-sync`, `fsync=off`). On a busy runner, opening a store outlasted
+  its 60 s limit and failed the leg although nothing was wrong with the code.
+
 ## [0.72.0] - 2026-12-13
 
 ### Fixed
