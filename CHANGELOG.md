@@ -10,6 +10,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The guide for coverage of child processes recommends coverage's own setting,
+  `patch = ["subprocess"]`. The helper file it recommended before measured nothing
+  and stayed in the environment after the tests.
+
 ## [0.73.0] - 2026-12-23
 
 ### Changed
