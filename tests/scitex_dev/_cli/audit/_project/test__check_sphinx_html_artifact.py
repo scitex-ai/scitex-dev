@@ -211,7 +211,7 @@ _BUILDS = 'BUNDLE="src/pkg/_sphinx_html"\npython -m sphinx -b html docs/sphinx "
     "pyproject, script, findings",
     [
         pytest.param(_SETUPTOOLS, _BUILDS, 0, id="declared-and-built"),
-        pytest.param(_SETUPTOOLS, None, 1, id="declared-but-nobody-builds-it"),
+        pytest.param(_SETUPTOOLS, "", 1, id="declared-but-nobody-builds-it"),
         pytest.param(_SETUPTOOLS, "python -m build\n", 1, id="a-release-without-docs"),
         pytest.param(_SETUPTOOLS, "# python -m sphinx docs/sphinx _sphinx_html\n", 1, id="only-a-comment"),
         pytest.param(_SETUPTOOLS, "python -m sphinx docs/sphinx /tmp/html\n", 1, id="built-somewhere-else"),
@@ -224,9 +224,8 @@ def test_a_setuptools_package_has_to_declare_and_build_the_bundle(tmp_path, pypr
     """The declaration alone ships whatever the folder holds, also nothing."""
     # Arrange
     repo = _repo_with_sphinx(tmp_path, pyproject)
-    if script is not None:
-        (repo / ".github" / "ci").mkdir(parents=True)
-        (repo / ".github" / "ci" / "build.sh").write_text(script)
+    (repo / ".github" / "ci").mkdir(parents=True)
+    (repo / ".github" / "ci" / "build.sh").write_text(script)
     out: list = []
     # Act
     check_sphinx_html(repo, _V, out)
