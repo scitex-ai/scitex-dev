@@ -37,7 +37,7 @@ from typing import Any
 
 from ._dialect._postgres_bounds import store_open_timeout_s
 from ._policy import Schema
-from ._schema_drift import refuse_unowned_drift
+from ._schema_drift import indexes_to_do_without, refuse_unowned_drift
 from ._target import StoreTarget
 
 __all__ = ["SchemaOpening"]
@@ -49,6 +49,8 @@ class SchemaOpening:
     dialect: Any
     schema: Schema
     _connection: Any
+    #: Declared indexes this store was opened without (see ``_schema_drift``).
+    missing_indexes: tuple[str, ...] = ()
 
     def _connect_and_open(
         self, target: StoreTarget, schema: Schema, open_timeout: float | None
@@ -67,6 +69,9 @@ class SchemaOpening:
                     # Observes and validates only: nothing is missing, so
                     # this adds no column (type drift still raises).
                     self.schema_evolution = self._ensure_declared_fields_locked()
+                elif missing := self._indexes_to_do_without(target, schema):
+                    self.missing_indexes = missing
+                    self.schema_evolution = self._ensure_declared_fields_locked()
                 else:
                     # A deployed store this role does not own is never
                     # altered at runtime: refuse, typed, before any DDL.
@@ -78,6 +83,19 @@ class SchemaOpening:
             # server connection behind per retry.
             self._connection.close()
             raise
+
+    def _indexes_to_do_without(
+        self, target: StoreTarget, schema: Schema
+    ) -> tuple[str, ...]:
+        """Missing indexes this role may not create; empty: go on as usual."""
+        managed = False
+        if target.backend.value == "postgres":
+            from ._provision import requires_privileged_provisioning
+
+            managed = requires_privileged_provisioning(self._connection)
+        return indexes_to_do_without(
+            self._connection, self.dialect, schema, managed=managed
+        )
 
     def _schema_is_current(self, schema: Schema) -> bool:
         """Read-only: is every object, field and additive column present?

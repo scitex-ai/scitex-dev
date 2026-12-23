@@ -22,6 +22,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A store that lacks only an index opens also for a role that may not create it, with a
+  warning that names the command for the owner. A package that declared one more index
+  used to lock every such role out until the owner had migrated the store. A missing
+  field, column or table is refused as before. Outside a managed database an owner still
+  gets the index created on opening; in a managed one nobody does, as before.
 - The audit no longer asks for a `SCITEX_` prefix on `BASH_COMPLETION_USER_DIR`, a
   variable of the bash-completion program that our completion installer reads.
 - A write to a store no longer reads the whole change log to number itself. The log
