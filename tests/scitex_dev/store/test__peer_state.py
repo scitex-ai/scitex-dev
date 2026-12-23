@@ -38,6 +38,7 @@ import pytest
 from .conftest import scoped_dsn
 
 from scitex_dev.store import (
+    ANY_REVISION,
     FieldKind,
     FieldPolicy,
     FieldRole,
@@ -194,3 +195,77 @@ def test_reopening_recreates_an_index_that_went_missing(
     )
     # Assert
     assert reopened._schema_objects_missing(card_schema) is False
+
+
+# ---------------------------------------------------------------------------
+# the number of the next op
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def long_log(store) -> Store:
+    """A store whose log holds 5,001 ops of its own node and 5,001 of another."""
+    store.put({"id": "c1"}, expected_revision=ANY_REVISION)
+    table = store.dialect.oplog_table(store.schema)
+    log = store.dialect.quote(table)
+    columns = [
+        row["column_name"]
+        for row in store._connection.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema = current_schema() AND table_name = %s "
+            "ORDER BY ordinal_position",
+            (table,),
+        ).fetchall()
+    ]
+    names = ", ".join(store.dialect.quote(name) for name in columns)
+    for origin, start in (("node-probe", 1), ("node-other", 0)):
+        copied = ", ".join(
+            {"origin": f"'{origin}'", "seq": "g"}.get(name, f"l.{store.dialect.quote(name)}")
+            for name in columns
+        )
+        store._connection.execute(
+            f"INSERT INTO {log} ({names}) SELECT {copied} "
+            f"FROM (SELECT * FROM {log} LIMIT 1) l, "
+            f"generate_series({start + 1}, 5001) g"
+        )
+    store._connection.execute(f"ANALYZE {log}")
+    return store
+
+
+def _rows_read(store: Store) -> int:
+    """Log rows this transaction has read so far, by scan or by index."""
+    return store._connection.execute(
+        "SELECT seq_tup_read + idx_tup_fetch AS n FROM pg_stat_xact_user_tables "
+        "WHERE schemaname = current_schema() AND relname = %s",
+        (store.dialect.oplog_table(store.schema),),
+    ).fetchone()["n"]
+
+
+def test_the_first_op_of_a_node_is_number_one(store) -> None:
+    # Arrange
+    empty = store
+    # Act
+    seq = empty.next_seq()
+    # Assert
+    assert seq == 1
+
+
+def test_the_next_op_follows_the_nodes_own_last_one(long_log) -> None:
+    # Arrange
+    log = long_log.dialect.quote(long_log.dialect.oplog_table(long_log.schema))
+    long_log._connection.execute(f"DELETE FROM {log} WHERE origin = 'node-probe' AND seq > 7")
+    # Act
+    seq = long_log.next_seq()
+    # Assert
+    assert seq == 8
+
+
+def test_the_next_number_is_found_without_reading_the_log(long_log) -> None:
+    # Arrange
+    with long_log.batch():
+        before = _rows_read(long_log)
+        # Act
+        long_log.next_seq()
+        read = _rows_read(long_log) - before
+    # Assert
+    assert read <= 10

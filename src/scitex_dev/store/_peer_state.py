@@ -172,9 +172,20 @@ class PeerState:
             }
 
     def next_seq(self) -> int:
-        """The sequence this node's next op will carry."""
+        """The sequence this node's next op will carry.
+
+        Every write asks this, so it looks up the end of this node's own ops
+        by the log's primary key. Asking :meth:`origins` instead read the
+        whole log, which only ever grows, once per write.
+        """
         with self._lock:
-            return self.origins().get(self.node, 0) + 1
+            table = self.dialect.quote(self.dialect.oplog_table(self.schema))
+            sql = (
+                f"SELECT MAX({self.dialect.quote('seq')}) AS max_seq FROM {table} "
+                f"WHERE {self.dialect.quote('origin')} = {self.dialect.placeholder(0)}"
+            )
+            highest = self._connection.execute(sql, (self.node,)).fetchone()["max_seq"]
+            return int(highest or 0) + 1
 
     # -- how far I have applied -------------------------------------------
     def cursor(self, source: str) -> int:

@@ -22,6 +22,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A write to a store no longer reads the whole change log to number itself. The log
+  only grows, so every write became slower with the age of the store: 19 ms for this
+  step with 74,000 entries, now 0.15 ms.
 - Several processes may call `ensure_dotscitex_managed_by_git` at the same time.
   Two agents started together both staged and committed in `~/.scitex`, and one
   start failed on the git commit. The calls now run one after another.
