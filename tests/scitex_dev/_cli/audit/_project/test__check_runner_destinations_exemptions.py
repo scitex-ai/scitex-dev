@@ -34,13 +34,13 @@ from scitex_dev._cli.audit._project._violation import Violation
 
 _REGISTRY = """\
 hosts:
-  spartan:
-    kind: hpc-login
-    ssh_alias: spartan
-    scitex_root: "/data/gpfs/projects/punim0264/ywatanabe/.scitex"
+  ci-box:
+    kind: workstation
+    ssh_alias: ci-box
+    scitex_root: "~/.scitex"
     runner_labels:
-      - [self-hosted, Linux, X64, spartan-cpu]
-      - [self-hosted, Linux, X64, spartan-cpu, scitex-ci]
+      - [self-hosted, Linux, X64, ci-box-cpu]
+      - [self-hosted, Linux, X64, ci-box-cpu, scitex-ci]
 """
 
 #: A destination NO machine serves and no platform provides.
@@ -72,7 +72,7 @@ _SITE_LINT = f"{_WF}::lint"
 
 @pytest.fixture
 def registry(tmp_path) -> Path:
-    """A real hosts.yaml recording spartan's two live runner label sets."""
+    """A real hosts.yaml recording the two runner label sets."""
     path = tmp_path / "hosts.yaml"
     path.write_text(_REGISTRY)
     return path

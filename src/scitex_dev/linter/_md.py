@@ -12,6 +12,7 @@ notebook cells is applied here.
 
 from __future__ import annotations
 
+import io
 import re
 from pathlib import Path
 
@@ -25,13 +26,11 @@ _SNIPPET_SKIP_RULES = {
     "STX-S005",  # Missing timestamp
 }
 
-# Match fenced blocks tagged ``python`` or ``py`` (case-insensitive).
-# Captures (lang, body, start_line) so issue line numbers remain
-# meaningful relative to the original markdown file.
-_FENCE_RE = re.compile(
-    r"^([ \t]{0,3})```[ \t]*(python|py)\b[^\n]*\n(.*?)^[ \t]{0,3}```",
-    re.MULTILINE | re.DOTALL | re.IGNORECASE,
-)
+# An opening fence and its info string. After backticks the info string holds
+# no backtick; otherwise the line is inline code.
+_OPEN_RE = re.compile(r"[ \t]{0,3}(`{3,}(?=[^`]*$)|~{3,})[ \t]*(.*)")
+_CLOSE_RE = re.compile(r"[ \t]{0,3}(`{3,}|~{3,})[ \t]*")
+_PYTHON_RE = re.compile(r"(python|py)\b", re.IGNORECASE)
 
 
 def _iter_python_blocks(text: str):
@@ -39,13 +38,34 @@ def _iter_python_blocks(text: str):
 
     ``fence_line`` is 1-indexed and points at the line *after* the
     opening fence so issue line numbers map back to source.
+
+    Every fence is followed, also those of other languages, because the
+    text inside a fence is content. A fence ends at a line with at least as
+    many of the same characters, or at the end of the file.
     """
-    for idx, match in enumerate(_FENCE_RE.finditer(text)):
-        body = match.group(3)
-        # Lines before the body — the fence opens on its own line, so
-        # body's first character is on (lines_before_match + 2).
-        lines_before = text.count("\n", 0, match.start())
-        yield idx, lines_before + 2, body
+    idx = 0
+    fence = ""
+    is_python = False
+    start = 0
+    body: list[str] = []
+    for line_no, line in enumerate(io.StringIO(text), 1):
+        if not fence:
+            opening = _OPEN_RE.fullmatch(line.rstrip("\n"))
+            if opening:
+                fence = opening[1]
+                is_python = _PYTHON_RE.match(opening[2]) is not None
+                start, body = line_no + 1, []
+            continue
+        closing = _CLOSE_RE.fullmatch(line.rstrip("\n"))
+        if closing and closing[1].startswith(fence):
+            if is_python:
+                yield idx, start, "".join(body)
+                idx += 1
+            fence = ""
+        else:
+            body.append(line)
+    if fence and is_python:
+        yield idx, start, "".join(body)
 
 
 def lint_md(path: Path, config=None) -> list:

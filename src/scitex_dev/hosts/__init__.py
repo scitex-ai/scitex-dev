@@ -48,7 +48,7 @@ that asked for these labels?"::
 
     from scitex_dev.hosts import find_runner_host
 
-    find_runner_host(["self-hosted", "Linux", "X64", "scitex-ci"])  # -> spartan
+    find_runner_host(["self-hosted", "Linux", "X64", "scitex-ci"])  # -> a compute host
     find_runner_host(["self-hosted", "scitex-agentic"])             # -> None
 
 A ``None`` is not a capacity problem — it means NO machine advertises
