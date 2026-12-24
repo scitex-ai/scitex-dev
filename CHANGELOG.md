@@ -39,6 +39,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   pages are now registered and part of the package, as `scitex-dev-linter`.
 - `audit-all` no longer counts the notices `[capability]` and `[ratchet]` as unreadable
   findings. A package with such a notice could never be reported as clean.
+- The audit against a base version deletes its temporary directory (`audit-base-*`) also when
+  git cannot create or remove the worktree.
 
 ## [0.74.0] - 2026-12-24
 

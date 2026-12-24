@@ -12,6 +12,7 @@ Re-exported from `._diff` so existing importers keep working.
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import tempfile
 from contextlib import contextmanager
@@ -69,6 +70,10 @@ def worktree_at(repo: Path, ref: str) -> Iterator[Path]:
                 check=False,
             )
         finally:
+            # git deletes the directory only when both the add and the remove
+            # worked. It is ours (mkdtemp above), so delete what is left, and
+            # before the prune: git forgets a worktree once it is gone.
+            shutil.rmtree(stage, ignore_errors=True)
             subprocess.run(
                 ["git", "-C", str(repo), "worktree", "prune"],
                 capture_output=True,
