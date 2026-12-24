@@ -17,6 +17,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `scitex-dev creds rotate-all` gives the login to `gh` on standard input. It was an argument
   of the command, which every process on the host can read. Without a `gh` login the command
   stops before the first repository instead of failing once for each.
+- Running the tests of `scitex-dev` left a start file (`_scitex_dev_subprocess_coverage.pth`)
+  in the Python environment, and that file measured nothing. Coverage of child processes now
+  uses coverage's own setting, `patch = ["subprocess"]`; the tests write nothing there.
 
 ## [0.74.0] - 2026-12-24
 
