@@ -22,6 +22,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **PS-238**: a package other than `scitex` imports a part of the umbrella (`scitex.<x>`) inside
   a function or by a name given as text. Module-level imports are already PA-304. Warning since
   2026-12-24; it becomes an error one release later.
+- `scitex-dev ecosystem test-releases` installs the newest PyPI releases of all SciTeX packages
+  together on a compute node and runs the tests that cross package borders, from the versions
+  that are installed. It also gives every registered PreToolUse guard, of the agents and of the
+  node's own sessions, one bad call that it must stop; a guard that can never stop anything is a
+  failure. What was not tested is listed as such, never as passed. The nightly job
+  `scitex-dev-release-tests` is off until a host is named in `RELEASE_TESTS_HOSTS`.
 
 ### Fixed
 

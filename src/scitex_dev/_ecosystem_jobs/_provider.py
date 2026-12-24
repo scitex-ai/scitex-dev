@@ -65,6 +65,7 @@ JOB_LOG_TARGETS: dict[str, tuple[str, str]] = {
     "scitex-dev-branch-hygiene": ("dev", "cron-branch-hygiene"),
     "scitex-dev-branch-hygiene-remote": ("dev", "cron-branch-hygiene-remote"),
     "scitex-dev-pypi-publication-audit": ("dev", "timer-pypi-publication-audit"),
+    "scitex-dev-release-tests": ("dev", "cron-release-tests"),
 }
 
 #: Pure shell bodies for the jobs whose body is not a Python entry point —
@@ -209,6 +210,13 @@ JOB_SHELL_BODIES: dict[str, str] = {
     "scitex-dev-pypi-publication-audit": (
         "date -u +'== pypi-publication-audit %Y-%m-%dT%H:%MZ =='; "
         "scitex-dev ecosystem audit-pypi-publication --write-cards --notify; "
+        "rc=$?; [ \"$rc\" -le 1 ]"
+    ),
+    # Exit 1 (a seam failed) is a finding in result.json, not a failure of this
+    # job; 3 (the tests could not run) is one.
+    "scitex-dev-release-tests": (
+        "date -u +'== release-tests %Y-%m-%dT%H:%MZ =='; "
+        "scitex-dev ecosystem test-releases --host scitex-compute-01; "
         "rc=$?; [ \"$rc\" -le 1 ]"
     ),
 }
@@ -612,6 +620,24 @@ def provide_jobs() -> list[JobSpec]:
             on_unit_active_sec="1d",
             timeout_sec=1_800,
             environment_file="%h/.scitex/dev/pypi-publication-audit.env",
+        ),
+        JobSpec(
+            name="scitex-dev-release-tests",
+            kind="cron",
+            # 19:40 UTC = 04:40 JST; compute-01 restarts at 23:30 JST.
+            schedule="40 19 * * *",
+            command=_exec_command("scitex-dev-release-tests"),
+            timeout_sec=9_000,
+            description=(
+                "Nightly test of the newest PyPI releases of all SciTeX "
+                "packages together, on scitex-compute-01 through Slurm. Runs "
+                "`scitex-dev ecosystem test-releases`. Results of 30 days "
+                "stay in ~/.scitex/dev/runtime/release-tests/<UTC time>/"
+                "out/result.json. Off by default: it runs only on the hosts "
+                "listed in _placement_provider.RELEASE_TESTS_HOSTS, which "
+                "need srun and the dotfiles repository. Log at "
+                "~/.scitex/dev/runtime/logs/cron-release-tests.log."
+            ),
         ),
         JobSpec(
             name="scitex-dev-freshness-gc",

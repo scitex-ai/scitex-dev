@@ -411,6 +411,8 @@ scitex_dev = [
     "_skills/**/*",
     "_hooks/*.sh",
     "ci/*.sh",  # Shared owned release-job lifecycle resource
+    "_release_tester/*.yaml",
+    "_release_tester/unreleased/**/*",
     "_branding/*.yaml",
     "_cli/audit/_summary/data/*",
     "linter/_rules/_verb_lexicon.txt",
