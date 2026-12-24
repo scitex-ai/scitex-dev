@@ -45,3 +45,35 @@ def test_standalone_unknown_command_still_refuses():
     code = main(["unknown-owned-test-command"])
     # Assert
     assert code == 2
+
+
+@pytest.fixture
+def two_trees(tmp_path):
+    """A clean tree and one with an error (raw ``unittest.mock`` import)."""
+    clean, faulty = tmp_path / "clean", tmp_path / "faulty"
+    clean.mkdir()
+    faulty.mkdir()
+    (clean / "__init__.py").write_text("")
+    (faulty / "test_x.py").write_text("import unittest.mock\n")
+    return str(clean), str(faulty)
+
+
+def test_validate_files_reports_several_paths_in_one_document(two_trees):
+    # Arrange
+    clean, faulty = two_trees
+    # Act
+    result = CliRunner().invoke(main_group, ["validate-files", faulty, clean, "--json"])
+    # Assert
+    assert [k for k in json.loads(result.stdout) if k != "_meta"] == [
+        f"{faulty}/test_x.py"
+    ], result.output
+
+
+@pytest.mark.parametrize("order", [(0, 1), (1, 0)])
+def test_validate_files_exits_with_the_worst_of_several_paths(two_trees, order):
+    # Arrange
+    paths = [two_trees[i] for i in order]
+    # Act
+    result = CliRunner().invoke(main_group, ["validate-files", *paths])
+    # Assert
+    assert (result.exit_code, "test_x.py" in result.output) == (2, True)

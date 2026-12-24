@@ -41,6 +41,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   findings. A package with such a notice could never be reported as clean.
 - The audit against a base version deletes its temporary directory (`audit-base-*`) also when
   git cannot create or remove the worktree.
+- The linter knows scripts written for `scitex_session` without the `scitex` package:
+  `import scitex_session as sess` with `@sess.session` counts as a session, the rules S001,
+  S003, S004 and S006 accept either package, and S005 does not ask for `import scitex`.
+  `linter validate-files` takes several paths. S010 accepts numbered names (`01_plot.py`).
+  Where scitex-session itself brings these rules, that package needs the same change.
 
 ## [0.74.0] - 2026-12-24
 

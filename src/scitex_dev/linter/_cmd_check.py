@@ -63,21 +63,29 @@ def _baseline_issues_for(filepath, baseline, config):
 
 
 def _do_check(
-    path, as_json, no_color, severity, category, new_only=False, baseline="HEAD"
+    paths, as_json, no_color, severity, category, new_only=False, baseline="HEAD"
 ):
-    config = load_config(path)
+    """Lint one path or several; one report, one exit code for all of them."""
+    if isinstance(paths, (str, Path)):
+        paths = (paths,)
     use_color = not no_color and sys.stdout.isatty()
     min_sev = SEVERITY_ORDER[severity]
     categories = set(category.split(",")) if category else None
 
-    target = Path(path)
-    if not target.exists():
-        click.echo(f"Error: {path} not found", err=True)
-        return 2
-
-    files = _collect_files(target, config=config)
+    # file -> configuration of the path it was found under
+    files = {}
+    for path in paths:
+        target = Path(path)
+        if not target.exists():
+            click.echo(f"Error: {path} not found", err=True)
+            return 2
+        config = load_config(path)
+        found = _collect_files(target, config=config)
+        if not found:
+            click.echo(f"No Python files found in {path}", err=True)
+        for f in found:
+            files.setdefault(f, config)
     if not files:
-        click.echo(f"No Python files found in {path}", err=True)
         return 0
 
     from ._exemptions import file_exemptions
@@ -87,7 +95,7 @@ def _do_check(
     # applied one is listed in the output (text block / JSON `_meta`),
     # whether or not the file has remaining findings.
     exemptions = []
-    for f in files:
+    for f, config in files.items():
         exemptions.extend((str(f), ex) for ex in file_exemptions(f))
         issues = lint_file(str(f), config=config)
         if new_only:
@@ -184,6 +192,10 @@ def register(main_group):
             examples=(
                 Example("{prog} linter validate-files src/", "Lint a source tree."),
                 Example(
+                    "{prog} linter validate-files scripts/ tests/",
+                    "Lint several paths in one run.",
+                ),
+                Example(
                     "{prog} linter validate-files my_script.py --json",
                     "Machine-readable findings.",
                 ),
@@ -198,7 +210,7 @@ def register(main_group):
             ),
         ),
     )
-    @click.argument("path", type=click.Path())
+    @click.argument("paths", type=click.Path(), nargs=-1, required=True)
     @click.option(
         "--json", "as_json", is_flag=True, default=False, help="Output as JSON."
     )
@@ -238,12 +250,14 @@ def register(main_group):
             "are new)."
         ),
     )
-    def validate_files(path, as_json, no_color, severity, category, new_only, baseline):
+    def validate_files(
+        paths, as_json, no_color, severity, category, new_only, baseline
+    ):
         if new_only:
             raise click.UsageError(FORBIDDEN_NEW_ONLY)
         sys.exit(
             _do_check(
-                path,
+                paths,
                 as_json,
                 no_color,
                 severity,
