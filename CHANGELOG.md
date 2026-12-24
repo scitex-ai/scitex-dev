@@ -27,6 +27,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 - The throwaway PostgreSQL cluster of the tests waits up to 300 s for `initdb` instead of 120 s.
   On an overloaded machine the old limit stopped the first publishing run of 0.74.0.
+- The umbrella MCP server lists each figure tool once. `scitex-plt` is another name of
+  `figrecipe`, and both were mounted, so 96 tools came twice. `figrecipe_*` stays and
+  `plt_*` goes: `plt_plt_bar` (or `plt_bar`) is `figrecipe_plt_bar`, `plt_fr_line` is
+  `figrecipe_fr_line`, `plt_diagram_create` is `figrecipe_diagram_create`, and so on. To
+  switch the figure tools off, set `SCITEX_MCP_USE_FIGRECIPE=0` (it was
+  `SCITEX_MCP_USE_PLT=0` for the second set).
 - The names in `GIT_AUTHOR_NAME` and similar variables stay readable in the report of a
   failing test. They were replaced like a secret, because `AUTHOR` begins with `AUTH`.
 - `scitex-dev creds rotate-all` gives the login to `gh` on standard input. It was an argument
