@@ -33,6 +33,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `scitex_dev.hosts.find_runner_host([])` returns `None`. It named the first compute host.
 - An error in `hosts.yaml` is reported when the DHCP address requests are made. They were left
   out without a message.
+- An editable package is found when its path has a space or a letter such as `é`.
 
 ## [0.74.0] - 2026-12-24
 
