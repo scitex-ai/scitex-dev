@@ -25,6 +25,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The throwaway PostgreSQL cluster of the tests waits up to 300 s for `initdb` instead of 120 s.
+  On an overloaded machine the old limit stopped the first publishing run of 0.74.0.
 - The names in `GIT_AUTHOR_NAME` and similar variables stay readable in the report of a
   failing test. They were replaced like a secret, because `AUTHOR` begins with `AUTH`.
 - `scitex-dev creds rotate-all` gives the login to `gh` on standard input. It was an argument

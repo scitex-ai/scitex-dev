@@ -171,7 +171,8 @@ def ephemeral_cluster_dsn() -> Iterator[str]:
                 INITDB_NO_SYNC,
             ],
             stage="initdb",
-            timeout=120,
+            # 120 s was not enough on a machine shared by many jobs (2026-12-24).
+            timeout=300,
         )
         # ``-l`` is REQUIRED, not tidiness. Without it the postmaster pg_ctl
         # forks inherits this process's captured stdout/stderr pipes and holds
