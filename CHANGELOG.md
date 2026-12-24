@@ -27,6 +27,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   left out without a message, and a name that is not UTF-8 stopped the command.
 - The preview of `scitex-dev rename-symbols --regex` is right for a pattern that looks at the
   text around the match, such as `(?<=foo)bar`. It showed `bar -> bar`; only the preview was wrong.
+- The linter reads code blocks in Markdown files like a Markdown viewer does. It also checks
+  `~~~python` blocks and a block without an end, and no longer checks a Python example that is
+  only text inside a longer fence.
 
 ## [0.74.0] - 2026-12-24
 
