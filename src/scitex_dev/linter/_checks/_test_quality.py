@@ -220,6 +220,16 @@ class TestQualityMixin:
             return "AAA markers are out of order"
         return ""
 
+    @staticmethod
+    def _tq_names_defined_inside(node) -> set[str]:
+        """Functions a test defines itself: its helper ``fail`` is not pytest's."""
+        return {
+            sub.name
+            for stmt in node.body
+            for sub in ast.walk(stmt)
+            if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+
     @classmethod
     def _tq007_count_assertions(cls, node) -> int:
         """Count assertions in a function body.
@@ -232,6 +242,7 @@ class TestQualityMixin:
         the test, not a runtime assertion).
         """
         count = 0
+        pytest_names = cls._TQ001_PYTEST_ASSERT_ATTRS - cls._tq_names_defined_inside(node)
         for stmt in node.body:
             for sub in ast.walk(stmt):
                 if isinstance(sub, ast.Assert):
@@ -246,7 +257,7 @@ class TestQualityMixin:
                         count += 1
                     elif (
                         isinstance(f, ast.Name)
-                        and f.id in cls._TQ001_PYTEST_ASSERT_ATTRS
+                        and f.id in pytest_names
                     ):
                         count += 1
         return count
@@ -254,6 +265,7 @@ class TestQualityMixin:
     @classmethod
     def _tq001_function_has_assertion(cls, node) -> bool:
         """True iff a `test_*` body contains a real assertion construct."""
+        pytest_names = cls._TQ001_PYTEST_ASSERT_ATTRS - cls._tq_names_defined_inside(node)
         for sub in ast.walk(node):
             if isinstance(sub, ast.Assert):
                 return True
@@ -264,6 +276,6 @@ class TestQualityMixin:
                     and f.attr in cls._TQ001_PYTEST_ASSERT_ATTRS
                 ):
                     return True
-                if isinstance(f, ast.Name) and f.id in cls._TQ001_PYTEST_ASSERT_ATTRS:
+                if isinstance(f, ast.Name) and f.id in pytest_names:
                     return True
         return False

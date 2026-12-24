@@ -303,6 +303,61 @@ def test_tq007_silent_on_lone_pytest_raises_block():
     assert "STX-TQ007" not in fired
 
 
+def test_tq007_does_not_take_a_local_helper_for_pytest_fail():
+    # Arrange
+    src = (
+        "def test_broken_function_runs_only_once():\n"
+        "    # Arrange\n"
+        "    calls = []\n"
+        "    def fail():\n"
+        "        calls.append(1)\n"
+        "    # Act\n"
+        "    fail()\n"
+        "    # Assert\n"
+        "    assert calls == [1]\n"
+    )
+    # Act
+    fired = _ids(src)
+    # Assert
+    assert "STX-TQ007" not in fired
+
+
+def test_tq007_still_counts_fail_imported_from_pytest():
+    # Arrange
+    src = (
+        "from pytest import fail\n"
+        "def test_value_is_one_or_fails():\n"
+        "    # Arrange\n"
+        "    x = 1\n"
+        "    # Act\n"
+        "    if x is None:\n"
+        "        fail('no value')\n"
+        "    # Assert\n"
+        "    assert x == 1\n"
+    )
+    # Act
+    fired = _ids(src)
+    # Assert
+    assert "STX-TQ007" in fired
+
+
+def test_tq001_fires_when_only_a_local_helper_named_fail_is_called():
+    # Arrange
+    src = (
+        "def test_helper_is_no_assertion():\n"
+        "    # Arrange\n"
+        "    def fail():\n"
+        "        return 1\n"
+        "    # Act\n"
+        "    fail()\n"
+        "    # Assert\n"
+    )
+    # Act
+    fired = _ids(src)
+    # Assert
+    assert "STX-TQ001" in fired
+
+
 # ── TQ004 — session-scope fixture with state mutation ────────────────────────
 
 
