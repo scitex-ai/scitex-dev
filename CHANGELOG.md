@@ -39,6 +39,16 @@ versions follow [Semantic Versioning](https://semver.org/).
   their last inspection and the one that waits longest, writes a report and one card for the
   maintainer, and corrects nothing. Without a working sac it ends with exit 3. The daily job
   `scitex-dev-skills-drift` is off until a host is named in `SKILLS_DRIFT_HOSTS`.
+- Agent hook rule `dev.package-rules-before-write`. Before an agent writes a Python file of a
+  research project, the lint rules of the installed SciTeX packages run on the new text. The
+  write is refused when a rule has more errors than before; errors that the file already has
+  are not refused. It covers the file tools of Claude and of Hermes (`write_file`, `patch`).
+  It is off until `.scitex/dev/config.yaml` of the project says
+  `hooks: {package-rules-before-write: true}`. When the check cannot run, the write passes
+  and one line says why, on stderr and, for Claude, to the model and the user. See `46_agent-hooks.md` in the scitex-dev skill.
+- `scitex-dev dev hooks install --provider scitex-dev` works. It was refused, because most
+  rules of scitex-dev only name the script that enforces them. The installer and the hook
+  command now leave such rules (`implemented_in` without `script` and `check`) out.
 
 ### Changed
 
@@ -73,6 +83,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `scitex-dev ci runner` works again. The group of `ci verify` had replaced it.
 - `scitex-dev linter mcp installation` leads to `mcp install`, not to the retired
   `show-installation`.
+- The throwaway PostgreSQL cluster of the tests waits up to 300 s for `initdb` instead of 120 s.
+  On an overloaded machine the old limit stopped the first publishing run of 0.74.0.
 - The umbrella MCP server lists each figure tool once. `scitex-plt` is another name of
   `figrecipe`, and both were mounted, so 96 tools came twice. `figrecipe_*` stays and
   `plt_*` goes: `plt_plt_bar` (or `plt_bar`) is `figrecipe_plt_bar`, `plt_fr_line` is

@@ -37,6 +37,8 @@ def dispatch(payload, *, provider):
             fnmatch.fnmatchcase(tool, pattern) for pattern in rule.matches
         ):
             continue
+        if rule.runs_elsewhere:
+            continue
         if not rule.check:
             findings.append(f"Hook {rule.id!r} has no in-process check binding")
             continue
