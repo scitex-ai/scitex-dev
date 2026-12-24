@@ -81,6 +81,8 @@ membership cannot create an installed-root boundary. Conflicting RECORD-proven
 installed origins still report ambiguity and block inherited vocabulary.
 A mounting application's dictionary must not supply
 a foreign group's vocabulary when ownership fails.
+The short name of a RECORD-proven owner is a noun for its own group: `cv` for
+`scitex-cv` needs no dictionary entry.
 
 The current source also attributes nested callbacks published by an already
 loaded ordinary Python module. It first verifies a loaded console source for

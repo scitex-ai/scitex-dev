@@ -180,6 +180,7 @@ CATALOG: dict[str, set[str]] = {
     **{
         w: {"verb-t"}
         for w in [
+            "diarize",
             "list",
             "show",
             "get",

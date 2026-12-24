@@ -1189,6 +1189,23 @@ _ALLOWED_ENV_PREFIXES = (
     "SPHINX_",
     "CLAUDE_",
     "CURSOR_",
+    "CODEX_",
+    "GROQ_",
+    "PERPLEXITY_",
+    # libpq's own connection variables.
+    "PGHOST",
+    "PGPORT",
+    "PGUSER",
+    "PGDATABASE",
+    "PGPASSFILE",
+    # Set by PyTorch's distributed launcher.
+    "MASTER_ADDR",
+    "MASTER_PORT",
+    "WORLD_SIZE",
+    "RANK",
+    # Set by WSL and by systemd.
+    "WSL_DISTRO_NAME",
+    "INVOCATION_ID",
 )
 
 
@@ -1235,8 +1252,10 @@ def _scan_env_vars(
 ) -> None:
     """§6a — env vars must use `SCITEX_<PKG>_*`; bare `<PKG>_*` is forbidden.
 
-    Scans the installed package's .py files. Best-effort: only flags
-    obvious violations (bare-pkg prefix or non-allowed non-SCITEX vars).
+    Scans the .py files of the audited checkout, or of the installed package
+    when there is no checkout (:mod:`._env_sources`). Best-effort: only flags
+    obvious violations (bare-pkg prefix or non-allowed non-SCITEX vars). When
+    no file was read, that is a violation too.
 
     Parameters
     ----------
@@ -1293,16 +1312,20 @@ def _scan_env_vars(
         # done and could not act on again.
         pkg_allowlist = read_pkg_env_allowlist(package, repo=repo_root)
 
-    try:
-        dist = im.distribution(package)
-    except im.PackageNotFoundError:
+    from ._env_sources import env_scan_files
+
+    py_files = env_scan_files(package, repo_root)
+    if not py_files:
+        # A check that read nothing must not pass.
+        out.append(
+            Violation(
+                package,
+                "§6a",
+                "no source file found, so no environment-variable name was "
+                "checked — pass the checkout with --path or install the package",
+            )
+        )
         return
-    files = dist.files or []
-    py_files = [
-        f
-        for f in files
-        if str(f).endswith(".py") and "/tests/" not in str(f) and "/test_" not in str(f)
-    ]
 
     pat = re.compile(
         r"""os\.environ(?:\.get|\[)\s*\(?\s*["']([A-Z][A-Z0-9_]+)["']"""
@@ -1312,8 +1335,8 @@ def _scan_env_vars(
     found_wrong: set[str] = set()
     for fp in py_files:
         try:
-            text = Path(fp.locate()).read_text(encoding="utf-8", errors="ignore")
-        except (OSError, AttributeError):
+            text = fp.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
             continue
         for m in pat.finditer(text):
             var = m.group(1) or m.group(2)

@@ -131,8 +131,7 @@ mode disambiguates basename collisions.
 ## Pairs with subprocess-coverage wiring
 
 This pattern only earns coverage *if* the subprocess-coverage wiring
-from leaf 06 is in place. Without it, the children write their
-`.coverage.*` shards to a tmp dir that `coverage combine` never sees.
+from leaf 06 is in place. Without it, the children are not measured.
 
 The two leaves are designed to land together: add the wiring first,
 then this smoke test will start contributing to the Codecov number.

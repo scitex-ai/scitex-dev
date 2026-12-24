@@ -10,6 +10,32 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.74.0] - 2026-12-24
+
+### Added
+
+- A failing test no longer prints secrets from the environment. The pytest plugin that
+  scitex-dev installs replaces the value of every variable with a telling name (`*TOKEN*`,
+  `*SECRET*`, `*_KEY`, ...) and the password in an address by `<value of NAME>`, in
+  tracebacks, comparisons, captured output and result files. pytest printed them for each
+  test that holds a copy of `os.environ`, also for `subprocess.run(..., check=True)`.
+  Not covered: output shown live with `-s`.
+
+### Fixed
+
+- `audit-cli` accepts the short name of an installed package as the name of its
+  own command group (`scitex cv` for `scitex-cv`), and knows the verb `diarize`.
+  An umbrella failed on both and had no way to fix them itself. Other words of a
+  mounted package still come only from the list that package ships.
+- The audit's check of environment-variable names (§6a) reads the source of the
+  audited checkout. It took its file list from the installed distribution, which
+  lists no `.py` file for an editable install, so in CI it passed without reading
+  anything. It now fails when it finds no file to read. Variables of libpq, Codex,
+  Groq, Perplexity, PyTorch's launcher, WSL and systemd are allowed names.
+- The guide for coverage of child processes recommends coverage's own setting,
+  `patch = ["subprocess"]`. The helper file it recommended before measured nothing
+  and stayed in the environment after the tests.
+
 ## [0.73.0] - 2026-12-23
 
 ### Changed
