@@ -17,6 +17,37 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `scitex-dev creds rotate-all` gives the login to `gh` on standard input. It was an argument
   of the command, which every process on the host can read. Without a `gh` login the command
   stops before the first repository instead of failing once for each.
+- Running the tests of `scitex-dev` left a start file (`_scitex_dev_subprocess_coverage.pth`)
+  in the Python environment, and that file measured nothing. Coverage of child processes now
+  uses coverage's own setting, `patch = ["subprocess"]`; the tests write nothing there.
+- `scitex-dev ci mergeable` no longer says READY while a workflow of the commit still waits
+  and has not created its jobs. It names the waiting workflow. A commit with more than one
+  page of checks gets an answer too; it always ended in "cannot determine".
+- The pre-push gate tests the tree that is pushed. The import check used `python3` from the
+  PATH without the `src/` of this tree: it failed where the package is only in `.venv`, and
+  it passed on another checkout. It now takes `SCITEX_DEV_PYTHON`, else `.venv/bin/python`,
+  else `python3`, and `src/` comes first. The test step has its own limit of 600 seconds
+  (`SCITEX_DEV_PREPUSH_SCOPE_TIMEOUT`); 60 seconds blocked pushes without a failed test.
+  When pytest crashes with testmon, the same tests run once without it.
+- `skills list`, `skills get` and `skills export` print their result at every log level,
+  without `INFO:` in front. At log level WARNING they printed nothing and ended with 0.
+- The hook bridge refuses a call whose payload is not an object or names no tool. It let the
+  call pass. `hooks install` for a provider stops when `disableAllHooks` is set; it reported
+  success although the client runs no hook then.
+- The MCP tools `linter_skills_list` and `linter_skills_get` work. They always answered
+  "scitex-dev not installed", because they imported a module that does not exist. The linter
+  pages are now registered and part of the package, as `scitex-dev-linter`.
+- `audit-all` no longer counts the notices `[capability]` and `[ratchet]` as unreadable
+  findings. A package with such a notice could never be reported as clean.
+- The audit against a base version deletes its temporary directory (`audit-base-*`) also when
+  git cannot create or remove the worktree.
+- The linter knows scripts written for `scitex_session` without the `scitex` package:
+  `import scitex_session as sess` with `@sess.session` counts as a session, the rules S001,
+  S003, S004 and S006 accept either package, and S005 does not ask for `import scitex`.
+  `linter validate-files` takes several paths. S010 accepts numbered names (`01_plot.py`).
+  Where scitex-session itself brings these rules, that package needs the same change.
+- Tests: git commands in the release tests may take 60 seconds, not 5. They failed when the
+  disk of the host was busy.
 
 ## [0.74.0] - 2026-12-24
 

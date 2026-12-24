@@ -7,11 +7,11 @@ UPPER_CASE config naming, and hard-coded analysis parameters.
 
 Absorbed into the engine in-house (umbrella-thinning Phase A) from the
 umbrella's ``scitex._linter_plugin``. Every id, severity, category,
-message, suggestion, and ``requires`` gate is preserved verbatim. Note
-the ``requires`` fields are NOT uniform: S001/S003/S004/S005/S006 gate
-on ``requires="scitex"`` (they reference ``@stx.session`` /
-``import scitex``), while S002/S007/S008 are generic structure/naming
-checks that fire regardless.
+message and suggestion is preserved verbatim. The ``requires`` fields are
+NOT uniform: S001/S003/S004/S006 are about the ``@session`` decorator and
+need ``scitex_session`` or the umbrella (``requires="scitex_session"``),
+S005 asks for ``import scitex`` and needs the umbrella, while
+S002/S007/S008 are generic structure/naming checks that fire regardless.
 """
 
 from ._base import Rule
@@ -44,7 +44,7 @@ S001 = Rule(
         '  library_dirs = ["src", "tests", "apps", "config", "docs"]\n'
         "  Or: SCITEX_DEV_LINTER_NON_SCRIPT_DIRS=src,tests,apps,config,docs"
     ),
-    requires="scitex",
+    requires="scitex_session",
 )
 
 S002 = Rule(
@@ -77,7 +77,7 @@ S003 = Rule(
         "Numeric analysis parameters belong in config/*.yaml (CONFIG), not in\n"
         "signature defaults — see STX-S008."
     ),
-    requires="scitex",
+    requires="scitex_session",
 )
 
 S004 = Rule(
@@ -86,7 +86,7 @@ S004 = Rule(
     category="structure",
     message="@stx.session function should return an integer exit code",
     suggestion="Add `return 0` for success at the end of your session function.",
-    requires="scitex",
+    requires="scitex_session",
 )
 
 S005 = Rule(
@@ -115,7 +115,7 @@ S006 = Rule(
         "  ):\n"
         "      return 0"
     ),
-    requires="scitex",
+    requires="scitex_session",
 )
 
 S007 = Rule(

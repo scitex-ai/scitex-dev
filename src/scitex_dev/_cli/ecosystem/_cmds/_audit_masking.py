@@ -203,6 +203,10 @@ def classify_output(text: str, skip_rules) -> MaskReport:
             # Framing: banners, headlines, per-audit progress. Counted in
             # `inspected` and nowhere else.
             continue
+        if plain.startswith(("[capability] ", "[ratchet] ")):
+            # Notices, not findings: a rule that does not apply because of a
+            # declared capability, and the size of a recorded backlog.
+            continue
         if not _RULE_ID_RE.search(plain):
             # A diagnostic label is not a rule. Even a declaration naming
             # that label cannot turn an unreadable finding into a deferral.

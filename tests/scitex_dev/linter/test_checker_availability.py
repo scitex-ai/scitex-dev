@@ -14,7 +14,7 @@ def checker(tmp_path):
     )
 
 
-@pytest.mark.parametrize("owner", ["scitex", "figrecipe"])
+@pytest.mark.parametrize("owner", ["scitex", "scitex_session", "figrecipe"])
 def test_required_rule_emission_agrees_with_detected_package_value(checker, owner):
     # Arrange: use the detector's real snapshot, without changing it.
     rule = Rule(id="STX-GATE-PROBE", severity="warning", category="test",
@@ -24,6 +24,17 @@ def test_required_rule_emission_agrees_with_detected_package_value(checker, owne
     checker._add(rule, 1, 0, "pass")
     # Assert
     assert tuple(issue.rule.id for issue in checker.issues) == expected
+
+
+def test_session_rules_are_available_with_either_package(checker):
+    # Arrange
+    from importlib.util import find_spec
+
+    installed = any(find_spec(name) for name in ("scitex", "scitex_session"))
+    # Act
+    available = checker._available["scitex_session"]
+    # Assert
+    assert available is installed
 
 
 def test_unknown_required_package_does_not_emit_a_rule(checker):

@@ -286,6 +286,36 @@ def test_worktree_at_raises_on_unknown_ref(tmp_path):
             pass
 
 
+def test_worktree_at_leaves_no_directory_after_a_failed_add(tmp_path):
+    """An unknown ref must not leave an empty ``audit-base-*`` directory."""
+    # Arrange
+    import os
+    import subprocess
+    import sys
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _seed_repo(repo)
+    stages = tmp_path / "stages"
+    stages.mkdir()
+    code = (
+        "import sys; from pathlib import Path\n"
+        "from scitex_dev._cli.audit._diff import DiffAwareSetupError, worktree_at\n"
+        "try:\n"
+        "    with worktree_at(Path(sys.argv[1]), 'does-not-exist'): pass\n"
+        "except DiffAwareSetupError: sys.exit(7)\n"
+    )
+    # Act
+    child = subprocess.run(
+        [sys.executable, "-c", code, str(repo)],
+        env={**os.environ, "TMPDIR": str(stages)},
+        check=False,
+        timeout=120,
+    )
+    # Assert
+    assert (child.returncode, list(stages.glob("audit-base-*"))) == (7, [])
+
+
 def test_worktree_at_raises_when_path_is_not_git(tmp_path):
     """Non-git path → DiffAwareSetupError up-front."""
     # Arrange
