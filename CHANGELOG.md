@@ -56,6 +56,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   shown yet and repairs the links agents read them through. It writes nothing when all is
   current. When two packages bring the same skill, it names both and refreshes the rest.
   It names pages and links of a person and leaves them as they are.
+- CI: the import and docs checks run on GitHub's own machines when the organization
+  variable `CI_CHECKS_RUNS_ON` says so. Releases stay on our runners.
 
 ### Fixed
 
@@ -158,11 +160,6 @@ versions follow [Semantic Versioning](https://semver.org/).
   an error. The two workflows that asked for it, one in scitex-hpc and one in
   scitex-agent-container, are removed. Spartan
   stays in the list of hosts. A `hosts.yaml` on a machine that still has these labels keeps them.
-
-### Changed
-
-- CI: the import and docs checks run on GitHub's own machines when the organization
-  variable `CI_CHECKS_RUNS_ON` says so. Releases stay on our runners.
 
 ## [0.74.0] - 2026-12-24
 
