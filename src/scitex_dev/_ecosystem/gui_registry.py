@@ -93,7 +93,8 @@ class GuiSurface:
 # scitex-audio 31293, scitex-storage _gui_cmd FIXED_PORT=31290). 31294/
 # 31295 are scitex-hub staging/dev. GUI slots: figrecipe 31296, scholar
 # 31297, writer 31298, cards/todo 31299; live-paper 31300 is the first
-# 3130X overflow because 3129X is full.
+# 3130X overflow because 3129X is full, then the scitex-sdk creator 31301
+# and the scitex-audio Audio App 31302.
 RESERVED_PORTS: dict[int, str] = {
     31290: "scitex-storage",
     31291: "crossref-local",
@@ -106,6 +107,10 @@ RESERVED_PORTS: dict[int, str] = {
     31298: "scitex-writer",
     31299: "scitex-cards",
     31300: "scitex-live-paper",
+    # scitex-sdk creator: scitex_sdk/creator/_server.py DEFAULT_PORT = 31301.
+    31301: "scitex-sdk",
+    # scitex-audio's Audio App (`scitex-audio gui`); 31293 stays its relay.
+    31302: "scitex-audio",
 }
 
 
@@ -120,6 +125,7 @@ GUI_SURFACES: tuple[GuiSurface, ...] = (
     GuiSurface("figrecipe", actual_port=31296, target_port=31296),
     GuiSurface("scitex-scholar", actual_port=31297, target_port=31297),
     GuiSurface("scitex-writer", actual_port=31298, target_port=31298),
+    GuiSurface("scitex-audio", actual_port=31302, target_port=31302),
 )
 
 
