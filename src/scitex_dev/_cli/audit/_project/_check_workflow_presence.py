@@ -45,18 +45,18 @@ _CANONICAL_PYPI_PUBLISH_WORKFLOW = "pypi-publish-and-github-release-on-tag.yml"
 
 # Each requirement is a regex matched against the basename (lower-case).
 # CI checks can also be supplied by the exact owned thin caller.
-# A None caller job keeps CLA, publisher and sync filenames mandatory.
+# A None caller job keeps publisher and sync filenames mandatory.
+#
+# CLA is NOT a per-repository file any more. The organization ruleset
+# "CLA required" runs scitex-ai/.github/.github/workflows/cla-required.yml on
+# pull requests into every repository's default branch, main and develop, so
+# the App ID, allowlist and ledger live in one place. A repository-local
+# `cla.yml` would run a second, duplicate CLA check; it is not required here.
 #
 # Patterns are deliberately permissive of the matrix/runtime suffix
 # documented in PS-164 (e.g. `pytest-matrix-on-ubuntu-py3-11-3-12-3-13.yml`
 # OR `pytest-on-ubuntu-latest.yml`).
 _BASELINE_REQUIREMENTS: list[tuple[str, re.Pattern[str], str, str | None]] = [
-    (
-        "cla",
-        re.compile(r"^cla\.ya?ml$"),
-        "CLA Assistant (`cla.yml`)",
-        None,
-    ),
     (
         "pytest",
         re.compile(r"^pytest-.*\.ya?ml$"),
