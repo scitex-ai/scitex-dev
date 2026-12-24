@@ -1,57 +1,57 @@
 ---
 description: |
   [TOPIC] Interface Mcp Checklist
-  [DETAILS] SciTeX MCP manual audit checklist — run before shipping a package's MCP server. Items marked (A) will be auto-checked by `scitex-dev ecosystem audit-mcp-tools` once it ships; the rest stay manual.
+  [DETAILS] SciTeX MCP manual audit checklist — run before shipping a package's MCP server. Items marked (A) are checked by `scitex-dev ecosystem audit-mcp-tools`; (B) needs its option `--behavioral`; the rest are manual.
 tags: [scitex-general-interface-mcp-audit-checklist]
 ---
 
 # §9. Audit checklist
 
-Run through this list before shipping a package's MCP server. Items marked **(A)** will be covered by the auditor `scitex-dev ecosystem audit-mcp-tools` ([08_audit-mcp-tools.md](08_audit-mcp-tools.md)) once it ships; until then the whole list is manual.
+Run through this list before shipping a package's MCP server. Items marked **(A)** are covered by the auditor `scitex-dev ecosystem audit-mcp-tools` ([08_audit-mcp-tools.md](08_audit-mcp-tools.md)), items marked **(B)** by the same command with `--behavioral`; the rest are manual.
 
 ## Server registration
 
 - [ ] **(A)** Single `FastMCP` instance at `scitex_<pkg>._mcp_server.mcp` (no parallel definitions).
-- [ ] **(A)** Umbrella bridge `scitex/_mcp_tools/<pkg>.py` uses `safe_mount` — no `@mcp.tool()` decorators inside the bridge file (other than the `<pkg>_not_available` fallback).
-- [ ] **(A)** One mount convention per package; not mixing A and B.
+- [ ] **(A)** The umbrella finds the server where it looks (§1u) and mounts it; it writes none of the package's tools by hand in `scitex/_mcp/`.
+- [ ] One naming convention per package: bare names or already prefixed names, not a mix.
 - [ ] **(A)** No double-prefix tool names (`<pkg>_<pkg>_*`).
-- [ ] Bridge ships an `<pkg>_not_available` fallback that returns a clear "install with `pip install scitex-<pkg>`" message — the leaf directly, or `pip install "scitex[all]"`; never a per-feature extra ([01_ecosystem/26](../../01_ecosystem/26_the-only-extra-is-all.md)).
-- [ ] No imports of vendored copies (`from scitex._<pkg>._...`) in the bridge — must reach into the standalone (`from scitex_<pkg>._mcp_server import mcp`).
+- [ ] A tool whose dependency is missing returns a clear "install with `pip install scitex-<pkg>`" message — the leaf directly, or `pip install "scitex[all]"`; never a per-feature extra ([01_ecosystem/26](../../01_ecosystem/26_the-only-extra-is-all.md)).
+- [ ] No imports of vendored copies (`from scitex._<pkg>._...`) in the umbrella — the server of the standalone is the only source.
 
 ## Tool naming
 
 - [ ] **(A)** Every tool name is `<pkg>_<verb>_<noun>` snake_case.
-- [ ] **(A)** Hyphenated CLI names map to underscores in MCP (`bulk-rename` → `bulk_rename`).
+- [ ] Hyphenated CLI names map to underscores in MCP (`list-formats` → `list_formats`).
 - [ ] **(A)** No banned synonyms (`<pkg>_ls`, `<pkg>_rm`, `<pkg>_display`, ...) — match the catalog "Prefer" column from [CLI §1c](../02_cli/06_noun-verb-catalog.md).
 - [ ] **(A)** No bare-noun (`<pkg>_<noun>`) or bare-verb (`<pkg>_<transitive_verb>`) tool names.
 
 ## Required CLI subcommands (§3)
 
-- [ ] `<cli> mcp start` exists and launches stdio MCP server.
-- [ ] `<cli> mcp doctor` exists, exits 0 when healthy.
-- [ ] `<cli> mcp list-tools` exists, accepts `-v|-vv|-vvv` and `--json`.
-- [ ] `<cli> mcp show-installation` exists, prints valid JSON for Claude Code config.
+- [ ] **(B)** `<cli> mcp start` exists and launches stdio MCP server.
+- [ ] **(B)** `<cli> mcp doctor` exists, exits 0 when healthy.
+- [ ] **(B)** `<cli> mcp list-tools` exists, accepts `-v|-vv|-vvv` and `--json`.
+- [ ] **(B)** `<cli> mcp install` exists, shows the setup and can merge it into a JSON client config. (`show-installation` is its retired name.)
 
 ## `mcp list-tools` ladder (§4)
 
-- [ ] **(A)** Default output: tool names only.
-- [ ] **(A)** `-v` adds signatures; output ⊃ default.
-- [ ] **(A)** `-vv` adds one-line docstrings; output ⊃ `-v`.
-- [ ] **(A)** `-vvv` adds full docstring + source path + JSON-schema; output ⊃ `-vv`.
-- [ ] **(A)** `--json` produces a JSON array; each element has at least `name`.
+- [ ] **(B)** Default output: tool names only.
+- [ ] **(B)** `-v` adds signatures; output ⊃ default.
+- [ ] **(B)** `-vv` adds one-line docstrings; output ⊃ `-v`.
+- [ ] **(B)** `-vvv` adds full docstring + source path + JSON-schema; output ⊃ `-vv`.
+- [ ] **(B)** `--json` produces a JSON array; each element has at least `name`.
 
 ## Skills integration (§5)
 
-- [ ] **(A)** `<pkg>_skills_list` exists and delegates to `scitex_dev.skills.list_skills(package=…)`.
-- [ ] **(A)** `<pkg>_skills_get` exists and delegates to `scitex_dev.skills.get_skill(package=…, name=…)`.
+- [ ] **(A)** `<pkg>_skills_list` exists and delegates to `scitex_dev.ecosystem.list_skills(package=…)`.
+- [ ] **(A)** `<pkg>_skills_get` exists and delegates to `scitex_dev.ecosystem.get_skill(package=…, name=…)`.
 - [ ] Both return the canonical JSON shape (`{"skills": [...]}` and `{"name", "content", "frontmatter"}`).
 
 ## Python-API parity (§6)
 
 - [ ] **(A)** Every public Python API in `scitex_<pkg>` has a matching MCP tool.
 - [ ] **(A)** Every MCP tool in `<pkg>` traces back to a public Python API (no orphans).
-- [ ] **(A)** Argument names and types match between Python and MCP signatures.
-- [ ] **(A)** JSON output shape matches between `<cli> --json` and the MCP tool result (top-level keys identical, value types match).
+- [ ] Argument names and types match between Python and MCP signatures.
+- [ ] JSON output shape matches between `<cli> --json` and the MCP tool result (top-level keys identical, value types match).
 - [ ] Parity documented in the package's `SKILL.md`.
 
 ## Process & install hygiene (lessons from §8)

@@ -12,6 +12,21 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The skill pages say what the code does. An independent reader compared them with the code
+  and found 43 differences; each was checked. A new test reads every page and fails when it
+  names a command or option of `scitex-dev` that does not exist.
+- `ecosystem audit-mcp-tools` looks at the umbrella `scitex` again. It imported
+  `scitex._mcp_tools`, which scitex 2.30.2 removed, and so checked nothing without a message.
+  It now reads `scitex/_mcp/`: tools of a package written by hand there, a mount without
+  `safe_mount`, and (as a warning) a server that the umbrella does not find. When a part
+  cannot look, the output says `not checked:` with the reason, and `--json` has it in
+  `not_checked`. One such case is a server in `_server` or `_mcp._server`, as in scitex-dev.
+- `ecosystem audit-mcp-tools --behavioral` asks for `mcp install`. It asked for
+  `mcp show-installation`, the old name that ends with code 2. A package that still has only
+  the old name gets an error with `--behavioral`.
+- `scitex-dev ci runner` works again. The group of `ci verify` had replaced it.
+- `scitex-dev linter mcp installation` leads to `mcp install`, not to the retired
+  `show-installation`.
 - The umbrella MCP server lists each figure tool once. `scitex-plt` is another name of
   `figrecipe`, and both were mounted, so 96 tools came twice. `figrecipe_*` stays and
   `plt_*` goes: `plt_plt_bar` (or `plt_bar`) is `figrecipe_plt_bar`, `plt_fr_line` is
@@ -26,7 +41,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Running the tests of `scitex-dev` left a start file (`_scitex_dev_subprocess_coverage.pth`)
   in the Python environment, and that file measured nothing. Coverage of child processes now
   uses coverage's own setting, `patch = ["subprocess"]`; the tests write nothing there.
-- `scitex-dev ci mergeable` no longer says READY while a workflow of the commit still waits
+- `scitex-dev ci verify` no longer says READY while a workflow of the commit still waits
   and has not created its jobs. It names the waiting workflow. A commit with more than one
   page of checks gets an answer too; it always ended in "cannot determine".
 - The pre-push gate tests the tree that is pushed. The import check used `python3` from the

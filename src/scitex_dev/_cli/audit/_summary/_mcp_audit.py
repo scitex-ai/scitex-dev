@@ -1,23 +1,25 @@
 """MCP-tool auditor — companion to `audit-cli`.
 
 Walks each `scitex-*` package's exported FastMCP instance across supported
-server and MCP module layouts, plus the matching umbrella bridge under
-`scitex._mcp_tools.<pkg>`; checks against the
+server and MCP module layouts, plus the code in `scitex/_mcp/` with which the
+umbrella mounts it; checks against the
 canonical MCP convention in
 `src/scitex_dev/_skills/general/03_interface/03_mcp/`.
 
 Rules (matching that skill's section numbers):
 
-- §1   server registration  — one `FastMCP` per package, mount-pattern bridge,
-                              no double prefix, no hand-wrap.
-- §1u  the SAME bridge defect, seen from a package that does not own the
-                              bridge file. Attributed to `scitex` and WARN-tier,
-                              because the audited package neither ships nor
-                              depends on `scitex/_mcp_tools/<pkg>.py` and so
-                              cannot be gated on it. See `_mcp_bridge`.
+- §1   server registration  — one `FastMCP` per package, mounted by the
+                              umbrella, no double prefix, no hand-wrap.
+- §1u  what depends on the installed umbrella: it mounts or wraps wrongly
+                              (attributed to `scitex`), or it does not find the
+                              server of the package. WARN-tier, because the
+                              audited package neither ships nor depends on
+                              the umbrella and so cannot be gated on it. When
+                              the umbrella cannot be read, the audit says so
+                              (`not_checked`). See `_mcp_bridge`.
 - §2   tool naming          — `<pkg>_<verb>_<noun>` snake_case, no banned
                               shapes / synonyms.
-- §3   required subcommands — `mcp start | doctor | list-tools | show-installation`
+- §3   required subcommands — `mcp start | doctor | list-tools | install`
                               on the package CLI (delegated to the existing
                               `audit-cli` walker).
 - §4   list-tools ladder    — `-v|-vv|-vvv` + `--json` (behavioral, opt-in).
@@ -51,7 +53,7 @@ from ._audit import (
 
 
 # --------------------------------------------------------------------- #
-# Helpers — locate the standalone MCP server + umbrella bridge          #
+# Helpers — locate the standalone MCP server + umbrella registration    #
 # --------------------------------------------------------------------- #
 
 
@@ -103,12 +105,8 @@ from ._mcp_tool_naming import (  # noqa: E402
 )
 from ._mcp_bridge import (  # noqa: E402
     _check_bridge_pattern,
-    _default_import_bridge_pkg,  # noqa: F401  -- re-export for test injection
-    _HAND_WRAP_DECORATOR,  # noqa: F401  -- re-export for test importers
-    _PLAIN_MOUNT_CALL,  # noqa: F401  -- re-export for test importers
-    _read_bridge_source,
     _resolve_mcp_server,
-    _SAFE_MOUNT_CALL,  # noqa: F401  -- re-export for test importers
+    unaudited_server,
     BRIDGE_OWNER,  # noqa: F401  -- re-export for test importers
     BRIDGE_RULE_OWNED,  # noqa: F401  -- re-export for test importers
     BRIDGE_RULE_THIRD_PARTY,  # noqa: F401  -- re-export for test importers
@@ -134,12 +132,17 @@ from ._mcp_parity import (  # noqa: E402
 # Single-package audit                                                   #
 # --------------------------------------------------------------------- #
 
+#: §3 — subcommands of `<cli> mcp`. `install` replaced `show-installation`,
+#: which packages keep as an alias that ends with exit code 2.
+REQUIRED_MCP_SUBCOMMANDS = ("start", "doctor", "list-tools", "install")
+
 
 def _audit_one_mcp(
     package: str,
     behavioral: bool = False,
     timeout: float = 30.0,
     repo: Path | None = None,
+    not_checked: list[str] | None = None,
 ) -> tuple[str, list[Violation]]:
     """Audit a single package's MCP surface; return (status, violations).
 
@@ -151,6 +154,9 @@ def _audit_one_mcp(
     from THAT tree instead of the installed / registry location — so an
     explicit worktree / CI checkout wins uniformly with the other five
     auditors.
+
+    ``not_checked`` collects a sentence for each part of the audit that could
+    not look, so that the caller can show it.
     """
     if _should_skip(package):
         # Umbrella + protocol-server packages aren't user-facing MCP standalones.
@@ -161,13 +167,12 @@ def _audit_one_mcp(
 
     out: list[Violation] = []
 
-    # Bridge-pattern check works from the umbrella source alone — run it even
-    # when the standalone can't be imported, so `mcp.mount(...)`-style drift
-    # is still surfaced for legacy packages whose mcp module path is unusual.
+    # Without a server there is nothing that the umbrella could mount.
     if mcp_instance is None:
-        _check_bridge_pattern(package, out)
-        if out:
-            return "warn", out
+        with _isolated_streams():
+            reason = unaudited_server(package)
+        if reason is not None and not_checked is not None:
+            not_checked.append(reason)
         return "no-mcp-server", []
 
     # Enumerate tools (may itself be slow / fail) under stream isolation.
@@ -183,7 +188,10 @@ def _audit_one_mcp(
 
     _check_tool_naming(package, tool_names, out)
     _check_skills_pair(package, tool_set, out)
-    _check_bridge_pattern(package, out)
+    with _isolated_streams():
+        reason = _check_bridge_pattern(package, out)
+    if reason is not None and not_checked is not None:
+        not_checked.append(f"§1 mount by the umbrella: {reason}")
     _check_api_parity(package, tool_set, out, repo=repo)
 
     # Behavioral checks (§4 ladder + §3 subcommand presence) reuse the CLI
@@ -201,7 +209,7 @@ def _check_behavioral_mcp(
     from ._audit import _run_subprocess  # reuse
 
     # §3 — required mcp subcommands. Probe each via `--help`; expect exit 0.
-    for sub in ("start", "doctor", "list-tools", "show-installation"):
+    for sub in REQUIRED_MCP_SUBCOMMANDS:
         rc, _so, _se = _run_subprocess(
             [package, "mcp", sub, "--help"], timeout=max(2.0, min(timeout, 10.0))
         )
@@ -307,8 +315,13 @@ def run_audit_mcp(
         surface_resolved_tree(
             package, resolved_context(repo), output_json, via=resolved_via
         )
+    not_checked: list[str] = []
     status, violations = _audit_one_mcp(
-        package, behavioral=behavioral, timeout=timeout, repo=repo
+        package,
+        behavioral=behavioral,
+        timeout=timeout,
+        repo=repo,
+        not_checked=not_checked,
     )
     violations = _filter_violations(violations, rules, exclude, min_severity)
     if not violations and status == "warn":
@@ -318,6 +331,7 @@ def run_audit_mcp(
             "package": package,
             "status": status,
             "violations": [_violation_to_dict(v) for v in violations],
+            "not_checked": not_checked,
         }
         _emit_json([rec], "single-package mode (mcp)")
     else:
@@ -330,6 +344,8 @@ def run_audit_mcp(
             )
         else:
             _emit_human(package, status, violations, category="MCP tool")
+        for reason in not_checked:
+            _emit("info", f"{package}: not checked: {reason}")
     if status.startswith("not-auditable"):
         return 2
     return 1 if _max_severity(violations) == "error" else 0
@@ -394,10 +410,14 @@ def run_audit_mcp_all(
     any_error = False
     for name in targets:
         wall_budget = max(timeout + 5.0, 10.0)
+        not_checked: list[str] = []
         try:
             with _watchdog(wall_budget):
                 status, violations = _audit_one_mcp(
-                    name, behavioral=behavioral, timeout=timeout
+                    name,
+                    behavioral=behavioral,
+                    timeout=timeout,
+                    not_checked=not_checked,
                 )
         except _PackageTimeout:
             status, violations = (
@@ -422,6 +442,7 @@ def run_audit_mcp_all(
                 "package": name,
                 "status": status,
                 "violations": [_violation_to_dict(v) for v in violations],
+                "not_checked": not_checked,
             }
         )
         bucket = "not-auditable" if status.startswith("not-auditable") else status
@@ -458,4 +479,6 @@ def run_audit_mcp_all(
             f"{counts['skip-not-standalone']} skip-not-standalone, "
             f"{counts['not-auditable']} not-auditable\n"
         )
+        for reason in sorted({r for rec in records for r in rec["not_checked"]}):
+            _write1(f"# not checked: {reason}\n")
     return 1 if any_error else 0

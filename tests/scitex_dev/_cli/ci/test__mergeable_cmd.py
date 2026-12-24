@@ -170,3 +170,16 @@ def test_ci_group_help_leads_with_purpose_before_usage():
     assert result.exit_code == 0 and result.output.index(
         "CI verdicts and CI plumbing."
     ) < result.output.index("Usage:")
+
+
+class TestTheGroupIsShared:
+    """`ci verify` once replaced the group that holds `ci runner`."""
+
+    def test_the_command_line_has_the_runner_and_the_verdict(self):
+        # Arrange
+        from scitex_dev._cli import main
+
+        # Act
+        names = set(main.commands["ci"].commands)
+        # Assert
+        assert {"runner", "verify"} <= names

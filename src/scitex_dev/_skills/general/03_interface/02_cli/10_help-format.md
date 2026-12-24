@@ -27,7 +27,7 @@ tags: [scitex-general-interface-cli-help-format]
    `Core` / `Data & Sync` / `Service` / `Diagnostics` / `Introspection`
    / `Shell` / `Other` — see §4a
    [10a_command-categories.md](10a_command-categories.md). Use
-   `scitex_dev.click_helpers.CategorizedGroup` (Click `Group` subclass
+   `scitex_dev.ecosystem.CategorizedGroup` (Click `Group` subclass
    that overrides `format_commands`); pass a `COMMAND_CATEGORIES` list
    of `(section_name, [cmd_names])`. Anything not listed falls to
    `Other`, which must be empty at audit-clean. Auditor rule `C7`.

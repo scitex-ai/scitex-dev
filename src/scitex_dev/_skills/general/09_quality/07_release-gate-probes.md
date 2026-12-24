@@ -67,13 +67,13 @@ instead of the standalone's full implementation. Rule:
 
 ```bash
 python3.11 - <<'EOF'
-import subprocess, json, tomllib
-reg = json.loads(subprocess.check_output(
-  ["scitex","dev","ecosystem","list","--json"]))["packages"]
+import subprocess, tomllib
+reg = subprocess.check_output(
+  ["scitex-dev","ecosystem","list","--names-only"], text=True).split()
 non_lib = {"pip-project-template","singularity-template",
   "automated-research-demo","scitex-research-template","scitex"}
 libs = sorted(p for p in reg if p not in non_lib)
-ex = tomllib.loads(open("pyproject.toml","rb").read()
+ex = tomllib.load(open("pyproject.toml","rb")
   )["project"]["optional-dependencies"]
 m_any = [p for p in libs if not any(p in ex.get(e,[]) for e in ex)]
 m_all = [p for p in libs if p not in ex.get("all", [])]
@@ -98,7 +98,7 @@ each variable (purpose, default, type, opt-in vs opt-out). Rule defined in
 **Probe** (diff source vs docs across the ecosystem):
 
 ```bash
-for p in $(scitex dev ecosystem list --json | python3 -c "import sys,json; d=json.load(sys.stdin); print(' '.join(x for x in d['packages'] if not x.endswith('template') and x!='scitex' and x!='automated-research-demo'))"); do
+for p in $(scitex-dev ecosystem list --names-only | grep -vxE '.*template|scitex|automated-research-demo'); do
   src_envs=$(grep -rhoE 'SCITEX_[A-Z0-9_]+' $HOME/proj/$p/src/ 2>/dev/null | sort -u | wc -l)
   docs_envs=$(grep -rhoE 'SCITEX_[A-Z0-9_]+' $HOME/proj/$p/src/*/_skills/$p/*.md 2>/dev/null | sort -u | wc -l)
   [ "$src_envs" -gt 0 ] && [ "$docs_envs" -lt "$src_envs" ] && echo "$p: $docs_envs/$src_envs documented"

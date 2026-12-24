@@ -134,8 +134,8 @@ This is a soft preference, not a lint rule — `import numpy as np` in `__init__
 ## Audit
 
 ```bash
-scitex-dev introspect api scitex_io        # lists __all__ contents
-scitex-dev introspect api scitex_io --strict  # warn on names not in __all__ but reachable
+scitex-io dev list-python-apis             # lists __all__ contents
+scitex introspect api scitex_io            # every reachable name; compare the two
 ```
 
 Failure modes (linter-checkable):

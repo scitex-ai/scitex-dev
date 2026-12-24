@@ -31,7 +31,7 @@ scitex-dev is a hard runtime dep for every SciTeX standalone (deps: `scitex-conf
 
 1. **One inspection point.** A reader opens `__init__.py` and sees the full decorator stack for every public function in one place. No need to grep across `_save.py`, `_load.py`, ... .
 2. **Conditional application.** The decorator depends on `scitex-dev`. If the standalone package is installed alone (no scitex-dev), the bare implementation still works — wrapping inside `_save.py` would force `scitex-dev` as a hard dep.
-3. **Easy to audit.** `scitex-dev introspect api <pkg>` can list which functions are wrapped — straightforward when the wrapping is in `__init__.py`.
+3. **Easy to audit.** Every wrapped function has `__wrapped__`, and all the wrapping is in one `__init__.py`.
 4. **Easy to disable.** A test or debug session can re-bind `save = save.__wrapped__` if needed; no monkey-patching across modules.
 
 ## `@supports_return_as` — what it does

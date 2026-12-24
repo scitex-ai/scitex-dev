@@ -75,10 +75,10 @@ scitex-dev print-shell-completion --shell bash
 scitex-dev install-shell-completion --shell bash --dry-run
 ```
 
-Actual installation writes shell startup/completion files. The retired
+The installer writes completion drop-in files only. The retired
 `install-tab-completion` alias exits 2 with a rename message; it does not install.
-For bash/zsh, the current installer writes a cached script and sources that file
-from the startup file; the former per-startup eval line is legacy behavior.
+It never edits a shell startup file. The former `eval` line in a startup file is
+legacy behavior.
 
 ## Inspect the relevant consumer
 

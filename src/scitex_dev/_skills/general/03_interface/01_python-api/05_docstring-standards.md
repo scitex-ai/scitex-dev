@@ -123,12 +123,12 @@ Show the smallest possible "hello world" — users skim package docstrings; rewa
 - **Sphinx autodoc** reads NumPy style natively; less rigorous styles render poorly.
 - **LLM agents** parse Parameters/Returns reliably to construct calls; bullet prose forces guessing.
 - **`help(scitex_io.save)`** in a REPL is the user's first encounter — make it carry weight.
-- **`scitex-dev introspect api scitex_io -vvv`** dumps full docstrings; CI can lint them.
+- **`scitex-io dev list-python-apis -vvv`** dumps full docstrings; CI can lint them.
 
 ## Audit
 
 ```bash
-scitex-dev introspect api scitex_io -vvv | less
+scitex-io dev list-python-apis -vvv | less
 ```
 
 Failure modes:

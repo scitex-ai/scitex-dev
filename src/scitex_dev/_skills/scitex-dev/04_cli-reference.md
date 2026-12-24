@@ -29,11 +29,11 @@ See [12_config.md](12_config.md) for legacy fallback and [20_env-vars.md](20_env
 | Command | Description | Deep dive |
 |---|---|---|
 | `doctor` | Diagnose the health of the full SciTeX ecosystem | [02_quick-start.md](02_quick-start.md) |
-| `ecosystem list` | Registry + installed/PyPI versions | [14_ecosystem.md](14_ecosystem.md) |
+| `ecosystem list` | Registry: name + repository (`--versions` adds versions) | [14_ecosystem.md](14_ecosystem.md) |
 | `ecosystem validate-versions` | Per-(host, package) develop-sha audit + sync (observe / dry-run / apply) | [13_versions.md](13_versions.md) |
 | `ecosystem drift-report` | Unified per-package × per-layer VERSION matrix across all 8 drift layers; exit 1 on drift | [23_drift-report.md](23_drift-report.md) |
 | `ecosystem fix-mismatches` | Repair version drift | [13_versions.md](13_versions.md) |
-| `ecosystem sync-local` / `sync-host` | Editable / SSH sync | [14_ecosystem.md](14_ecosystem.md) |
+| `ecosystem sync` / `ecosystem install` | Fast-forward every checkout / install every package (preview without `--yes`) | [14_ecosystem.md](14_ecosystem.md) |
 | `ecosystem audit-*` | Skills / project / docs audits | [21_dynamic-audit.md](21_dynamic-audit.md) |
 | `ecosystem audit-registry-layout` | PS-181 — `~/.scitex/<pkg>/` registry-layout conformance, scoped to the WHOLE `$SCITEX_DIR` tree (not a single repo) | — |
 
@@ -45,6 +45,8 @@ See [12_config.md](12_config.md) for legacy fallback and [20_env-vars.md](20_env
 | `rename-symbols` | Bulk rename with cross-reference updates | [15_rename.md](15_rename.md) |
 | `trace-env-vars` | Trace where env var(s) are defined/injected (static scan + strace) | — |
 | `registry-normalize` | Fix PS-181 `~/.scitex/<pkg>/` registry-layout drift for ONE package (dry-run by default) | — |
+| `ci verify <PR> --repo <owner/repo>` | May this pull request be merged? Exit 0 ready, 10 not ready, 11 cannot determine | — |
+| `ci runner …` | Self-hosted Actions runners: `status`, `ensure`, `register`, `relocate-storage`, … | — |
 | `host list / show / resolve` | SciTeX-wide host registry — where is host X, and what's its `~/.scitex` root? | [24_host-registry.md](24_host-registry.md) |
 
 `trace-env-vars` is a diagnostic "silver bullet" for _where does this
@@ -77,21 +79,12 @@ Two caveats to internalize:
 - **`--trace` needs ptrace.** Inside a container without
   `CAP_SYS_PTRACE`, strace produces no data; the tool reports this
   DISTINCTLY as *trace inconclusive* (not a false "var never injected").
-- **`--trace` can take a while for multi-stage launches** (container
-  boot, venv activation, etc.). On start it prints the live strace log
-  path: always `$SCITEX_DIR/dev/runtime/trace-env-vars/` (default
-  `~/.scitex/dev/runtime/trace-env-vars/`) — ONE fixed location
-  regardless of the directory you run it from, so it's discoverable
-  by both eye and script instead of scattering into whatever repo's
-  `.scitex/dev/` happens to be nearby. Run `tail -f <path>` in another
-  shell to watch execve stages arrive live. The log is kept after the
-  run for later inspection; these accumulate over time and can be
-  cleared manually. Once the trace finishes, every secret-shaped
-  `NAME=VALUE` token in the SAVED file (envp and argv both) is redacted
-  the same way as the structured report — same name-heuristic caveat
-  above applies. The BRIEF live-tail window while the trace is still
-  running shows the unredacted feed straight from strace, since
-  redaction only rewrites the file after the command exits.
+- **`--trace` can take a while for multi-stage launches.** On start it prints
+  the path of the live strace log, always in
+  `$SCITEX_DIR/dev/runtime/trace-env-vars/`; follow it with `tail -f`. The
+  live log is NOT redacted; when the command ends, secret-shaped values in the
+  saved file are redacted by the same name heuristic. Logs stay until you
+  delete them.
 
 ### `registry-normalize` — fix PS-181 registry-layout drift
 
@@ -156,21 +149,23 @@ scitex-dev ecosystem audit-registry-layout --severity info
 
 | Command | Description | Deep dive |
 |---|---|---|
-| `docs get / search / build` | View / search / rebuild aggregated docs | [16_docs-search.md](16_docs-search.md) |
-| `skills list / get / export` | Manage skills across the ecosystem | spec under `_skills/general/03_interface/04_skills/` |
+| `docs list / get / search / validate` | List, show, search and check documentation | [16_docs-search.md](16_docs-search.md) |
+| `dev skills list / get / install` | Manage skills across the ecosystem | spec under `_skills/general/03_interface/04_skills/` |
 
 ## Interface
 
 | Command | Description |
 |---|---|
-| `mcp start / stop / status` | MCP (Model Context Protocol) server |
+| `mcp start / doctor / list-tools / install` | MCP (Model Context Protocol) server |
+| `mcp status / enable / disable` | Package preferences for the aggregated server |
 | `list-python-apis` | Tree of public Python callables |
 
 ## Shell
 
 | Command | Description |
 |---|---|
-| `install-tab-completion` | Append a one-line eval to your shell's rc file |
+| `install-shell-completion` | Write the TAB-completion drop-in file; never edits an rc file |
+| `print-shell-completion` | Print the completion script |
 
 ## See also
 
