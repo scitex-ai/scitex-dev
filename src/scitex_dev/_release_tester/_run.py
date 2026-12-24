@@ -16,7 +16,8 @@ from ._exports import Exports
 from ._guards import check_guards, check_host_guards
 from ._image import Image
 from ._install import Environment
-from ._judge import judge_seam, read_junit
+from ._judge import judge_seam, read_junit, why_not_tested
+from ._plain import check_plain_install
 from ._postgres import Postgres
 from ._shell import CouldNotRun, clean_environment, say
 
@@ -92,7 +93,10 @@ class Tester:
             seams.append(guards.result())
         log = self.out / "logs/guards-host.log"
         seams.append(check_host_guards(Path.home(), self.work, log))
-        for seam in seams[-2:]:
+        seams.append(
+            check_plain_install(self.plan, self.environment, self.work, self.out)
+        )
+        for seam in seams[-3:]:
             say(f"{seam['state']:13} {seam['seam']} {seam.get('counts')}")
         return seams
 
@@ -154,7 +158,11 @@ class Tester:
             limit = seam.get("timeout", self.plan["seam_timeout"])
             tail = log.read_text(errors="replace")[-1500:]
             result["reason"] = REASONS[why].format(limit=limit, tail=tail)
+        if result["state"] == "not tested":
+            result["reason"] = why_not_tested(result["not_tested"])
         say(f"{result['state']:13} {name}  {counts}  {result['seconds']} s")
+        if result["state"] == "not tested":
+            say(f"not tested: {result['reason']}")
         return result
 
     def _run_pytest(self, seam):

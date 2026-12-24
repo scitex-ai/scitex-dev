@@ -25,6 +25,12 @@ def judge_seam(counts, exit_code, has_results, timed_out=False, foreign_imports=
     return "passed" if counts["passed"] else "not tested"
 
 
+def why_not_tested(untested):
+    """The different reasons of the untested tests in one line."""
+    reasons = dict.fromkeys(u["reason"].strip().replace("\n", " ") for u in untested)
+    return "; ".join(r or "no reason given" for r in reasons)[:500] or "no test ran"
+
+
 def judge_run(seams):
     """Exit code and verdict of the whole run."""
     states = [s["state"] for s in seams]

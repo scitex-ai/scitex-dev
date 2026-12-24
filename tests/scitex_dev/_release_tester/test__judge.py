@@ -14,6 +14,7 @@ from scitex_dev._release_tester._judge import (
     judge_run,
     judge_seam,
     read_junit,
+    why_not_tested,
 )
 
 PLAN = yaml.safe_load((Path(release_tester.__file__).parent / "seams.yaml").read_text())
@@ -173,3 +174,12 @@ def test_a_guard_stops_the_bad_call_only(bad, harmless, state):
     judged, _ = judge_guard(*exits)
     # Assert
     assert judged == state
+
+
+def test_an_untested_seam_gives_each_reason_once():
+    # Arrange
+    untested = [{"reason": r} for r in ("needs TeX", "needs TeX", "needs yq")]
+    # Act
+    reason = why_not_tested(untested)
+    # Assert
+    assert reason == "needs TeX; needs yq"

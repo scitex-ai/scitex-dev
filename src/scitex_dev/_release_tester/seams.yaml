@@ -164,10 +164,21 @@ seams:
     package: scitex
     # data file -> script -> claim -> PDF -> bundle -> page. Until a release has it: unreleased/scitex-python/.
     tests: [tests/e2e/test_data_to_reader_journey.py]
-    # scitex allows 60 s for a test; the first one here does all the work of the author.
-    pytest_args: [--timeout=900]
     timeout: 1800
     in_image: true
+
+# A second environment, as a user gets it: the newest release without extras, with what pip chooses for the rest.
+# These commands and `--help` of every command that `scitex --json` names must work there.
+plain_install:
+  package: scitex
+  program: scitex
+  command_timeout: 120
+  commands:
+    - --help
+    - skills list
+    - docs --list
+    - docs search figure
+    - mcp list-tools
 
 # For every test run of a package.
 package_env:
