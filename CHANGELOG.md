@@ -17,6 +17,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `scitex-dev creds rotate-all` gives the login to `gh` on standard input. It was an argument
   of the command, which every process on the host can read. Without a `gh` login the command
   stops before the first repository instead of failing once for each.
+- `scitex-dev rename-symbols` ends with code 1 and reports an error when it refuses to rename
+  (uncommitted changes, a name that is already taken, no write permission). It changed nothing,
+  but printed `"success": true` and ended with code 0. A script that ignored this now stops.
 
 ## [0.74.0] - 2026-12-24
 
