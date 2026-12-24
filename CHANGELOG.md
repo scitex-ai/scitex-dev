@@ -147,6 +147,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   scitex-agent-container, are removed. Spartan
   stays in the list of hosts. A `hosts.yaml` on a machine that still has these labels keeps them.
 
+### Changed
+
+- CI: the import and docs checks run on GitHub's own machines when the organization
+  variable `CI_CHECKS_RUNS_ON` says so. Releases stay on our runners.
+
 ## [0.74.0] - 2026-12-24
 
 ### Added
