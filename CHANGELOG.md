@@ -31,6 +31,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   When pytest crashes with testmon, the same tests run once without it.
 - `skills list`, `skills get` and `skills export` print their result at every log level,
   without `INFO:` in front. At log level WARNING they printed nothing and ended with 0.
+- The hook bridge refuses a call whose payload is not an object or names no tool. It let the
+  call pass. `hooks install` for a provider stops when `disableAllHooks` is set; it reported
+  success although the client runs no hook then.
 
 ## [0.74.0] - 2026-12-24
 
