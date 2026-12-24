@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """A commit with more check runs than fit on one page still gets an answer.
 
 ``gh api --paginate`` prints one JSON document per page, one after the other;

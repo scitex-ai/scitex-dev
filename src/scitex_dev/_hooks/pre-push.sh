@@ -168,6 +168,18 @@ echo_info "repo: $REPO_ROOT"
 # "always run, never noticed unless red", not "thorough." Heavy tests
 # go through CI.
 DEADLINE_SECONDS="${SCITEX_DEV_PREPUSH_TIMEOUT:-60}"
+# The test step (4) has its own limit. In a large repository even the tests
+# picked for the diff need minutes, and with the limit above the push was
+# blocked (rc=124) although no test had failed.
+SCOPE_DEADLINE_SECONDS="${SCITEX_DEV_PREPUSH_SCOPE_TIMEOUT:-600}"
+
+# Interpreter for the import check and the tests: the one the caller names,
+# else the repository's own environment, else python3 on PATH.
+GATE_PY="${SCITEX_DEV_PYTHON:-}"
+if [[ -z "$GATE_PY" && -x "$REPO_ROOT/.venv/bin/python" ]]; then
+    GATE_PY="$REPO_ROOT/.venv/bin/python"
+fi
+GATE_PY="${GATE_PY:-python3}"
 
 # ----------------------------------------------------------------- #
 # Diff scope: list .py files changed since the upstream tracking    #
@@ -362,11 +374,12 @@ for line in sys.stdin.read().splitlines():
     else
         N_TARGETS=$(echo "$IMPORT_TARGETS" | wc -l | tr -d ' ')
         echo_info "[3/4] import-smoke ($N_TARGETS module(s))"
-        # We import via the active python (same interpreter used to
-        # resolve scitex-dev). The `python3` probe is cheap; failure here
-        # means the package can't be imported at all, which is a real
-        # bug — block the push.
-        ( cd "$REPO_ROOT" && timeout "$DEADLINE_SECONDS" python3 -c "
+        # src/ of THIS tree comes first on the path. An editable install can
+        # point at another checkout, and the check would then test that one.
+        # A module that cannot be imported is a real bug — block the push.
+        ( cd "$REPO_ROOT" && \
+            PYTHONPATH="$REPO_ROOT/src${PYTHONPATH:+:$PYTHONPATH}" \
+            timeout "$DEADLINE_SECONDS" "$GATE_PY" -c "
 import importlib, sys
 modules = [m for m in '''$IMPORT_TARGETS'''.strip().splitlines() if m]
 failed = []
@@ -422,6 +435,12 @@ if [[ -d "$REPO_ROOT/tests" ]]; then
     fi
     if [[ -n "$RUN_TESTMON" && -f "$RUN_TESTMON" ]]; then
         echo_info "[4/4] run_testmon (warm-cache) --testmon -x -m 'not slow and not integration'"
+        # The repository's environment may lack pytest-testmon; the wrapper
+        # then keeps its own choice (python3 on PATH).
+        TEST_PY="${SCITEX_DEV_PYTHON:-}"
+        if [[ -z "$TEST_PY" ]] && "$GATE_PY" -c 'import testmon' >/dev/null 2>&1; then
+            TEST_PY="$GATE_PY"
+        fi
         # We deliberately do NOT pass --no-header / -q: the operator
         # needs to see what ran when something fails. stderr is the
         # right channel because git pre-push hooks emit hook output
@@ -430,7 +449,8 @@ if [[ -d "$REPO_ROOT/tests" ]]; then
         # directly so the failure message names the real testmon rc,
         # not the inverted truthy 0. The wrapper adds `--testmon`; we
         # forward the selection/flags it should apply.
-        ( cd "$REPO_ROOT" && timeout "$DEADLINE_SECONDS" bash "$RUN_TESTMON" \
+        ( cd "$REPO_ROOT" && SCITEX_DEV_PYTHON="$TEST_PY" \
+                timeout "$SCOPE_DEADLINE_SECONDS" bash "$RUN_TESTMON" \
                 -x --tb=short \
                 -m "not slow and not integration" \
                 tests >&2 )

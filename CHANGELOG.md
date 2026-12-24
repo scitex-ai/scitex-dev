@@ -23,6 +23,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `scitex-dev ci mergeable` no longer says READY while a workflow of the commit still waits
   and has not created its jobs. It names the waiting workflow. A commit with more than one
   page of checks gets an answer too; it always ended in "cannot determine".
+- The pre-push gate tests the tree that is pushed. The import check used `python3` from the
+  PATH without the `src/` of this tree: it failed where the package is only in `.venv`, and
+  it passed on another checkout. It now takes `SCITEX_DEV_PYTHON`, else `.venv/bin/python`,
+  else `python3`, and `src/` comes first. The test step has its own limit of 600 seconds
+  (`SCITEX_DEV_PREPUSH_SCOPE_TIMEOUT`); 60 seconds blocked pushes without a failed test.
+  When pytest crashes with testmon, the same tests run once without it.
 
 ## [0.74.0] - 2026-12-24
 
