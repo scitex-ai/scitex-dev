@@ -130,6 +130,10 @@ def test_a_shortened_secret_is_removed_too(text, cleaned):
 @pytest.mark.parametrize(
     "name, value, secret",
     [
+        ("GIT_AUTHOR_NAME", "Somebody Else", False),
+        ("PAPER_AUTHORS", "Somebody, Another", False),
+        ("HTTP_AUTHORIZATION", "not-a-real-one", True),
+        ("REGISTRY_AUTH", "not-a-real-one", True),
         ("GH_TOKEN", FAKE, True),
         ("GITHUB_PAT", FAKE, True),
         ("AWS_ACCESS_KEY_ID", FAKE, True),

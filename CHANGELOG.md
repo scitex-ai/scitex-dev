@@ -10,6 +10,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The names in `GIT_AUTHOR_NAME` and similar variables stay readable in the report of a
+  failing test. They were replaced like a secret, because `AUTHOR` begins with `AUTH`.
+
 ## [0.74.0] - 2026-12-24
 
 ### Added
