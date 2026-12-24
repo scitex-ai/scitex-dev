@@ -12,6 +12,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The audit rule §6b accepts a command whose help says "reads no configuration file". It
+  asked every command for a configuration path, so packages named files they never read.
 - The umbrella MCP server lists each figure tool once. `scitex-plt` is another name of
   `figrecipe`, and both were mounted, so 96 tools came twice. `figrecipe_*` stays and
   `plt_*` goes: `plt_plt_bar` (or `plt_bar`) is `figrecipe_plt_bar`, `plt_fr_line` is
