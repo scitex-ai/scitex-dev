@@ -24,6 +24,7 @@ def _install_gh_shim(
     remote_sha: str | None = None,
     set_secret_ok: bool = True,
     set_var_ok: bool = True,
+    logged_in: bool = True,
 ) -> Path:
     """Create an executable `gh` shim at ``bin_dir/gh`` and a call-log file.
 
@@ -40,13 +41,17 @@ def _install_gh_shim(
     var_set_rc = 0 if set_var_ok else 1
     script = f"""#!/usr/bin/env bash
 verb="$1 $2"
+echo "$*" >> "{bin_dir}/arguments.log"
 case "$verb" in
+  "auth token")
+    exit {0 if logged_in else 1};;
   "variable get")
     echo "var_get" >> "{log}"
     [ {var_get_rc} -eq 0 ] && echo "{sha}"
     exit {var_get_rc};;
   "secret set")
     echo "secret" >> "{log}"
+    cat > "{bin_dir}/stdin.txt"
     exit {secret_set_rc};;
   "variable set")
     echo "var_set" >> "{log}"
@@ -542,3 +547,47 @@ def test_rotate_all_gh_missing_raises(tmp_path):
             os.environ.pop("PATH", None)
         else:
             os.environ["PATH"] = saved
+
+
+def test_rotate_all_keeps_the_login_out_of_the_arguments(tmp_path, gh_env):
+    # Arrange
+    src = _write(tmp_path, _GOOD_PAYLOAD)
+    log = gh_env(remote_sha="deadbeef")
+    # Act
+    rotate_all(source_path=src, ecosystem=_ONE_PKG, local_path_lookup=_NO_LOCAL)
+    # Assert
+    assert "sk-ant-oat01-fake" not in (log.parent / "arguments.log").read_text()
+
+
+def test_rotate_all_gives_the_whole_login_to_gh_on_stdin(tmp_path, gh_env):
+    # Arrange
+    src = _write(tmp_path, _GOOD_PAYLOAD)
+    log = gh_env(remote_sha="deadbeef")
+    # Act
+    rotate_all(source_path=src, ecosystem=_ONE_PKG, local_path_lookup=_NO_LOCAL)
+    # Assert
+    assert (log.parent / "stdin.txt").read_text() == src.read_text()
+
+
+def test_rotate_all_without_a_gh_login_raises(tmp_path, gh_env):
+    # Arrange
+    src = _write(tmp_path, _GOOD_PAYLOAD)
+    gh_env(logged_in=False)
+    # Act
+    act = pytest.raises(RuntimeError, match="has no login")
+    # Assert
+    with act:
+        rotate_all(source_path=src, ecosystem=_ONE_PKG, local_path_lookup=_NO_LOCAL)
+
+
+def test_rotate_all_without_a_gh_login_touches_no_repository(tmp_path, gh_env):
+    # Arrange
+    src = _write(tmp_path, _GOOD_PAYLOAD)
+    log = gh_env(logged_in=False)
+    # Act
+    try:
+        rotate_all(source_path=src, ecosystem=_ONE_PKG, local_path_lookup=_NO_LOCAL)
+    except RuntimeError:
+        pass
+    # Assert
+    assert _count_calls(log) == {"secret": 0, "var_get": 0, "var_set": 0}

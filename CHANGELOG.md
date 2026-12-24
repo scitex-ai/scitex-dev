@@ -14,6 +14,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 - The names in `GIT_AUTHOR_NAME` and similar variables stay readable in the report of a
   failing test. They were replaced like a secret, because `AUTHOR` begins with `AUTH`.
+- `scitex-dev creds rotate-all` gives the login to `gh` on standard input. It was an argument
+  of the command, which every process on the host can read. Without a `gh` login the command
+  stops before the first repository instead of failing once for each.
 
 ## [0.74.0] - 2026-12-24
 
