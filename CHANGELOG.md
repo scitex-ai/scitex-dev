@@ -37,6 +37,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - The MCP tools `linter_skills_list` and `linter_skills_get` work. They always answered
   "scitex-dev not installed", because they imported a module that does not exist. The linter
   pages are now registered and part of the package, as `scitex-dev-linter`.
+- `audit-all` no longer counts the notices `[capability]` and `[ratchet]` as unreadable
+  findings. A package with such a notice could never be reported as clean.
 
 ## [0.74.0] - 2026-12-24
 
