@@ -38,6 +38,9 @@ Three facts from that inventory that this federation exists to fix:
 ``script``: scitex-dev does not ship these files today. Declaring them makes
 them enumerable and auditable now; moving the implementations into the package
 is the follow-on, and is deliberately not bundled with the declaration.
+
+ONE RULE RUNS FROM HERE: ``dev.package-rules-before-write`` has a ``check``, so
+the dispatcher executes it. The dispatcher leaves the others to their scripts.
 """
 
 from __future__ import annotations
@@ -61,8 +64,9 @@ _NO_REASON = (
 def _rule(**kw) -> HookRule:
     kw.setdefault("provider", _PROVIDER)
     kw.setdefault("event", "pre-tool-use")
-    script = kw.pop("script_file")
-    kw.setdefault("implemented_in", f"{_HOOK_DIR}/{script}")
+    if "check" not in kw:
+        script = kw.pop("script_file")
+        kw.setdefault("implemented_in", f"{_HOOK_DIR}/{script}")
     return HookRule(**kw)
 
 
@@ -320,6 +324,22 @@ def provide() -> list[HookRule]:
             matches=("Bash",),
             bypass="hook-bypass: force-flag",
             script_file="enforce_force_flag.sh",
+        ),
+        # --- rules that scitex-dev runs itself ---------------------------
+        _rule(
+            id="dev.package-rules-before-write",
+            rule="In a research project that switches this on, refuse a write "
+            "to a Python file when it adds an error of the lint rules of the "
+            "installed SciTeX packages.",
+            reason="Operator, December 2026: the packages' own rules must bind "
+            "agents through hooks, not only advise them after the write. One "
+            "rule here runs the existing linter plugins, so that no package "
+            "keeps a second copy of a rule. Errors that a file already has "
+            "are not refused, so that it can be repaired step by step.",
+            severity="deny",
+            matches=("Write", "Edit", "MultiEdit"),
+            check="scitex_dev.hooks._package_rules:check_payload",
+            bypass="stx-allow: <rule id>",
         ),
     ]
 

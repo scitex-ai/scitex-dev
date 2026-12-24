@@ -188,8 +188,8 @@ its atomic writer is available. Use `--python` to choose the target environment'
 interpreter. Policy lives in the leaf's `HookRule.check`; the generic dispatcher
 refuses missing providers and failed checks. Discovery is not activation, and
 harness command approval remains separate. Post-tool checks cannot reverse
-an operation that already ran. Source: `hooks/_dispatch.py`,
-`hooks/_install_provider.py`, `_cli/_hooks_cli/_install.py`.
+an operation that already ran. Source: `hooks/_dispatch.py`. The rule that runs
+the package lint rules before a write: [46_agent-hooks.md](46_agent-hooks.md).
 
 ## Context metadata
 
