@@ -15,6 +15,8 @@ free_gb: 9            # a run needs about 6; with less free space it does not st
 image:
   file: ~/.cache/daily-scitex-tester/image/*.sif
   programs: [/opt/venv-sac/bin/yq]
+  # Seen read-only in the container, as agents see them: the word list of forbidden_words.sh.
+  from_operator_home: [.scitex/dev/config]
 
 # Installed together, each at its newest PyPI release. Left out because they have no repository any more:
 # scitex-audit, scitex-core, scitex-linter.

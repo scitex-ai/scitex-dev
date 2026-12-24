@@ -37,6 +37,14 @@ class Image:
         # The temporary folder also holds the socket of the private PostgreSQL.
         folders = [self.work, self.out, tempfile.gettempdir()]
         folders = [f"{Path(pythons).resolve()}:{pythons}:ro", *folders]
+        # Agents see the operator's home beside their own. Guards know it by its .dotfiles,
+        # which is an empty folder here: the real one is not for the tests.
+        home, marker = Path.home(), self.work / "empty-dotfiles"
+        marker.mkdir()
+        folders.append(f"{marker}:{home / '.dotfiles'}:ro")
+        for name in self.plan["from_operator_home"]:
+            if (home / name).is_dir():
+                folders.append(f"{(home / name).resolve()}:{home / name}:ro")
         binds = [x for folder in folders for x in ("--bind", folder)]
         self.running = True
         run(
