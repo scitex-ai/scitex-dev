@@ -6,6 +6,6 @@ the node, where no SciTeX package is installed yet, so it needs only PyYAML
 and scitex-logging, which live outside the tested environment.
 
 What is installed and tested: ``seams.yaml``. What the guards of the agents are asked: ``guards.yaml``.
-``unreleased/<package>/`` holds test files that no release contains yet, unchanged but
+``unreleased/<repository>/`` holds test files that no release contains yet, unchanged but
 for the ending .txt; the file of the release is used as soon as there is one.
 """

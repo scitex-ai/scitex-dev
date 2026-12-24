@@ -109,7 +109,7 @@ class Exports:
                 for test in list(seam["tests"]):
                     if (folder / test).is_file():
                         continue
-                    carried = UNRELEASED / package / f"{test}.txt"
+                    carried = UNRELEASED / folder.name / f"{test}.txt"
                     if carried.is_file():
                         (folder / test).parent.mkdir(parents=True, exist_ok=True)
                         shutil.copyfile(carried, folder / test)

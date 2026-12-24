@@ -162,7 +162,7 @@ seams:
     pytest_args: [--runxfail]
   - name: data to reader
     package: scitex
-    # data file -> script -> claim -> PDF -> bundle -> page. Until a release has it: unreleased/scitex/.
+    # data file -> script -> claim -> PDF -> bundle -> page. Until a release has it: unreleased/scitex-python/.
     tests: [tests/e2e/test_data_to_reader_journey.py]
     # scitex allows 60 s for a test; the first one here does all the work of the author.
     pytest_args: [--timeout=900]
