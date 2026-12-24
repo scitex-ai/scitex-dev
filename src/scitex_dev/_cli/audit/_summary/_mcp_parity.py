@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import importlib
 import re
+from dataclasses import replace
 from pathlib import Path
 from typing import get_origin
 
@@ -56,6 +57,11 @@ from ._mcp_parity_match import (
     _parity_violations,
     _tool_matches_api,
     missing_python_apis,
+)
+from ._mcp_parity_unavailable import (
+    format_unchecked_notice,
+    unavailable_api_names,
+    unchecked_tools,
 )
 
 # --------------------------------------------------------------------- #
@@ -386,6 +392,17 @@ def _check_api_parity(
     except MalformedParityBaseline as exc:
         out.append(Violation(package, "§6", f"malformed parity baseline: {exc}"))
         return
+    # A name that is None here (missing extra) can neither cover a tool nor
+    # prove a recorded gap closed: leave both out, and say so.
+    unavailable = unavailable_api_names(package)
+    unchecked = unchecked_tools(mcp_normalized, py_apis, unavailable)
+    if unchecked:
+        import click
+
+        click.echo(format_unchecked_notice(package, unchecked), err=True)
+        mcp_normalized -= unchecked
+    if baseline is not None:
+        baseline = replace(baseline, missing=baseline.missing - unavailable)
     out.extend(_parity_violations(package, py_apis, mcp_normalized, baseline))
     if baseline is not None:
         import click
