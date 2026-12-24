@@ -1,4 +1,4 @@
-"""Find imports of sister packages that no longer resolve.
+"""Find imports of sister packages and own modules that no longer resolve.
 
 ``from scitex.utils._notify import notify`` stood in a ``try`` long after the
 module was gone: the error was caught, and the feature silently never worked.
@@ -174,10 +174,16 @@ def _split(key: str) -> tuple[str, str | None]:
     return module, name or None
 
 
+def _names(key: str, missing: str) -> bool:
+    """Whether the import ``key`` itself asks for what is ``missing``."""
+    asked, gone = (f"{text.replace(':', '.')}." for text in (key, missing))
+    return asked.startswith(gone)
+
+
 def imports_that_are_gone(
     repo: str | os.PathLike, *, timeout: float = 600
 ) -> GoneImportsReport:
-    """Try every import of a sister package in ``repo/src``.
+    """Try every import of a sister package or an own module in ``repo/src``.
 
     Parameters
     ----------
@@ -190,7 +196,9 @@ def imports_that_are_gone(
     -------
     GoneImportsReport
         A sister that is not installed, or not in the version that
-        ``pyproject.toml`` asks for, is in ``not_checked``, never counted as passed. Exceptions come from ``pyproject.toml``::
+        ``pyproject.toml`` asks for, is in ``not_checked``, never counted as
+        passed. So is an own module that fails for another gone import: that
+        one is in ``gone``. Exceptions come from ``pyproject.toml``::
 
             [tool.scitex_dev.imports_that_are_gone]
             "figrecipe.old:name" = "why this import may stay"
@@ -208,7 +216,7 @@ def imports_that_are_gone(
     if not (repo / "src").is_dir():
         raise FileNotFoundError(f"{repo} has no src/ folder")
     exceptions = declared_exceptions(repo)
-    listed = imports_of_sisters(repo)
+    listed = imports_of_sisters(repo, own_too=True)
     by_key: dict[str, list[SisterImport]] = {}
     for item in listed.found:
         by_key.setdefault(item.key, []).append(item)
@@ -225,6 +233,10 @@ def imports_that_are_gone(
         verdict, detail = verdicts[key]
         if verdict == "gone" and items[0].root in outside:
             verdict, detail = "unknown", outside[items[0].root]
+        if verdict == "gone" and items[0].own and not _names(key, detail):
+            why = outside.get(_split(detail)[0].split(".")[0])
+            verdict = "unknown"
+            detail = why or f"it needs {detail}, which does not exist"
         if verdict == "unknown":
             report.not_checked[key] = detail
             needed.add(key)
