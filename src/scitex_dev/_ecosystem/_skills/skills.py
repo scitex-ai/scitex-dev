@@ -122,6 +122,27 @@ def _get_package_version(pip_name: str) -> str:
 _SKIP_DIRS = {"__pycache__", "GITIGNORED", ".git"}
 
 
+def skill_files(skills_dir: Path) -> list[Path]:
+    """Every file of one skill that belongs to it: its pages and their resources.
+
+    Generated and hidden parts are left out. A file that resolves outside the
+    skill is refused, so no install can copy something from elsewhere.
+    """
+    files: list[Path] = []
+    for path in sorted(skills_dir.rglob("*")):
+        rel = path.relative_to(skills_dir)
+        if any(part in _SKIP_DIRS or part.startswith(".") for part in rel.parts[:-1]):
+            continue
+        if not path.is_file() or (rel.name.startswith(".") and path.suffix != ".md"):
+            continue
+        try:
+            path.resolve(strict=True).relative_to(skills_dir.resolve(strict=True))
+        except ValueError as exc:
+            raise SkillRegistryError("skill resource escapes its declared tree") from exc
+        files.append(path)
+    return files
+
+
 def _collect_skills_from_dir(
     skills_dir: Path,
     version: str,
@@ -137,17 +158,7 @@ def _collect_skills_from_dir(
     Legacy flat layouts (top-level `*.md` only) keep working unchanged.
     """
     skills: list[dict[str, str]] = []
-    for md_file in sorted(skills_dir.rglob("*.md")):
-        # Skip hidden / generated subtrees.
-        if any(
-            part in _SKIP_DIRS or part.startswith(".")
-            for part in md_file.relative_to(skills_dir).parts[:-1]
-        ):
-            continue
-        try:
-            md_file.resolve(strict=True).relative_to(skills_dir.resolve(strict=True))
-        except ValueError as exc:
-            raise SkillRegistryError("skill resource escapes its declared tree") from exc
+    for md_file in (p for p in skill_files(skills_dir) if p.suffix == ".md"):
         rel = md_file.relative_to(skills_dir)
         rel_str = str(rel)
         # `name` keeps backward-compat semantics for top-level files; nested

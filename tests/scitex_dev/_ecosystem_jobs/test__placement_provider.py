@@ -84,7 +84,7 @@ class TestOnlyGenuineSingletonsAreDeclared:
         empty = [r.job for r in records if not r.hosts]
         # Assert -- an empty list switches a job off on every host; only a job
         # that ships switched off may have one.
-        assert set(empty) <= {"scitex-dev-release-tests"}
+        assert set(empty) <= {"scitex-dev-release-tests", "scitex-dev-skills-sync"}
 
 
 
@@ -134,5 +134,14 @@ def test_release_tests_are_off_on_a_host_nobody_named():
     records = provide_placement()
     # Act
     decision = decide("scitex-dev-release-tests", records, host="some-host")
+    # Assert
+    assert decision.state == EXCLUDED
+
+
+def test_skills_sync_is_off_on_a_host_nobody_named():
+    # Arrange
+    records = provide_placement()
+    # Act
+    decision = decide("scitex-dev-skills-sync", records, host="some-host")
     # Assert
     assert decision.state == EXCLUDED
