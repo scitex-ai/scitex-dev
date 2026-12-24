@@ -1,4 +1,4 @@
-"""§1 — MCP umbrella-bridge / mount-pattern discipline.
+"""§1 — does the umbrella mount the MCP server of a package, and how?
 
 Extracted from `_mcp_audit.py` to keep the orchestrator under the
 per-file line budget. Mirrors the existing §6 (`_mcp_parity.py`) and §2/§5
@@ -7,101 +7,82 @@ per-file line budget. Mirrors the existing §6 (`_mcp_parity.py`) and §2/§5
 What lives here:
 - ``_resolve_mcp_server(package)`` — locate the standalone `FastMCP`
   instance for a package.
-- ``_default_import_bridge_pkg()`` / ``_read_bridge_source(package, *,
-  import_bridge_pkg=None)`` — read the umbrella's
-  `scitex/_mcp_tools/<short>.py` bridge source.
-- ``_check_bridge_pattern(package, out, *, read_bridge_source=None,
-  resolve_mcp_server=None)`` — §1 audit rule.
+- ``_check_bridge_pattern(package, out, ...)`` — the §1 audit rule. It returns
+  the reason when the umbrella could not be checked. How the umbrella is read
+  is in ``_mcp_umbrella``.
 - ``BRIDGE_OWNER`` / ``bridge_violation(...)`` — who the finding is ABOUT.
 
 Re-exported from `_mcp_audit` so existing call sites and test imports
 keep working.
 
-WHOSE DEFECT IS A BRIDGE FINDING?
----------------------------------
-Every file this rule reads is ``scitex/_mcp_tools/<short>.py``, which
-ships in the UMBRELLA distribution — never in the audited package's
-repository. Until 2026-08-30 the finding was nonetheless emitted against
-the audited package, at ``§1``/error, inside that package's REQUIRED
-merge gate. In scitex-io's CI that read:
-
-    [§1] scitex-io: umbrella bridge `scitex/_mcp_tools/io.py` uses
-         direct `mcp.mount(...)`
-
-scitex-io cannot fix that file. It is not in its tree, it does not
-declare the umbrella as a dependency (the umbrella arrives
-transitively), and it cannot pin it.
+WHOSE DEFECT IS A FINDING ABOUT THE UMBRELLA?
+---------------------------------------------
+Every file this rule reads is in ``scitex/_mcp/``, which ships in the
+UMBRELLA distribution — never in the audited package's repository. Until
+2026-08-30 the finding was nonetheless emitted against the audited package,
+at ``§1``/error, inside that package's REQUIRED merge gate, although the
+package has no such file and does not depend on the umbrella.
 
 THE CONTROL THAT PROVES IT IS NOT A PROPERTY OF THE AUDITED PACKAGE:
 scitex-io PR #167 resolved no ``scitex==`` at all and its CI headline
-shows NO §1. Same repository, same rule, same code — the finding appears
-or vanishes purely on whether the umbrella happened to be installed in
+showed NO §1. Same repository, same rule, same code — the finding appeared
+or vanished purely on whether the umbrella happened to be installed in
 that job. A verdict that flips on an unrelated third party's presence
 is a fact about the environment, not about the package being graded.
-(For completeness: CI resolved ``scitex==2.28.13``, whose
-``_mcp_tools/io.py`` still called raw ``mcp.mount()``. The umbrella
-fixed it in 2.29.0 via ``safe_mount``. So the finding was true about the
-umbrella and stale about io.)
 
 The fix follows the grain the severity registry already has for §10/§10w
 — a rule id is the ONLY carrier of severity, so a finding that must be
 non-gating needs its own id:
 
-* ``§1``  — the audited package OWNS the bridge (it *is* the umbrella).
+* ``§1``  — the audited package OWNS the code (it *is* the umbrella).
             error-tier, gating, as before.
-* ``§1u`` — the bridge belongs to ``scitex`` and someone else's audit
-            merely imported it. Attributed to ``scitex`` (the
-            ``Violation.command`` names the OWNER, so the printed line
-            says whose file it is) and registered warn-tier, so it stays
-            fully visible and reported without failing a gate its
-            subject cannot pass.
+* ``§1u`` — a finding from somebody else's audit that depends on which
+            umbrella is installed there. Warn-tier. Where the umbrella wraps
+            or mounts wrongly, ``Violation.command`` names ``scitex``. Where
+            the umbrella does not find the server of the package, it names
+            the package, which can export its server where it is looked for.
 
-WHAT THIS DOES NOT YET GIVE YOU — say it here rather than let a reader
-infer it from the `§1` branch: the owner branch is REACHABLE BUT NOT
-REACHED in production today, so §1 is currently warn-only in practice.
-Two independent reasons, both pre-existing and neither introduced here:
-
-  1. ``_mcp_audit._MCP_AUDIT_SKIP_PACKAGES`` contains ``scitex``, so
-     ``audit-mcp-tools`` returns ``skip-not-standalone`` for the umbrella
-     before any rule runs;
-  2. even without that, ``_short_name("scitex")`` is ``"scitex"``, so the
-     rule would look for ``scitex/_mcp_tools/scitex.py`` — the umbrella's
-     bridges are per-sub-package (``io.py``, ``cloud.py``, …) and no such
-     aggregate file exists.
-
-Making §1 bite its owner therefore needs the umbrella's audit to SWEEP
-its own bridge directory rather than look up one file by the audited
-package's short name. That is a real gap and a separate change; it is not
-closed by moving the blame, and pretending otherwise would trade a
-misattributed gate for an imaginary one. The unit tests in
-`tests/.../test__mcp_bridge.py` prove the owner branch grades correctly
-when it is entered; they do not claim it is entered today.
-
-NOT DONE ON PURPOSE: retargeting the rule at the umbrella's newer
-``_mcp/`` package. From scitex 2.30.2 the umbrella ships NO per-package
-bridge files there at all, so ``_read_bridge_source`` would return None
-for EVERY package permanently — an ecosystem-wide silent disable that
-looks green. `_check_workflow_duplication.py` names that shape: a
-constant that is "a MEASUREMENT WITH AN EXPIRY DATE… a stale set fails
-QUIETLY."
+WHAT THIS DOES NOT YET GIVE YOU: ``_mcp_audit._MCP_AUDIT_SKIP_PACKAGES``
+contains ``scitex``, so ``audit-mcp-tools`` returns ``skip-not-standalone``
+for the umbrella before any rule runs. The owner branch (§1) grades correctly
+when it is entered; nothing enters it today.
 """
 
 from __future__ import annotations
 
 import importlib
-import re
-from pathlib import Path
+import importlib.util
 
 from ._audit import Violation
-from ._mcp_names import _import_name, _short_name
+from ._mcp_names import _import_name
+from ._severity import severity_of
+from ._mcp_umbrella import REGISTRATION_DIR, UmbrellaNotReadable, read_umbrella
+
+#: Where the audit looks for the server of a package, in this order.
+_FIRST_PATHS = (
+    "_mcp_server",
+    "mcp_server",
+    "_mcp.server",  # scitex-io shape
+    "mcp.server",
+    "_mcp",
+    "mcp",
+)
+#: Added 2026-12-25; the umbrella looks here too. For a server that is only
+#: here every error is a warning, see ``as_warnings_in_recent_places``.
+_RECENT_PATHS = ("_server", "_mcp._server")
+_AUDITED_PATHS = _FIRST_PATHS + _RECENT_PATHS
+_AUDITED_ATTRIBUTES = ("mcp", "server", "app")
 
 
-def _resolve_mcp_server(package: str):
+def _resolve_mcp_server(
+    package: str, paths=_AUDITED_PATHS, attributes=_AUDITED_ATTRIBUTES
+):
     """Locate a `FastMCP` instance for `package`.
 
     Check legacy server modules, nested server modules and then MCP package
     exports. Accept only an exported FastMCP instance, including lazy exports;
-    return None when no supported module exposes one.
+    return None when no supported module exposes one. ``paths`` and
+    ``attributes`` ask the same question with the places of the umbrella.
     """
     try:
         from fastmcp import FastMCP  # local import to keep the module light
@@ -109,17 +90,9 @@ def _resolve_mcp_server(package: str):
         return None
 
     import_name = _import_name(package)
-    candidates = [
-        f"{import_name}._mcp_server",
-        f"{import_name}.mcp_server",
-        f"{import_name}._mcp.server",  # scitex-io shape
-        f"{import_name}.mcp.server",
-        f"{import_name}._mcp",
-        f"{import_name}.mcp",
-    ]
-    for mod_name in candidates:
+    for submodule in paths:
         try:
-            mod = importlib.import_module(mod_name)
+            mod = importlib.import_module(f"{import_name}.{submodule}")
         except BaseException:
             # `BaseException` (not just `Exception`) — some packages call
             # `sys.exit(1)` at module-import time when their preconditions
@@ -127,7 +100,7 @@ def _resolve_mcp_server(package: str):
             # SystemExit derives from BaseException, so a plain `except Exception`
             # would let it propagate and kill the audit run.
             continue
-        for attr in ("mcp", "server", "app"):
+        for attr in attributes:
             try:
                 obj = getattr(mod, attr, None)
             except (ImportError, SystemExit):
@@ -138,74 +111,48 @@ def _resolve_mcp_server(package: str):
     return None
 
 
-def _default_import_bridge_pkg():
-    """Default bridge-pkg importer used by `_read_bridge_source`.
+def missing_sdk(sdk: str = "fastmcp") -> str | None:
+    """Why no server can be found here at all, or None when one could be."""
+    if importlib.util.find_spec(sdk) is None:
+        return f"every MCP rule: the package `{sdk}` is not installed here"
+    return None
 
-    Function-local import (lazy) so PA-304's module-level scan exempts it —
-    auditing the umbrella's private bridge package by design is the one
-    place where importing `scitex._mcp_tools` is intentional, not a
-    violation.
+
+def as_warnings_in_recent_places(
+    package: str, findings: list[Violation]
+) -> list[Violation]:
+    """Errors of a server that this audit looks at only recently, as warnings.
+
+    Its package passed until now because nobody looked. Each error becomes the
+    warn-tier sibling of its rule (§6 -> §6w), with what to do about it.
     """
-    import scitex._mcp_tools as bridge_pkg  # noqa: PA-304
-
-    return bridge_pkg
-
-
-def _read_bridge_source(
-    package: str,
-    *,
-    import_bridge_pkg=None,
-) -> str | None:
-    """Read `scitex/_mcp_tools/<short>.py`; None if absent.
-
-    The optional ``import_bridge_pkg`` callable lets tests inject a fake
-    bridge module without monkey-patching — same convention as
-    ``read_bridge_source`` / ``resolve_mcp_server`` on
-    ``_check_bridge_pattern``.
-    """
-    if import_bridge_pkg is None:
-        import_bridge_pkg = _default_import_bridge_pkg
-    short = _short_name(package)
-    try:
-        bridge_pkg = import_bridge_pkg()
-    except Exception:
-        return None
-    # `__file__` is None for namespace packages (no concrete __init__.py).
-    # `getattr(obj, "__file__", "")` with a default of "" does NOT help here:
-    # the attribute *exists* and *is None*, so the default never fires.
-    # `Path(None)` then raises TypeError — which used to crash
-    # `test_audit_all_clean` ecosystem-wide whenever the umbrella's
-    # `_mcp_tools` resolved as a namespace pkg, forcing admin-merge on every
-    # scitex-* PR. Treat a None `__file__` as "no concrete bridge file" —
-    # semantically equivalent to a missing bridge, which the §1 rule
-    # already handles silently (presence is checked by §6 parity).
-    pkg_file = getattr(bridge_pkg, "__file__", None)
-    if pkg_file is None:
-        return None
-    pkg_dir = Path(pkg_file).parent
-    bridge = pkg_dir / f"{short}.py"
-    if not bridge.is_file():
-        return None
-    try:
-        return bridge.read_text(encoding="utf-8")
-    except OSError:
-        return None
+    if _resolve_mcp_server(package, _FIRST_PATHS) is not None:
+        return findings
+    out: list[Violation] = []
+    for item in findings:
+        if severity_of(item) == "error":
+            text = item.message
+            if item.rule == "§6":
+                text += (
+                    " To do: give each one its partner, or list the tools that are "
+                    "meant in `[tool.scitex_dev] mcp_tools_allowlist`."
+                )
+            text += (
+                f" Done when `scitex-dev ecosystem audit-mcp-tools {package}` no "
+                f"longer shows {item.rule}w. A warning, because the audit looks "
+                f"for a server in {' and '.join(_RECENT_PATHS)} only since "
+                "2026-12-25."
+            )
+            item = Violation(item.command, f"{item.rule}w", text)
+        out.append(item)
+    return out
 
 
-_HAND_WRAP_DECORATOR = re.compile(r"@\s*mcp\s*\.\s*tool\s*\(")
-_SAFE_MOUNT_CALL = re.compile(r"\bsafe_mount\s*\(")
-_PLAIN_MOUNT_CALL = re.compile(r"\.\s*mount\s*\(")
-
-
-#: The distribution that SHIPS every `scitex/_mcp_tools/<short>.py` file
-#: this rule reads. Not a guess about layout: `_read_bridge_source`
-#: literally imports `scitex._mcp_tools` and reads a sibling of its
-#: `__file__`, so the owner of anything it returns is, by construction,
-#: whatever distribution provides `scitex`.
+#: The distribution that SHIPS every file of `scitex/_mcp/`.
 BRIDGE_OWNER = "scitex"
 
-#: Warn-tier sibling of §1, for a bridge finding raised during SOMEONE
-#: ELSE'S audit. Same shape as §10w next to §10: severity is rule-keyed,
+#: Warn-tier sibling of §1, for a finding raised during SOMEONE ELSE'S
+#: audit. Same shape as §10w next to §10: severity is rule-keyed,
 #: never per-finding, so "the same defect, but not gating for this
 #: subject" can only be expressed as a second rule id.
 BRIDGE_RULE_OWNED = "§1"
@@ -213,12 +160,12 @@ BRIDGE_RULE_THIRD_PARTY = "§1u"
 
 
 def bridge_violation(package: str, defect: str, *, remedy: str) -> Violation:
-    """One §1 bridge finding, attributed to whoever SHIPS the file.
+    """One finding about the code of the umbrella, attributed to its owner.
 
     ``package`` is the package being AUDITED; the returned violation's
-    ``command`` is the package that OWNS the bridge. Those are the same
+    ``command`` is the package that OWNS the code. Those are the same
     thing only when the umbrella audits itself — in every other run the
-    audited package is a bystander that imported the umbrella, and
+    audited package is a bystander beside an installed umbrella, and
     naming it as the subject is how a third party's defect ended up
     inside its required merge gate.
 
@@ -235,7 +182,7 @@ def bridge_violation(package: str, defect: str, *, remedy: str) -> Violation:
         BRIDGE_RULE_THIRD_PARTY,
         f"{defect} — {remedy}. This file ships in `{BRIDGE_OWNER}`, not in "
         f"`{package}`; it surfaced here only because `{package}`'s audit "
-        f"imported the installed umbrella. Fix it in the `{BRIDGE_OWNER}` "
+        f"read the installed umbrella. Fix it in the `{BRIDGE_OWNER}` "
         f"repository — `{package}` cannot: the file is not in its tree and "
         "it does not depend on the umbrella. Warn-tier for that reason: a "
         "package must not be gated on a file it does not ship.",
@@ -246,61 +193,74 @@ def _check_bridge_pattern(
     package: str,
     out: list[Violation],
     *,
-    read_bridge_source=None,
+    read_installed_umbrella=None,
     resolve_mcp_server=None,
-) -> None:
-    """§1 — umbrella bridge must use `safe_mount` (or equivalent), not hand-wrap.
+) -> str | None:
+    """§1 — the umbrella mounts the server of ``package`` with `safe_mount`.
 
-    Exempt when the standalone has no `<pkg>._mcp_server.mcp`: the bridge
-    cannot `safe_mount` a non-existent server, so hand-wrapping is the
-    only available option. The §1 rule only applies when the bridge
-    *could* mount but chose not to.
+    Three findings: a direct ``mcp.mount(...)`` in the umbrella, tools of the
+    package written by hand in the umbrella although the package has a server
+    that could be mounted, and a server that the umbrella does not find.
 
-    ``package`` is the package under audit; the finding itself is
-    attributed by :func:`bridge_violation` to whoever ships the bridge —
-    ``§1`` when they are the same, ``§1u`` (warn) against ``scitex``
-    when they are not. See this module's docstring for why.
+    Returns None when the umbrella was checked, else the reason why not. The
+    caller must show the reason: a check that did not run is not a pass.
 
-    The optional ``read_bridge_source`` / ``resolve_mcp_server`` callables
+    The optional ``read_installed_umbrella`` / ``resolve_mcp_server`` callables
     let tests inject fakes without monkey-patching the module.
     """
-    if read_bridge_source is None:
-        read_bridge_source = _read_bridge_source
+    if read_installed_umbrella is None:
+        read_installed_umbrella = read_umbrella
     if resolve_mcp_server is None:
         resolve_mcp_server = _resolve_mcp_server
-    src = read_bridge_source(package)
-    if src is None:
-        # No bridge → not flagged here; presence is checked under §6 parity.
-        return
-    short = _short_name(package)
-    has_safe_mount = bool(_SAFE_MOUNT_CALL.search(src))
-    has_plain_mount = bool(_PLAIN_MOUNT_CALL.search(src))
-    has_hand_wrap = bool(_HAND_WRAP_DECORATOR.search(src))
+    try:
+        umbrella = read_installed_umbrella()
+    except UmbrellaNotReadable as error:
+        return str(error)
 
-    if has_hand_wrap and not (has_safe_mount or has_plain_mount):
-        # Standalone-side check: if `<pkg>._mcp_server.mcp` doesn't
-        # resolve, hand-wrap is the only option. Don't penalise the
-        # standalone for the umbrella's choice when no alternative exists.
-        if resolve_mcp_server(package) is None:
-            return
+    where = f"scitex/{REGISTRATION_DIR}"
+    mounts = umbrella.direct_mounts()
+    if mounts:
         out.append(
             bridge_violation(
                 package,
-                f"umbrella bridge `scitex/_mcp_tools/{short}.py` "
-                "hand-wraps tools",
-                remedy="convert to `safe_mount(mcp, sub_mcp, namespace=…)` "
-                "(see scitex/_mcp_tools/cloud.py)",
+                f"the umbrella calls `.mount(...)` directly (`{where}/` "
+                f"{', '.join(mounts)})",
+                remedy=f"use `safe_mount` from `{where}/_compat.py`, which "
+                "works with FastMCP 2.x and 3.x",
             )
         )
-        return  # don't double-report
 
-    if has_plain_mount and not has_safe_mount:
+    if resolve_mcp_server(package) is None:
+        # Nothing the umbrella could mount: writing the tools by hand is the
+        # only way then, and there is no server to be found.
+        return None
+
+    tools = umbrella.hand_wrapped(_import_name(package))
+    if tools:
         out.append(
             bridge_violation(
                 package,
-                f"umbrella bridge `scitex/_mcp_tools/{short}.py` "
-                "uses direct `mcp.mount(...)`",
-                remedy="replace with `safe_mount(mcp, sub_mcp)` from "
-                "`scitex._mcp_tools._compat` for FastMCP 2.x/3.x portability",
+                f"the umbrella writes tools of `{package}` by hand in "
+                f"`{where}/`: {', '.join(tools)}",
+                remedy=f"move them to the server of `{package}`; the loop in "
+                f"`{where}/__init__.py` mounts it",
             )
         )
+
+    from ...._ecosystem._core import is_mcp_mountable
+
+    if is_mcp_mountable(package) and (
+        resolve_mcp_server(package, umbrella.paths, umbrella.attributes) is None
+    ):
+        places = ", ".join(f"{_import_name(package)}.{p}" for p in umbrella.paths)
+        out.append(
+            Violation(
+                package,
+                BRIDGE_RULE_THIRD_PARTY,
+                "the installed umbrella does not find this MCP server, so its "
+                f"tools are missing there. It looks for one of the names "
+                f"{', '.join(umbrella.attributes)} in {places}. Export the "
+                "FastMCP instance in one of these modules",
+            )
+        )
+    return None

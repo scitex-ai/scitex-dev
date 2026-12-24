@@ -21,10 +21,10 @@ def register(ecosystem):
                 "resolved via the same registry cascade used by "
                 "`audit-cli` (see that command's --help). Rules audited "
                 "(per scitex `_skills/general/03_interface/03_mcp/`): "
-                "§1 server registration (single FastMCP, mount pattern, "
+                "§1 server registration (single FastMCP, mounted by the umbrella, "
                 "no double prefix); §2 tool naming `<pkg>_<verb>_<noun>` "
                 "snake_case; §3 required `mcp` subcommands (start | "
-                "doctor | list-tools | show-installation); §4 `mcp "
+                "doctor | list-tools | install); §4 `mcp "
                 "list-tools` -v|-vv|-vvv + --json (behavioral); §5 "
                 "`<pkg>_skills_list` and `<pkg>_skills_get` present; §6 "
                 "Python-API <-> MCP-tool parity.",

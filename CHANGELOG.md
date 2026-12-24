@@ -10,8 +10,100 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `scitex_dev.testing.imports_that_are_gone(repo)` lists every import of an installed sister
+  package that no longer resolves: modules, imported names, and names given as text to
+  `try_import_optional`, also inside a function or a `try`. Sisters that are not installed, or
+  not in the version `pyproject.toml` asks for, are reported as not checked. Exceptions stand with
+  their reason under `[tool.scitex_dev.imports_that_are_gone]`; one that is no longer needed is
+  reported. `ecosystem install-cross-package-gate` now also writes
+  `tests/integration/test_imports_that_are_gone.py`, which runs it.
+- **PS-238**: a package other than `scitex` imports a part of the umbrella (`scitex.<x>`) inside
+  a function or by a name given as text. Module-level imports are already PA-304. Warning since
+  2026-12-24; it becomes an error one release later.
+- `audit-cli` **§14**: a warning when the `mcp` group of a package has no `install`.
+- `scitex-dev ecosystem test-releases` installs the newest PyPI releases of all SciTeX packages
+  together on a compute node and runs the tests that cross package borders, from the versions
+  that are installed. It also gives every registered PreToolUse guard, of the agents and of the
+  node's own sessions, one bad call that it must stop; a guard that can never stop anything is a
+  failure. A second environment has only `scitex` without extras; there the listed commands and
+  `--help` of every group must work. What was not tested is listed as such, never as passed. The nightly job
+  `scitex-dev-release-tests` is off until a host is named in `RELEASE_TESTS_HOSTS`.
+- The job `scitex-dev-skills-sync` runs `scitex-dev dev skills sync` once a day, so agents
+  read the skill pages of the installed packages. It is off until a host is named in
+  `SKILLS_SYNC_HOSTS`. It upgrades no package.
+- `scitex-dev ecosystem validate-skills-drift` compares the skill pages of released packages with
+  their code. A program looks for empty pages and for commands, options and imports that do not
+  exist; a sealed AI, started through sac, reads the rest. It takes the packages released since
+  their last inspection and the one that waits longest, writes a report and one card for the
+  maintainer, and corrects nothing. Without a working sac it ends with exit 3. The daily job
+  `scitex-dev-skills-drift` is off until a host is named in `SKILLS_DRIFT_HOSTS`.
+- Agent hook rule `dev.package-rules-before-write`. Before an agent writes a Python file of a
+  research project, the lint rules of the installed SciTeX packages run on the new text. The
+  write is refused when a rule has more errors than before; errors that the file already has
+  are not refused. It covers the file tools of Claude and of Hermes (`write_file`, `patch`).
+  It is off until `.scitex/dev/config.yaml` of the project says
+  `hooks: {package-rules-before-write: true}`. When the check cannot run, the write passes
+  and one line says why, on stderr and, for Claude, to the model and the user. See `46_agent-hooks.md` in the scitex-dev skill.
+- `scitex-dev dev hooks install --provider scitex-dev` works. It was refused, because most
+  rules of scitex-dev only name the script that enforces them. The installer and the hook
+  command now leave such rules (`implemented_in` without `script` and `check`) out.
+
+### Changed
+
+- `scitex-dev dev skills sync` also installs the skills of installed packages that are not
+  shown yet and repairs the links agents read them through. It writes nothing when all is
+  current. When two packages bring the same skill, it names both and refreshes the rest.
+  It names pages and links of a person and leaves them as they are.
+- CI: the import and docs checks run on GitHub's own machines when the organization
+  variable `CI_CHECKS_RUNS_ON` says so. Releases stay on our runners.
+
 ### Fixed
 
+- The skill pages say what the code does. An independent reader compared them with the code
+  and found 43 differences; each was checked. A new test reads every page and fails when it
+  names a command or option of `scitex-dev` that does not exist.
+- `ecosystem audit-mcp-tools` looks at the umbrella `scitex` again. It imported
+  `scitex._mcp_tools`, which scitex 2.30.2 removed, and so checked nothing without a message.
+  It now reads `scitex/_mcp/`: tools of a package written by hand there, a mount without
+  `safe_mount`, and (as a warning) a server that the umbrella does not find. When a part
+  cannot look, the output says `not checked:` with the reason, and `--json` has it in
+  `not_checked`.
+- `ecosystem audit-mcp-tools` also finds a server in `_server` or `_mcp._server`, as in
+  scitex-dev itself. Its errors are warnings there (`§6w` and the like) and say what to do.
+- `skills list` and the other skill readers stopped with "ambiguous skill namespace" where
+  scitex-app or scitex-ui is installed next to scitex-sdk, their successor. The successor is
+  taken now, and a log line says so. The registry names it in `superseded_by`. Two unrelated
+  packages with one name are still an error.
+- `ecosystem audit-mcp-tools --behavioral` asks for `mcp install`. It asked for
+  `mcp show-installation`, the old name that ends with code 2. A package that still has only
+  the old name gets an error with `--behavioral`.
+- `scitex-dev ci runner` works again. The group of `ci verify` had replaced it.
+- `scitex-dev linter mcp installation` leads to `mcp install`, not to the retired
+  `show-installation`.
+- The throwaway PostgreSQL cluster of the tests waits up to 300 s for `initdb` instead of 120 s.
+  On an overloaded machine the old limit stopped the first publishing run of 0.74.0.
+- The audit rule §6b accepts a command whose help says "reads no configuration file". It
+  asked every command for a configuration path, so packages named files they never read.
+- The docs tools and the docs and API search go on when a submodule needs an optional dependency
+  that is not installed (`scitex_sdk.app` without Django stopped them). The submodule is in the
+  result with the type `unavailable` and the reason, also under `skipped`, and a warning names
+  it. The audit rule §6 (Python API and MCP tools) goes on too and prints a `[left-out]` line.
+- A package whose own import is broken stays visible: `get_docs` for this package raises, for
+  several packages it gets the key `error`, the searches log an error, and §6 reports it. The API
+  search passed over such a package without a word.
+- The umbrella MCP server lists each figure tool once. `scitex-plt` is another name of
+  `figrecipe`, and both were mounted, so 96 tools came twice. `figrecipe_*` stays and
+  `plt_*` goes: `plt_plt_bar` (or `plt_bar`) is `figrecipe_plt_bar`, `plt_fr_line` is
+  `figrecipe_fr_line`, `plt_diagram_create` is `figrecipe_diagram_create`, and so on. To
+  switch the figure tools off, set `SCITEX_MCP_USE_FIGRECIPE=0` (it was
+  `SCITEX_MCP_USE_PLT=0` for the second set).
+- `scitex-dev dev skills sync --check` exits 0 when the shown pages are current. It always
+  reported them as stale, because it compared the version stamps that the install writes.
+  Otherwise it lists each skill with the installed and the shown version.
+- `scitex-dev dev skills install` copies the files of a skill that are not `.md`, such as
+  scripts and examples. They were left out. `--source pypi` still copies only pages.
 - The names in `GIT_AUTHOR_NAME` and similar variables stay readable in the report of a
   failing test. They were replaced like a secret, because `AUTHOR` begins with `AUTH`.
 - `scitex-dev creds rotate-all` gives the login to `gh` on standard input. It was an argument
@@ -20,7 +112,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Running the tests of `scitex-dev` left a start file (`_scitex_dev_subprocess_coverage.pth`)
   in the Python environment, and that file measured nothing. Coverage of child processes now
   uses coverage's own setting, `patch = ["subprocess"]`; the tests write nothing there.
-- `scitex-dev ci mergeable` no longer says READY while a workflow of the commit still waits
+- `scitex-dev ci verify` no longer says READY while a workflow of the commit still waits
   and has not created its jobs. It names the waiting workflow. A commit with more than one
   page of checks gets an answer too; it always ended in "cannot determine".
 - The pre-push gate tests the tree that is pushed. The import check used `python3` from the
@@ -39,6 +131,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   pages are now registered and part of the package, as `scitex-dev-linter`.
 - `audit-all` no longer counts the notices `[capability]` and `[ratchet]` as unreadable
   findings. A package with such a notice could never be reported as clean.
+- The MCP audit (§6) no longer reports "MCP tools have no matching Python API" for a public
+  function that is `None` because an optional package is not installed. It prints an
+  `[unchecked]` note with the names. A tool without any Python function is still found.
 - The audit against a base version deletes its temporary directory (`audit-base-*`) also when
   git cannot create or remove the worktree.
 - The linter knows scripts written for `scitex_session` without the `scitex` package:
@@ -74,6 +169,14 @@ versions follow [Semantic Versioning](https://semver.org/).
   an error. The two workflows that asked for it, one in scitex-hpc and one in
   scitex-agent-container, are removed. Spartan
   stays in the list of hosts. A `hosts.yaml` on a machine that still has these labels keeps them.
+- Tests no longer connect to the store in `SCITEX_STORE_DSN`. On a host of a deployment
+  every process has that variable, so a plain `pytest` created its schemas in the
+  production database. `scitex_dev.store.testing.writable_dsn()` now takes a server only
+  from `SCITEX_TEST_PG_DSN`, else it starts a private throwaway cluster. The declared
+  server must be on this machine and not on the ports of the managed store.
+  `ephemeral_schema()` refuses any other server too. **For CI:** a workflow that starts a
+  PostgreSQL service must set `SCITEX_TEST_PG_DSN`; with `SCITEX_STORE_DSN` alone the
+  tests start their own cluster, or fail where the PostgreSQL server is not installed.
 
 ## [0.74.0] - 2026-12-24
 
@@ -1407,7 +1510,7 @@ Its changes are carried forward in 0.62.20.
   silently.** `host_store()` built a UNIX-socket DSN for whichever host's
   local PostgreSQL was reachable; measured live, every host's local
   `55432` reports `pg_is_in_recovery()=TRUE` and shares one
-  `system_identifier` with `scitex-primary` (100.64.0.5, nas-03), which is
+  `system_identifier` with `scitex-primary` (nas-03), which is
   `FALSE` — one cluster, streaming replication, and only the primary is
   writable. Resolving to a replica failed nothing at resolve time or
   connect time; the first symptom was a write refused far away, or reads

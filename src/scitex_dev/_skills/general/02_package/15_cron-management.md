@@ -45,11 +45,16 @@ and working-directory options. Discovery is not evidence that a scheduler is
 installed, enabled or healthy on a host.
 
 Source: `scitex_dev/jobs/__init__.py` and its exported JobSpec implementation.
-Use the installed ecosystem manager's help to select the relevant kind:
+One command puts all discovered jobs to work on a host. Without `--yes` it writes
+the unit file and reports; it changes neither the crontab nor systemd:
 
 ```bash
-scitex dev ecosystem --help
+scitex-dev ecosystem up         # preview
+scitex-dev ecosystem up --yes   # enable the supervisor unit
 ```
+
+The unit `scitex-dev-ecosystem.service` runs the services and the periodic jobs.
+`up --yes` removes the managed crontab block: cron is retired for these jobs.
 
 ## Dev's built-in cron registry
 

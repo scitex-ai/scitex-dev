@@ -28,7 +28,7 @@ Run through this list before shipping a CLI. Items marked **(A)** are covered by
 - [ ] `dev list-python-apis` exists with `-v|-vv|-vvv` and `--json` (§1a [03_required-introspection-commands.md](03_required-introspection-commands.md)).
 - [ ] `mcp list-tools` exists with `-v|-vv|-vvv` and `--json`.
 - [ ] Verbosity ladder is **additive** — each level strictly extends the previous one.
-- [ ] `mcp` group includes `start`, `doctor`, `list-tools`, `show-installation`.
+- [ ] `mcp` group includes `start`, `doctor`, `list-tools`, `install`.
 - [ ] `completion install [--shell …] [--dry-run]` and `completion status` exist (§1b).
 - [ ] `doctor` (or equivalent) self-diagnoses install/environment.
 

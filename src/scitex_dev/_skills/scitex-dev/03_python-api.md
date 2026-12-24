@@ -21,7 +21,7 @@ import scitex_dev as dev
 | `dev.list_versions()` | All ecosystem packages with installed/PyPI versions | [13_versions.md](13_versions.md) |
 | `dev.check_versions()` | Drift report (mismatches between dev / installed / PyPI) | [13_versions.md](13_versions.md) |
 | `dev.fix_mismatches(confirm=False)` | Repair version drift | [13_versions.md](13_versions.md) |
-| `dev.ECOSYSTEM` | Frozen package registry (`PackageConfig` records) | [14_ecosystem.md](14_ecosystem.md) |
+| `dev.ECOSYSTEM` | Package registry: a dict, name → dict with `local_path`, `pypi_name`, `github_repo`, `import_name`, … Read it, do not change it | [14_ecosystem.md](14_ecosystem.md) |
 | `dev.sync_local()` / `dev.sync_host(...)` | Editable / SSH sync | [14_ecosystem.md](14_ecosystem.md) |
 
 ## Bulk rename

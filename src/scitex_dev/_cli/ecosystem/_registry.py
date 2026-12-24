@@ -43,7 +43,9 @@ from ._cmds import (
     _sync,
     _sync_status,
     _system_deps,
+    _test_releases,
     _test_remote,
+    _validate_skills_drift,
     _versions,
 )
 
@@ -116,6 +118,8 @@ def register_ecosystem_commands(main_group):
     _install_gate.register(ecosystem)
     _install_cross_package_gate.register(ecosystem)
     _list_exemptions.register(ecosystem)
+    _test_releases.register(ecosystem)
+    _validate_skills_drift.register(ecosystem)
     _test_remote.register(ecosystem)
     _sync_status.register(ecosystem)
     _sync.register(ecosystem)

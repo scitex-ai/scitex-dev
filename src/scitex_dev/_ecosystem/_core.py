@@ -23,6 +23,7 @@ __all__ = [
     "get_all_packages",
     "get_local_path",
     "should_skip_audit",
+    "successor_among",
     "is_mcp_mountable",
     "mountable_peers",
 ]
@@ -174,6 +175,17 @@ def is_mcp_mountable(package: str) -> bool:
 def mountable_peers() -> List[str]:
     """Return the ordered list of packages the umbrella MCP should mount."""
     return [pkg for pkg in ECOSYSTEM if is_mcp_mountable(pkg)]
+
+
+def successor_among(first: str, second: str) -> Optional[str]:
+    """The one of two packages that took over from the other, or None.
+
+    Reads ``superseded_by`` of the registry. None for two unrelated packages.
+    """
+    for old, new in ((first, second), (second, first)):
+        if ECOSYSTEM.get(old, {}).get("superseded_by") == new:
+            return new
+    return None
 
 
 def should_skip_audit(package: str, auditor: str) -> tuple[bool, str]:

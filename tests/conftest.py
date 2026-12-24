@@ -84,6 +84,15 @@ except ImportError as exc:  # too old, or a different tree entirely
 
 pytest_configure = make_pytest_configure("scitex_dev", _PROJECT_ROOT)
 
+# At import, because tests/scitex_dev/store/conftest.py opens its cluster at
+# import and is loaded after this file. An explicit declaration wins.
+from tests._launcher_cluster import launcher_cluster_dsn  # noqa: E402
+
+if not os.environ.get("SCITEX_TEST_PG_DSN"):
+    _launcher_dsn = launcher_cluster_dsn(os.environ)
+    if _launcher_dsn:
+        os.environ["SCITEX_TEST_PG_DSN"] = _launcher_dsn
+
 
 # --------------------------------------------------------------------------- #
 # Live card-store shield (incident 2026-07-21 — third store wipe)             #
@@ -157,6 +166,7 @@ _STORE_UNSET_ENV: tuple[str, ...] = tuple(
 #: user root, covering resolvers that build store paths from it).
 _SHIELDED_ENV_VARS: tuple[str, ...] = (
     "SCITEX_DIR",
+    "SCITEX_STORE_DSN",
     *_STORE_PATH_ENV,
     *_STORE_VALUE_ENV,
     *_STORE_UNSET_ENV,
@@ -189,11 +199,35 @@ def _live_store_paths(
     return frozenset(path.resolve() for path in candidates)
 
 
+def _shield_store_dsn(environ: MutableMapping[str, str], tmp_dir: Path) -> None:
+    """Replace a ``SCITEX_STORE_DSN`` that does not name a disposable server.
+
+    On a host of a deployment the variable names the store with the real
+    records. Like the paths below it is repointed, not unset: unset means the
+    user's own local store. The new target is a socket that nobody listens on,
+    so a test that opens a store without asking for one fails at connect.
+    """
+    dsn = environ.get("SCITEX_STORE_DSN")
+    if not dsn:
+        return
+    try:
+        from scitex_dev.store._testing_target import refusal_reason
+
+        disposable = refusal_reason(dsn, environ) is None
+    except ImportError:  # no driver: nothing can connect, nor can it be judged
+        disposable = False
+    if not (disposable and environ.get("SCITEX_TEST_PG_DSN") == dsn):
+        environ["SCITEX_STORE_DSN"] = (
+            f"postgresql://refused@/refused?host={tmp_dir}/no-store&port=1"
+        )
+
+
 def _apply_shield(environ: MutableMapping[str, str], tmp_dir: Path) -> None:
     """FORCE-SET every store var to a path/value inside ``tmp_dir``."""
     user_root = tmp_dir / "scitex-user-root"
     user_root.mkdir(parents=True, exist_ok=True)
     environ["SCITEX_DIR"] = str(user_root)
+    _shield_store_dsn(environ, tmp_dir)
     for var, filename in _STORE_PATH_ENV.items():
         environ[var] = str(tmp_dir / filename)
     tasks_yaml = tmp_dir / "tasks.yaml"

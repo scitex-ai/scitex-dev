@@ -235,6 +235,22 @@ The local server keeps running after the process exits. Stop it with
 `pg_ctl -D ~/.scitex/store/local/pgdata stop`; delete that directory to
 discard every record in it.
 
+## Which server tests use
+
+`scitex_dev.store.testing.writable_dsn()` never connects to the server in
+`SCITEX_STORE_DSN`: that variable names a store with real records, and on a
+host of a deployment every process has it. Tests get
+
+1. the server in **`SCITEX_TEST_PG_DSN`**, when set. Setting it declares the
+   server disposable. It must be on this machine (loopback or UNIX socket) and
+   not on the ports of the managed store (55432, 55433); anything else raises
+   before a connection.
+2. otherwise a private throwaway cluster, started with `initdb`.
+
+A CI workflow that starts a PostgreSQL service sets `SCITEX_TEST_PG_DSN` in the
+same step. `GITHUB_ACTIONS` is no evidence of a disposable server, because a
+self-hosted runner can also reach the managed store.
+
 ## Quick start
 
 `host_store(pkg="cards")` resolves `SCITEX_STORE_DSN` when configured, then
