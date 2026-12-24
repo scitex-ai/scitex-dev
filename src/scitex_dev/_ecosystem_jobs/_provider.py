@@ -32,7 +32,11 @@ from pathlib import Path
 
 from scitex_dev.jobs import JobSpec
 
-from ._job_bodies import JOB_LOG_TARGETS, JOB_SHELL_BODIES
+from ._job_bodies import (
+    JOB_LOG_TARGETS,
+    JOB_SHELL_BODIES,
+    SKILLS_DRIFT_DESCRIPTION,
+)
 
 __all__ = ["JOB_LOG_TARGETS", "JOB_SHELL_BODIES", "log_path_for", "provide_jobs"]
 
@@ -470,6 +474,17 @@ def provide_jobs() -> list[JobSpec]:
                 "on the hosts listed in _placement_provider.SKILLS_SYNC_HOSTS. "
                 "Log at ~/.scitex/dev/runtime/logs/cron-skills-sync.log."
             ),
+        ),
+        JobSpec(
+            name="scitex-dev-skills-drift",
+            kind="timer",
+            schedule="",
+            command=_exec_command("scitex-dev-skills-drift"),
+            on_boot_sec="30min",
+            on_unit_active_sec="1d",
+            timeout_sec=14_400,
+            environment_file="%h/.scitex/dev/skills-drift.env",
+            description=SKILLS_DRIFT_DESCRIPTION,
         ),
         JobSpec(
             name="scitex-dev-freshness-gc",

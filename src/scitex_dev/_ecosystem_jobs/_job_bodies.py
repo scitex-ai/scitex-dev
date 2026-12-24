@@ -37,6 +37,7 @@ JOB_LOG_TARGETS: dict[str, tuple[str, str]] = {
     "scitex-dev-branch-hygiene-remote": ("dev", "cron-branch-hygiene-remote"),
     "scitex-dev-pypi-publication-audit": ("dev", "timer-pypi-publication-audit"),
     "scitex-dev-release-tests": ("dev", "cron-release-tests"),
+    "scitex-dev-skills-drift": ("dev", "timer-skills-drift"),
     "scitex-dev-skills-sync": ("dev", "cron-skills-sync"),
 }
 
@@ -191,6 +192,12 @@ JOB_SHELL_BODIES: dict[str, str] = {
         "scitex-dev ecosystem test-releases --host scitex-compute-01; "
         "rc=$?; [ \"$rc\" -le 1 ]"
     ),
+    # Exit 1 (pages differ from the code) is a finding, sent as a card; 3 is a failure.
+    "scitex-dev-skills-drift": (
+        "date -u +'== skills-drift %Y-%m-%dT%H:%MZ =='; "
+        "nice -n 10 scitex-dev ecosystem validate-skills-drift --max 3; "
+        "rc=$?; [ \"$rc\" -le 1 ]"
+    ),
     # Agents read copies of the skill pages, and a package upgrade does not
     # change a copy. Writes nothing when all is current. No `|| true`: a page
     # that could not be refreshed is a stale page, and the log names it.
@@ -200,5 +207,20 @@ JOB_SHELL_BODIES: dict[str, str] = {
     ),
 }
 
+#: What the job ``scitex-dev-skills-drift`` says about itself.
+SKILLS_DRIFT_DESCRIPTION = (
+    "Daily comparison of the skill pages of three released "
+    "packages with their code by a sealed AI. Runs `scitex-dev "
+    "ecosystem validate-skills-drift --max 3`; one card per "
+    "package with findings goes to its maintainer. Results of 90 "
+    "days stay in ~/.scitex/dev/runtime/skills-drift/<UTC time>/. "
+    "Off by default: it runs only on the hosts listed in "
+    "_placement_provider.SKILLS_DRIFT_HOSTS. The host provides "
+    "PATH (uv, sac), SCITEX_STORE_DSN and, when sac needs a "
+    "special call, SCITEX_DEV_SKILLS_DRIFT_READER in "
+    "~/.scitex/dev/skills-drift.env. Log at "
+    "~/.scitex/dev/runtime/logs/timer-skills-drift.log."
+)
 
-__all__ = ["JOB_LOG_TARGETS", "JOB_SHELL_BODIES"]
+
+__all__ = ["JOB_LOG_TARGETS", "JOB_SHELL_BODIES", "SKILLS_DRIFT_DESCRIPTION"]

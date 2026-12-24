@@ -33,6 +33,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 - The job `scitex-dev-skills-sync` runs `scitex-dev dev skills sync` once a day, so agents
   read the skill pages of the installed packages. It is off until a host is named in
   `SKILLS_SYNC_HOSTS`. It upgrades no package.
+- `scitex-dev ecosystem validate-skills-drift` compares the skill pages of released packages with
+  their code. A program looks for empty pages and for commands, options and imports that do not
+  exist; a sealed AI, started through sac, reads the rest. It takes the packages released since
+  their last inspection and the one that waits longest, writes a report and one card for the
+  maintainer, and corrects nothing. Without a working sac it ends with exit 3. The daily job
+  `scitex-dev-skills-drift` is off until a host is named in `SKILLS_DRIFT_HOSTS`.
 
 ### Changed
 

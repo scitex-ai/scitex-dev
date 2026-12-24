@@ -50,6 +50,7 @@ ECOSYSTEM_COMMAND_CATEGORIES = [
         [
             "validate-versions",
             "test-releases",
+            "validate-skills-drift",
             "install-audit-gate",
         ],
     ),
