@@ -50,3 +50,14 @@ def test_the_version_is_the_installed_one(collected):
     version = json.loads(file.read_text())["version"]
     # Assert
     assert version == "1.2.0"
+
+
+def test_a_server_is_named_and_not_started(collected):
+    # Arrange
+    file = collected / "collected.json"
+    # Act
+    problems = json.loads(file.read_text())["problems"]
+    # Assert
+    assert problems == [
+        "not started, its name says that it is a service: tinypkg-server"
+    ]

@@ -29,6 +29,11 @@ def secretly():
 
 def main():
     cli()
+
+def serve():
+    "Ignores --help, like some real servers."
+    while True:
+        pass
 """
 PAGES = {
     "SKILL.md": "---\nname: tinypkg\n---\n# tinypkg\n\nGrows things. See [02](02_quick-start.md).\n",
@@ -46,7 +51,7 @@ PAGES = {
         "```python\nfrom tinypkg import make\nfrom tinypkg._cli import cli\nimport other\n```\n"
     ),
     "05_wrong.md": (
-        "# Commands\n\nRun `tinypkg shrink` to shrink.\n\n"
+        "# Commands\n\nRun `tinypkg shrink` to shrink.\n\nOr `tinypkg shrink` again.\n\n"
         "```bash\ntinypkg grow \\\n  --speed 3\n```\n\n"
         "```python\nfrom tinypkg import (\n    make,\n    mak,\n)\nimport tinypkg.nothing\n```\n"
     ),
@@ -69,7 +74,7 @@ def write_package(site, pages=PAGES):
         "Metadata-Version: 2.1\nName: tinypkg\nVersion: 1.2.0\n"
     )
     (info / "entry_points.txt").write_text(
-        "[console_scripts]\ntinypkg = tinypkg._cli:main\n"
+        "[console_scripts]\ntinypkg = tinypkg._cli:main\ntinypkg-server = tinypkg._cli:serve\n"
     )
 
 
@@ -88,9 +93,11 @@ def tiny_python(tmp_path_factory):
     (site / "click.pth").write_text(f"{Path(click.__file__).parents[1]}\n")
     write_package(site)
     python = folder / "bin/python"
-    write_program(
-        folder / "bin/tinypkg", f"#!{python}\nfrom tinypkg._cli import main\nmain()\n"
-    )
+    for name, function in {"tinypkg": "main", "tinypkg-server": "serve"}.items():
+        write_program(
+            folder / "bin" / name,
+            f"#!{python}\nfrom tinypkg._cli import {function}\n{function}()\n",
+        )
     return python
 
 

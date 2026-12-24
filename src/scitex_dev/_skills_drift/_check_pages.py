@@ -14,6 +14,7 @@ import importlib
 import json
 import re
 import shlex
+import signal
 import sys
 import textwrap
 from importlib.metadata import distribution
@@ -22,6 +23,7 @@ from pathlib import Path
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})\s*([\w+-]*)")
 SHELL = {"bash", "sh", "shell", "console", "zsh", "shell-session"}
 PYTHON = {"python", "py", "python3", "pycon"}
+SERVICE = re.compile(r"mcp|server|daemon")  # as in _collect.py
 # The page itself says that the thing is gone, planned or an example of a mistake.
 NOT_TODAY = re.compile(
     r"\b(no such|(do|does|did) not exist|doesn't exist|removed|renamed|retired|deprecated|"
@@ -86,7 +88,12 @@ def click_root(entry):
     for base in {getattr(click.core, "BaseCommand", click.Command), click.Command}:
         if "main" in vars(base):
             base.main = base.__call__ = stop
+    def give_up(*_):
+        raise TimeoutError(entry.name)
+
     sys.argv = [entry.name, "--help"]
+    signal.signal(signal.SIGALRM, give_up)
+    signal.alarm(120)
     try:
         target = entry.load()
         if isinstance(target, click.Command):
@@ -96,6 +103,8 @@ def click_root(entry):
         return found.args[0]
     except BaseException:  # noqa: BLE001 - argparse leaves with SystemExit
         return None
+    finally:
+        signal.alarm(0)
     return None
 
 
@@ -214,7 +223,8 @@ class Checker:
             "correct": correct,
             "found_by": "machine",
         }
-        if finding not in self.findings:
+        # One place to correct per page, however often the page repeats the name.
+        if not any(f["page"] == page and f["why"] == why for f in self.findings):
             self.findings.append(finding)
 
     def check_command(self, page, line, text, context):
@@ -300,7 +310,7 @@ def main():
     name, module, folder = sys.argv[1], sys.argv[2], Path(sys.argv[3])
     roots, unknown = {}, []
     for entry in distribution(name).entry_points:
-        if entry.group != "console_scripts" or "mcp" in entry.name:
+        if entry.group != "console_scripts" or SERVICE.search(entry.name):
             continue
         try:
             root = click_root(entry)

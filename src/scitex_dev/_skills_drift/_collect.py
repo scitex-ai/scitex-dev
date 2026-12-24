@@ -8,8 +8,10 @@ OUT/collected.json: version, number of files, and what could not be collected.
 
 import importlib.util
 import json
+import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 from importlib.metadata import distribution
@@ -19,32 +21,39 @@ COMMAND = re.compile(r"^  ([a-z][a-z0-9-]+)(?:  |$)")
 SOURCE = {".py", ".yaml", ".yml", ".toml", ".json", ".sh"}
 HEAVY = shutil.ignore_patterns("__pycache__", "static", "templates", "node_modules")
 DEPTH = 2  # program, group, command
+# Such a program may ignore --help and start its service.
+SERVICE = re.compile(r"mcp|server|daemon")
+SECONDS = 120
 
 
 def save_helps(program, out, problems, words=()):
     """Save `--help` of a command and of the commands that it lists."""
     name = "-".join([Path(program).name, *words])
+    started = subprocess.Popen(
+        [program, *words, "--help"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        start_new_session=True,
+    )
     try:
-        done = subprocess.run(
-            [program, *words, "--help"],
-            capture_output=True,
-            text=True,
-            timeout=120,
-            stdin=subprocess.DEVNULL,
-        )
+        text, _ = started.communicate(timeout=SECONDS)
     except subprocess.TimeoutExpired:
-        problems.append(f"no answer in 120 s: {name} --help")
+        os.killpg(started.pid, signal.SIGKILL)  # with everything that it started
+        started.communicate()
+        problems.append(f"no answer in {SECONDS} s: {name} --help")
         return
-    if done.returncode:
+    if started.returncode:
         if not words:
-            problems.append(f"exit {done.returncode}: {name} --help")
+            problems.append(f"exit {started.returncode}: {name} --help")
         return
-    (out / f"{name}.txt").write_text(done.stdout)
+    (out / f"{name}.txt").write_text(text)
     if len(words) == DEPTH:
         return
-    if not re.search(r"^Commands|^\w[\w &]*:$", done.stdout, re.M):
+    if not re.search(r"^Commands|^\w[\w &]*:$", text, re.M):
         return
-    listed = re.split(r"^Options:.*?(?=^\S)", done.stdout, flags=re.M | re.S)
+    listed = re.split(r"^Options:.*?(?=^\S)", text, flags=re.M | re.S)
     for line in "\n".join(listed).splitlines():
         found = COMMAND.match(line)
         if found and found.group(1) not in words:
@@ -75,9 +84,11 @@ def main():
     (out / "cli").mkdir()
     for entry in dist.entry_points:
         program = Path(sys.executable).parent / entry.name
-        if entry.group != "console_scripts" or "mcp" in entry.name:
+        if entry.group != "console_scripts" or not program.is_file():
             continue
-        if program.is_file():
+        if SERVICE.search(entry.name):
+            problems.append(f"not started, its name says that it is a service: {entry.name}")
+        else:
             save_helps(str(program), out / "cli", problems)
     (out / "package.txt").write_text(f"{name} {dist.version}\n")
     files = {
@@ -86,8 +97,8 @@ def main():
     }
     pages = len(list((out / "skills").rglob("*.md")))
     found = {"version": dist.version, "pages": pages, "files": files}
-    text = json.dumps({**found, "problems": problems}, indent=1)
-    (out / "collected.json").write_text(text + "\n")
+    report = json.dumps({**found, "problems": problems}, indent=1)
+    (out / "collected.json").write_text(report + "\n")
 
 
 if __name__ == "__main__":
