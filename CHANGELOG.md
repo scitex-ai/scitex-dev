@@ -20,6 +20,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Running the tests of `scitex-dev` left a start file (`_scitex_dev_subprocess_coverage.pth`)
   in the Python environment, and that file measured nothing. Coverage of child processes now
   uses coverage's own setting, `patch = ["subprocess"]`; the tests write nothing there.
+- `scitex-dev ci mergeable` no longer says READY while a workflow of the commit still waits
+  and has not created its jobs. It names the waiting workflow. A commit with more than one
+  page of checks gets an answer too; it always ended in "cannot determine".
 
 ## [0.74.0] - 2026-12-24
 

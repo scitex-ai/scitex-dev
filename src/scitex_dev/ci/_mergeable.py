@@ -133,10 +133,20 @@ def readiness(pr: str, repo: str) -> MergeReadiness:
             reasons=("closed without merging",),
         )
 
-    runs, error = gh_json(
-        ["gh", "api", f"repos/{repo}/commits/{head}/check-runs", "--paginate"]
+    # --slurp: without it gh prints one JSON document per page, one after the
+    # other, and a commit with more than one page of checks is unreadable.
+    pages, error = gh_json(
+        [
+            "gh", "api",
+            f"repos/{repo}/commits/{head}/check-runs?per_page=100",
+            "--paginate", "--slurp",
+        ]
     )
-    if error is not None or not isinstance(runs, dict):
+    if (
+        error is not None
+        or not isinstance(pages, list)
+        or not all(isinstance(page, dict) for page in pages)
+    ):
         return MergeReadiness(
             readiness=Readiness.CANNOT_DETERMINE,
             pr=qualified,
@@ -147,7 +157,8 @@ def readiness(pr: str, repo: str) -> MergeReadiness:
             ),
         )
 
-    checks = _to_checks(runs.get("check_runs") or [], head)
+    rows = [row for page in pages for row in page.get("check_runs") or []]
+    checks = _to_checks(rows, head)
     verdict = _decide(qualified, head, checks, view)
     workflows, workflow_error = gh_json([
         "gh", "api",
