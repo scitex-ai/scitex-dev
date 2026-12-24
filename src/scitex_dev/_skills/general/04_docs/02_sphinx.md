@@ -100,8 +100,8 @@ Sphinx remains optional for pure-utility packages (no CLI, no MCP, no
 public Python API surface worth documenting). But the moment a package
 ships a click CLI or an MCP server, `docs/sphinx/conf.py` MUST exist —
 otherwise users have no rendered CLI reference and nothing to link to
-from <https://scitex.ai>. The `audit-project` PS-128 row below enforces
-this.
+from <https://scitex.ai>. No audit rule enforces this section or the one
+above yet; review them by hand.
 
 ## Audit rules (project-structure auditor)
 
@@ -116,7 +116,7 @@ enforces the canonical setup:
 | PS-125 | `.readthedocs.yaml` matches the canonical shape (version 2, ubuntu-22.04, py3.11) |
 | PS-126 | `docs/sphinx/requirements.txt` proves unconditional canonical dependency floors or stronger |
 | PS-127 | `pyproject.toml [project.urls]` has `Documentation = "https://<pkg>.readthedocs.io"` |
-| PS-128 | If the package ships a click CLI (`scitex_<pkg>._cli:main` resolves), `docs/sphinx/conf.py` MUST exist, list `sphinx_click` in `extensions`, and contain a `.. click::` directive in `cli_reference.rst` (or any RST under `docs/sphinx/`). Hand-written prose subcommand trees under a `Commands` heading without a sibling `.. click::` directive are flagged. |
+| PS-128 | `.gitignore` does not exclude `src/<pkg>/_sphinx_html/`, unless the wheel target declares that folder under `artifacts` or `force-include` |
 
 PS-126 parses PEP508 requirements and PEP440 versions. The minima are Sphinx
 7.0, RTD theme2.0, MyST2.0, copybutton0.5 and autodoc-typehints1.25. Stronger
@@ -178,5 +178,5 @@ curl -X POST -H "Authorization: Token $RTD_TOKEN" \
   https://readthedocs.org/api/v3/projects/<pkg>/versions/latest/builds/
 ```
 
-Packages without `docs/sphinx/conf.py` skip all six rules — utility
+Packages without `docs/sphinx/conf.py` skip all these rules — utility
 packages without docs are fine (just invisible in the docs site).

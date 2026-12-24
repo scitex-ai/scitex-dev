@@ -15,7 +15,7 @@ between tracked config and gitignored runtime state. This file is the
 > (`<repo>/.scitex/<pkg-short>/`) or user scope (`~/.scitex/<pkg-short>/`) —
 > is **TRACKED**, except `runtime/`.
 
-`scitex-dev audit-project` grades the tree it can see: the project-scope one.
+`scitex-dev ecosystem audit-project` grades the tree it can see: the project-scope one.
 
 ## 1. The three arms
 

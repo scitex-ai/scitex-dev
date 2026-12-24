@@ -43,7 +43,7 @@ src/scitex/<module>/_skills/
 
 ## Discovery Resolution (scitex-dev)
 
-`scitex_dev.skills._find_skills_dir` resolves three locations in order:
+`scitex_dev._ecosystem._skills.skills._find_skills_dir` resolves three locations in order:
 
 1. `src/<pkg>/_skills/<pip-name>/` — **canonical**
 2. `src/<pkg>/skills/` — legacy

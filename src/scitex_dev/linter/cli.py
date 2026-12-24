@@ -10,7 +10,7 @@ Canonical subcommands:
     scitex-dev linter mcp start [--dry-run] [--yes]
     scitex-dev linter mcp list-tools [-v|-vv|-vvv] [--json]
     scitex-dev linter mcp doctor
-    scitex-dev linter mcp show-installation
+    scitex-dev linter mcp install
     scitex-dev linter completion install [--shell bash|zsh] [--dry-run] [--yes]
     scitex-dev linter show-completion-status [--json]
     scitex-dev linter show-completion-bash
@@ -24,7 +24,7 @@ Deprecated aliases (still work, redirect to new names):
     rule          -> list-rules
     rules         -> list-rules-all
     api           -> list-python-apis
-    mcp installation -> mcp show-installation
+    mcp installation -> mcp install
     completion status -> show-completion-status
     completion bash   -> show-completion-bash
     completion zsh    -> show-completion-zsh
@@ -240,7 +240,7 @@ _TOP_RENAMES = {
 }
 
 _MCP_RENAMES = {
-    "installation": "show-installation",
+    "installation": "install",
 }
 
 _COMPLETION_RENAMES_TO_TOP = {

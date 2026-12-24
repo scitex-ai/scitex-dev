@@ -30,12 +30,12 @@ tags: [scitex-general-package-quality]
 
 ## Codified pyproject.toml lint (run before any release)
 
-`scitex-dev` ships ``scitex_dev._pyproject_lint`` — a unit-tested AST-aware
+`scitex-dev` ships ``scitex_dev._ecosystem._release.pyproject_lint`` — a unit-tested AST-aware
 linter that catches the regressions we've hit in the wild. Run it on
 the package you're about to release:
 
 ```bash
-python -c "from scitex_dev._cli_quality import lint_pyproject_cli;
+python -c "from scitex_dev._cli.quality._check import lint_pyproject_cli;
 import sys; sys.exit(lint_pyproject_cli('.'))"
 ```
 
@@ -47,7 +47,7 @@ python ~/proj/scitex-dev/scripts/quality/audit_ecosystem.py
 ```
 
 Rules (each has a stable id + unit test in
-``tests/test_pyproject_lint.py``):
+``tests/scitex_dev/_ecosystem/_release/test_pyproject_lint.py``):
 
 | Rule | Severity | Catches |
 | ---- | -------- | ------- |

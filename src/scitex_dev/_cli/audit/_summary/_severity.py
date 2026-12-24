@@ -51,8 +51,8 @@ RULE_SEVERITY: dict[str, str] = {
     # migrates via the deprecation ladder; the baseline ratchet keeps
     # the drift from growing.
     "§1f": "warn",
-    # §1u — a §1 umbrella-bridge defect surfaced during SOMEONE ELSE'S
-    # audit. The file (`scitex/_mcp_tools/<pkg>.py`) ships in the umbrella;
+    # §1u — a §1 finding that depends on the installed umbrella, from
+    # SOMEONE ELSE'S audit. The code (`scitex/_mcp/`) ships in the umbrella;
     # the audited package neither contains it nor depends on it, so it
     # cannot fix it and must not be gated on it. WARN is not leniency
     # about the defect — the owner is still named and the finding is still

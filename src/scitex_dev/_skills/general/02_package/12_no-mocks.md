@@ -9,7 +9,7 @@ description: |
   collaborator, and drift between the two stays silent until production
   breaks. Enforced two ways: linter rules STX-NM001 (mock module imports) /
   STX-NM002 (mocker / monkeypatch fixture parameters) / STX-NM003 (mock
-  symbols) at severity=error in `scitex-dev lint` and the PostToolUse
+  symbols) at severity=error in `scitex-dev linter` and the PostToolUse
   `run_lint.sh` hook, and auditor rule PA-306 in `scitex-dev ecosystem
   audit-python-apis` / `audit-all` which scans `src/`, `tests/`, `examples/`,
   and `scripts/` at the repo root. Includes the replacement menu (inject + fake
@@ -52,7 +52,8 @@ production paths, so that a green suite is evidence the system works.
 
 No `unittest.mock`. No `pytest-mock`. No `monkeypatch`. No mock symbols.
 **No exceptions, no per-line suppressions.** `# stx-allow: STX-NM00*` is
-not honoured — the rule has no carve-outs by design.
+forbidden — the rule has no carve-outs by design. (The linter still accepts
+the marker today. That is a fault of the linter, not a permission.)
 
 If code cannot be tested without mocking, that is a design signal: the
 production code should be restructured so its collaborators are injected
@@ -164,7 +165,7 @@ job: it surfaced a design problem.
 | Linter | `STX-NM002` | error | `mocker` / `monkeypatch` fixture parameters |
 | Linter | `STX-NM003` | error | Calls and decorators using `Mock`, `MagicMock`, `AsyncMock`, `patch`, `mock_open`, `PropertyMock`, `create_autospec`, `MockerFixture` (and imports of those names) |
 | `~/.claude/hooks/post-tool-use/run_lint.sh` | (same) | exit 2 | Every `Write`/`Edit` of a `*.py` — blocks Claude Code from writing mocks |
-| Auditor (`scitex-dev ecosystem audit-python-apis` / `audit-all`) | `PA-306` | warn | Whole repo: `src/<pkg>/`, `tests/`, `examples/`, `scripts/` |
+| Auditor (`scitex-dev ecosystem audit-python-apis` / `audit-all`) | `PA-306` | error (warning for `project-type: django`) | Whole repo: `src/<pkg>/`, `tests/`, `examples/`, `scripts/` |
 
 The linter and the auditor cover the same patterns by design. The linter
 catches per-file edits in the inner loop; the auditor catches drift across

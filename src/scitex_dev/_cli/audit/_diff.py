@@ -108,7 +108,7 @@ from ._diff_keys import (  # noqa: F401
 #: reported and neither can be blamed on a change.
 #:
 #: §1u is the third member and it arrives by the same argument as §10, one
-#: axis over: it is a defect in `scitex/_mcp_tools/<pkg>.py`, a file that
+#: axis over: it is about `scitex/_mcp/`, a folder that
 #: ships in the UMBRELLA and is absent from the diff, the repository and
 #: the dependency set of the package being graded. Whether it appears at
 #: all depends on which `scitex` the job happened to resolve — measured on

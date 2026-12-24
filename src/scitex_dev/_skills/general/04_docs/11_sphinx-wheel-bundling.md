@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Bundling pre-built Sphinx HTML in the wheel
-  [DETAILS] How a SciTeX package ships its rendered docs for production serving — `scitex_dev.docs.get_docs`, the `docs/sphinx/_build/html` → `src/<pkg>/_sphinx_html/` convention, the GitHub Actions refresh workflow with strict `sphinx-build -W`, the manual fallback, and the hatchling `force-include` pyproject wiring the wheel needs. Use when making a package's docs appear on scitex.ai after `pip install`.
+  [DETAILS] How a SciTeX package ships its rendered docs for production serving — `scitex_dev.get_docs`, the `docs/sphinx/_build/html` → `src/<pkg>/_sphinx_html/` convention, the GitHub Actions refresh workflow with strict `sphinx-build -W`, the manual fallback, and the hatchling `force-include` pyproject wiring the wheel needs. Use when making a package's docs appear on scitex.ai after `pip install`.
 tags: [scitex-general-docs-sphinx]
 ---
 
@@ -9,7 +9,7 @@ tags: [scitex-general-docs-sphinx]
 
 ## Bundling pre-built HTML in the wheel (production serving)
 
-`scitex_dev.docs.get_docs(package=..., format="html")` resolves to a pre-built HTML directory; `scitex-cloud/apps/workspace/docs_app/` consumes that to serve per-package docs at <https://scitex.ai/apps/docs/>. For a package's docs to appear there after `pip install <pkg>`, the HTML must ship in the wheel.
+`scitex_dev.get_docs(package=..., format="html")` resolves to a pre-built HTML directory; `scitex-cloud/apps/workspace/docs_app/` consumes that to serve per-package docs at <https://scitex.ai/apps/docs/>. For a package's docs to appear there after `pip install <pkg>`, the HTML must ship in the wheel.
 
 Convention:
 

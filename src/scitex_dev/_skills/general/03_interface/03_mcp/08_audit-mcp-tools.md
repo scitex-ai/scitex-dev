@@ -7,14 +7,14 @@ tags: [scitex-general-interface-mcp-audit-mcp-tools]
 
 # §7. Automated check — `scitex-dev ecosystem audit-mcp-tools`
 
-> **Status — shipped (2026-04-30).** Static + behavioral checks for §1–§6 implemented in `scitex_dev._cli_audit._mcp_audit`. Tests in `tests/test_cli_audit_mcp.py`. The §9 [10_audit-checklist.md](10_audit-checklist.md) remains the manual fallback for anything not yet automated.
+> **Status — shipped (2026-04-30).** Static + behavioral checks for §1–§6 implemented in `scitex_dev/_cli/audit/_summary/_mcp_audit.py`. Tests in `tests/scitex_dev/_cli/audit/_summary/test__mcp_*.py`. The §9 [10_audit-checklist.md](10_audit-checklist.md) remains the manual fallback for anything not yet automated.
 
 - Opt-in linter that walks every `scitex-*` package's `_mcp_server.mcp` instance.
-- Warns (never errors) on §1–§6 violations.
-- Behind the `cli-audit` extra (shared with `audit-cli`).
+- Each rule has a severity (`_severity.py`): an error makes the command fail, a warning does not.
+- Part of the base install; the former extra `cli-audit` is gone.
 
 ```bash
-pip install 'scitex-dev[cli-audit]'
+pip install scitex-dev
 scitex-dev ecosystem audit-mcp-tools <package-name>
 scitex-dev ecosystem audit-mcp-tools --all --json > mcp-drift.json
 scitex-dev ecosystem audit-mcp-tools <pkg> --behavioral   # also probe `<cli> mcp ...`
@@ -25,13 +25,14 @@ scitex-dev ecosystem audit-mcp-tools <pkg> --write-parity-baseline   # record th
 
 | Rule                                                                  | Section | Status      | Notes                                                                |
 |-----------------------------------------------------------------------|---------|-------------|----------------------------------------------------------------------|
-| Single `FastMCP` instance at `scitex_<pkg>._mcp_server.mcp`           | §1      | ✅ static   | `_resolve_mcp_server` tries `_mcp_server`, `mcp_server`, `_mcp.server`, `mcp.server`. |
-| Umbrella bridge uses `safe_mount` (not hand-wrap, not direct `.mount`) | §1     | ✅ static   | Two distinct §1 violations: hand-wrap (per-tool `@mcp.tool()`) and direct `mcp.mount(...)` without `safe_mount`. |
-| The same bridge defect, seen from a package that does not ship the bridge | §1u | ✅ static | `scitex/_mcp_tools/<pkg>.py` ships in the UMBRELLA. When any other package's audit finds it bad, the finding is attributed to `scitex` and emitted at **warn** tier: the audited package neither contains the file nor depends on the umbrella, so it cannot fix it and must not be gated on it. Still printed, still counted, still carries the remedy — only the blame moves. Warn-tier sibling of an error rule, same construction as `§10w` beside `§10`. |
+| Single `FastMCP` instance at `scitex_<pkg>._mcp_server.mcp`           | §1      | ✅ static   | `_resolve_mcp_server` tries `_mcp_server`, `mcp_server`, `_mcp.server`, `mcp.server`, `_mcp`, `mcp`, and in each the names `mcp`, `server`, `app`. |
+| Umbrella mounts with `safe_mount` (not hand-wrap, not direct `.mount`) | §1     | ✅ static   | Reads `scitex/_mcp/` of the installed umbrella as text. Two distinct violations: a tool of the package written by hand there although the package has a server, and a direct `mcp.mount(...)` outside `_compat.py`. |
+| The same defect, seen from a package that does not ship the umbrella | §1u | ✅ static | `scitex/_mcp/` ships in the UMBRELLA. In the audit of any other package the finding is attributed to `scitex` and is a **warning**: that package cannot fix it and must not be gated on it. Warn-tier sibling of an error rule, same construction as `§10w` beside `§10`. |
+| The umbrella finds the server of the package                          | §1u     | ✅ static   | A **warning** when the package has a server, but not under a module and name in `_MCP_PATH_CANDIDATES` / `_MCP_ATTR_CANDIDATES` of the umbrella: its tools are then missing from `scitex mcp start`. |
 | No double prefix (`<pkg>_<pkg>_*`)                                    | §1      | ✅ static   | Per-tool name check.                                                  |
-| Standalone tools use bare names when umbrella mounts with namespace   | §1/§2   | TODO        | If umbrella bridge calls `safe_mount(..., namespace="<pkg>")`, every tool registered on `scitex_<pkg>._mcp_server.mcp` must NOT start with `<pkg>_`. Auditor today only catches the umbrella half (hand-wrap); add the inverse to flag pre-prefixed standalone tools (the scitex-dataset 2026-05-06 case — 21 `dataset_<x>` tools renamed at once). |
+| Standalone tools use bare names when umbrella mounts with namespace   | §1/§2   | TODO        | The umbrella adds the namespace `<pkg>` at mount time, so a tool registered on `scitex_<pkg>._mcp_server.mcp` must NOT start with `<pkg>_`. Not checked yet; it should flag pre-prefixed standalone tools (the scitex-dataset 2026-05-06 case — 21 `dataset_<x>` tools renamed at once). |
 | Tool naming `<pkg>_<verb>_<noun>` snake_case                          | §2      | ✅ static   | snake_case + verb/noun split + bare-verb-allowlist for `_save`/`_speak`/etc. |
-| Required subcommands (`mcp start | doctor | list-tools | install`) on the CLI | §3 | ✅ static + behavioral | **Static:** click-tree walk verifies all four leaves under the `mcp` group; missing any one is a §3 violation (the scitex-scholar pre-2026-05-06 case shipped only `list-tools` and went unflagged because the check was behavioral-only). **Behavioral:** under `--behavioral`, also probes `<cli> mcp <sub> --help` to confirm the leaf actually wires up. |
+| Required subcommands (`mcp start | doctor | list-tools | install`) on the CLI | §3 | ✅ behavioral | Only with `--behavioral`: probes `<cli> mcp <sub> --help` for each of the four. Without that option nothing here looks for `start`, `doctor` or `install`; `audit-cli` §1a looks for `mcp list-tools`. TODO: a static walk of the click tree for all four. |
 | `mcp list-tools` accepts `-v|-vv|-vvv` and `--json`                   | §4      | ✅ behavioral | Monotonic ladder check + JSON parseability.                          |
 | `<pkg>_skills_list` and `<pkg>_skills_get` present                    | §5      | ✅ static   | Accepts both prefixed and bare (Convention A vs B).                  |
 | Every public Python API has matching MCP tool                         | §6      | ✅ static   | Functions only (classes filtered); >50% missing → flag. With a committed `.scitex/dev/mcp-parity-baseline.yaml` (`--write-parity-baseline`): exact shrink-only ratchet — new gap or stale entry → flag, backlog count printed. |
@@ -43,23 +44,24 @@ The matrix layout mirrors `audit-cli` ([CLI §1d](../02_cli/07_audit-cli.md)).
 
 ## What it should flag
 
-- **Mount drift.** Bridge file in `scitex/_mcp_tools/<pkg>.py` hand-wraps tools (any `@mcp.tool()` decorator) instead of `safe_mount`.
-- **Standalone-prefix drift.** Standalone `_mcp_server.mcp` registers a tool whose name starts with `<pkg>_` while the umbrella bridge mounts with `namespace="<pkg>"` — strip the prefix in the standalone (the namespace is added at mount time).
+- **Mount drift.** The umbrella writes tools of a package by hand (`@mcp.tool()` around an import of that package) although the package has a server that it could mount.
+- **Standalone-prefix drift.** Standalone `_mcp_server.mcp` registers a tool whose name starts with `<pkg>_` while the umbrella mounts it with the namespace `<pkg>` — strip the prefix in the standalone (the namespace is added at mount time).
 - **Double prefix.** Tool names `<pkg>_<pkg>_*` after mount.
 - **Banned bare leaves.** Tool name = `<pkg>` only (no verb), or `<pkg>_<verb>` only with no noun where transitive.
 - **Synonyms.** `<pkg>_ls` instead of `<pkg>_list`; `<pkg>_rm` instead of `<pkg>_delete`. Same "Avoid" column as the CLI catalog.
 - **Parity gap.** Public Python API exists but no MCP tool wraps it (or vice versa: orphan MCP tool with no matching API).
 - **Missing skills tools.** `<pkg>_skills_list` / `<pkg>_skills_get` absent.
-- **Missing `mcp` subcommands** on the CLI (`start`, `doctor`, `list-tools`, `show-installation`).
+- **Missing `mcp` subcommands** on the CLI (`start`, `doctor`, `list-tools`, `install`).
 - **`mcp list-tools` ladder broken.** `-vv` output ⊄ `-v` output (level not additive).
 
 ## Output and exit code
 
 - **Output:** human-readable findings on stderr; machine-readable summary on stdout when `--json` passed.
-- **Exit code:** always `0` — warns, doesn't fail. `--strict` (future) flips warnings to errors for CI gating.
+- **Exit code:** `0` without an error-severity finding, `1` with one. For a single package that could not be audited `2`; with `--all` that is `1`.
+- **Not checked:** when a part could not look, for example because the umbrella `scitex` is not installed or the server is in `_server` or `_mcp._server`, the output says `not checked:` with the reason, and `--json` has it in `not_checked`. It does not change the exit code.
 
 ## Operational notes
 
 - Run in CI for every `scitex-*` repo.
-- Parity check requires both the package AND the umbrella to be installed (so `list-python-apis` and `mcp list-tools` can both run).
+- The §6 parity check needs only the package. The two rows about the umbrella need an installed `scitex`.
 - Skip pass-through entries (same exemption mechanism as the CLI auditor — see [CLI §1c](../02_cli/05_pass-through.md)).
