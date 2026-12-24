@@ -10,6 +10,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A failing test no longer prints secrets from the environment. The pytest plugin that
+  scitex-dev installs replaces the value of every variable with a telling name (`*TOKEN*`,
+  `*SECRET*`, `*_KEY`, ...) and the password in an address by `<value of NAME>`, in
+  tracebacks, comparisons, captured output and result files. pytest printed them for each
+  test that holds a copy of `os.environ`, also for `subprocess.run(..., check=True)`.
+  Not covered: output shown live with `-s`.
+
 ### Fixed
 
 - The audit's check of environment-variable names (§6a) reads the source of the
