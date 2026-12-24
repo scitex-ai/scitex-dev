@@ -67,6 +67,8 @@ def clean_text(text: str, secrets: Mapping[str, str]) -> str:
 
 def _without_start(piece: str, value: str, name: str) -> str:
     """``piece`` stands before a cut: drop the start of ``value`` it ends with."""
+    if value[:MIN_PART] not in piece[-len(value) :]:
+        return piece
     for n in range(len(value) - 1, MIN_PART - 1, -1):
         if piece.endswith(value[:n]):
             return f"{piece[:-n]}<start of {name}>"
@@ -75,6 +77,8 @@ def _without_start(piece: str, value: str, name: str) -> str:
 
 def _without_end(piece: str, value: str, name: str) -> str:
     """``piece`` stands after a cut: drop the end of ``value`` it starts with."""
+    if value[-MIN_PART:] not in piece[: len(value)]:
+        return piece
     for n in range(len(value) - 1, MIN_PART - 1, -1):
         if piece.startswith(value[-n:]):
             return f"<end of {name}>{piece[n:]}"
