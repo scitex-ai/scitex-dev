@@ -616,7 +616,11 @@ def test_dispatcher_lets_a_clean_edit_pass(project, event):
 def _python(arguments, payload, extra_path=()):
     env = dict(
         os.environ,
-        PYTHONPATH=os.pathsep.join([*map(str, extra_path), str(SOURCE)]),
+        # Keep what is there: CI gives the newest packages through PYTHONPATH.
+        PYTHONPATH=os.pathsep.join(
+            [*map(str, extra_path), str(SOURCE)]
+            + [part for part in [os.environ.get("PYTHONPATH")] if part]
+        ),
         SCITEX_DEV_NO_DRIFT_WARN="1",
         SCITEX_LOGGING_FORCE_COLOR="0",
     )
