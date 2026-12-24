@@ -574,3 +574,53 @@ def test_ambiguous_source_owners_preserve_foreign_claim_diagnostics(installation
         len(owner.unowned_source_claims),
         "scitex-foreign-claim" in owner.unowned_source_claims[0],
     ) == (True, None, 1, True)
+
+
+@pytest.mark.parametrize(
+    ("mounted_as", "variant", "unknown"),
+    [
+        ("qzv", "unrecorded", []),
+        ("scitex-qzv", "unrecorded", []),
+        ("qzx", "unrecorded", ["umbrella qzx"]),
+        ("qzv", "unowned-source", ["umbrella qzv"]),
+    ],
+)
+def test_short_name_of_a_proven_owner_is_a_noun_for_its_group(
+    installation, tmp_path, mounted_as, variant, unknown
+):
+    # Arrange
+    peer = _install(installation, "scitex-qzv", "owned_cli_control", variant=variant)
+    parent, root = _parent(tmp_path)
+    root.add_command(click.Group("cli", callback=peer.callback), mounted_as)
+    out = []
+    # Act
+    with use_dict_root(parent):
+        _walk(root, [], out, "umbrella", owners=MountedOwners())
+    # Assert
+    assert _unknown(out) == unknown
+
+
+def test_owner_name_does_not_admit_a_command_inside_the_group(installation, tmp_path):
+    # Arrange
+    peer = _install(
+        installation, "scitex-qzv", "owned_cli_control", variant="unrecorded"
+    )
+    parent, root = _parent(tmp_path)
+    group = click.Group("cli", callback=peer.callback)
+    group.add_command(click.Command("qzv", callback=peer.callback))
+    root.add_command(group, "qzv")
+    out = []
+    # Act
+    with use_dict_root(parent):
+        _walk(root, [], out, "umbrella", owners=MountedOwners())
+    # Assert
+    assert _unknown(out) == ["umbrella qzv qzv"]
+
+
+def test_diarize_is_a_known_transitive_verb():
+    # Arrange
+    leaf = "diarize-audio"
+    # Act
+    labels = _classify(leaf)
+    # Assert
+    assert labels == {"verb-t"}
