@@ -178,3 +178,22 @@ def test_rename_onto_an_existing_directory_still_merges(tmp_path):
     _apply(tmp_path, "alpha", "beta")
     # Assert
     assert (tmp_path / "beta" / "child.txt").read_text() == "body\n"
+
+
+@pytest.mark.parametrize(
+    "pattern,replacement,after",
+    [
+        (r"(?<=foo)bar", "X", "X"),
+        (r"bar(?=baz)", "X", "X"),
+        (r"(?<=foo)(b)ar", r"<\1>", "<b>"),
+    ],
+)
+def test_regex_preview_uses_the_text_around_the_match(
+    tmp_path, pattern, replacement, after
+):
+    # Arrange
+    (tmp_path / "a.py").write_text("foobarbaz\n")
+    # Act
+    result = preview_rename(pattern, replacement, directory=str(tmp_path), regex=True)
+    # Assert
+    assert result.contents[0]["lines"][0]["after"] == after

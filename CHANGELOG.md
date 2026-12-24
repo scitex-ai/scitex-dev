@@ -25,6 +25,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   for a directory that would get the name of such a link or of a file.
 - `scitex-dev rename-symbols` handles every file name. A file with a line break in its name was
   left out without a message, and a name that is not UTF-8 stopped the command.
+- The preview of `scitex-dev rename-symbols --regex` is right for a pattern that looks at the
+  text around the match, such as `(?<=foo)bar`. It showed `bar -> bar`; only the preview was wrong.
 
 ## [0.74.0] - 2026-12-24
 
