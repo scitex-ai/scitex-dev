@@ -281,3 +281,35 @@ def test_json_mode_lists_skipped_paths(mixed_tree):
     payload = json.loads(result.stdout)
     names = sorted(Path(s["path"]).name for s in payload["data"]["skipped"])
     assert names == ["blob.bin", "latin1.txt", "node_modules"]
+
+
+# --- unusual file names ----------------------------------------------------
+
+
+@pytest.fixture(
+    params=[b"line\nbreak.txt", b"caf\xe9.txt"], ids=["line-break", "not-utf8"]
+)
+def oddly_named_file(tmp_path, request) -> Path:
+    path = tmp_path / os.fsdecode(request.param)
+    path.write_text("old_name\n")
+    return path
+
+
+def test_rename_reaches_a_file_with_an_unusual_name(oddly_named_file):
+    # Arrange
+    root = oddly_named_file.parent
+    # Act
+    _execute(root, "old_name", "new_name")
+    # Assert
+    assert oddly_named_file.read_text() == "new_name\n"
+
+
+def test_json_preview_lists_a_file_with_an_unusual_name(oddly_named_file):
+    # Arrange
+    root = str(oddly_named_file.parent)
+    argv = ["rename-symbols", "old_name", "new_name", "--root", root]
+    # Act
+    result = CliRunner().invoke(main, [*argv, "--dry-run", "--json"])
+    # Assert
+    files = [entry["file"] for entry in json.loads(result.stdout)["data"]["contents"]]
+    assert files == [str(oddly_named_file)]

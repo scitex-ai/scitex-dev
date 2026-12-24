@@ -23,6 +23,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `scitex-dev rename-symbols` no longer deletes a symbolic link that points to nowhere when a
   file gets the name of that link. The rename is refused before anything changes. The same holds
   for a directory that would get the name of such a link or of a file.
+- `scitex-dev rename-symbols` handles every file name. A file with a line break in its name was
+  left out without a message, and a name that is not UTF-8 stopped the command.
 
 ## [0.74.0] - 2026-12-24
 
