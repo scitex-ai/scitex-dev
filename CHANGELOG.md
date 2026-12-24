@@ -12,6 +12,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The docs tools and the docs and API search go on when a submodule needs an optional dependency
+  that is not installed (`scitex_sdk.app` without Django stopped them). The submodule is in the
+  result with the type `unavailable` and the reason, and a warning names it. The audit rule §6
+  (Python API and MCP tools) goes on too and prints a `[left-out]` line.
+- A package whose own import is broken stays visible: `get_docs` for this package raises, for
+  several packages it gets the key `error`, the searches log an error, and §6 reports it. The API
+  search passed over such a package without a word.
 - The umbrella MCP server lists each figure tool once. `scitex-plt` is another name of
   `figrecipe`, and both were mounted, so 96 tools came twice. `figrecipe_*` stays and
   `plt_*` goes: `plt_plt_bar` (or `plt_bar`) is `figrecipe_plt_bar`, `plt_fr_line` is
