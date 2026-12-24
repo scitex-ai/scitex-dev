@@ -74,6 +74,8 @@ _NOTICES = (
     "  [capability] scitex-plt: PS-139 skipped (declared capability: no-mcp)",
     "  [ratchet] scitex-plt: §6 parity backlog 3/9 Python APIs without an MCP tool,"
     " recorded in .scitex/dev/mcp-parity-baseline.yaml (may only shrink)",
+    "  [unchecked] scitex-io: §6 could not check 1 MCP tool(s), because the Python"
+    " API of that name is None here, as for a missing optional dependency: ['h5_copy']",
 )
 # Framing that never claimed to be a finding.
 _FRAMING = "=== audit-cli ==="
