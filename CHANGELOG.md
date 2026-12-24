@@ -80,6 +80,14 @@ versions follow [Semantic Versioning](https://semver.org/).
   an error. The two workflows that asked for it, one in scitex-hpc and one in
   scitex-agent-container, are removed. Spartan
   stays in the list of hosts. A `hosts.yaml` on a machine that still has these labels keeps them.
+- Tests no longer connect to the store in `SCITEX_STORE_DSN`. On a host of a deployment
+  every process has that variable, so a plain `pytest` created its schemas in the
+  production database. `scitex_dev.store.testing.writable_dsn()` now takes a server only
+  from `SCITEX_TEST_PG_DSN`, else it starts a private throwaway cluster. The declared
+  server must be on this machine and not on the ports of the managed store.
+  `ephemeral_schema()` refuses any other server too. **For CI:** a workflow that starts a
+  PostgreSQL service must set `SCITEX_TEST_PG_DSN`; with `SCITEX_STORE_DSN` alone the
+  tests start their own cluster, or fail where the PostgreSQL server is not installed.
 
 ## [0.74.0] - 2026-12-24
 
