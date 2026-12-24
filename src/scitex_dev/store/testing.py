@@ -147,8 +147,9 @@ def ephemeral_cluster_dsn() -> Iterator[str]:
 
     The cluster lives in a temporary directory, listens on a UNIX socket in
     that same directory, so it cannot collide with a real instance on a port.
-    The port is stated on both sides: it names the socket file, and an ambient
-    ``PGPORT`` must not choose it.
+    An ambient ``PGPORT`` must not choose the port, which names the socket
+    file: with one, the DSN states the port. Without one it does not, because
+    some callers accept only a DSN whose single option is ``host``.
     It uses trust authentication inside its owned temporary directory and is
     removed on exit whether or not the test passed. It runs non-durable
     (``initdb --no-sync``, ``fsync=off``): the data is discarded anyway, and
@@ -173,7 +174,9 @@ def ephemeral_cluster_dsn() -> Iterator[str]:
     data, sock, log = root / "data", root / "run", root / "postmaster.log"
     sock.mkdir()
     try:
-        dsn = f"postgresql://postgres@/postgres?host={sock}&port={_SOCKET_PORT}"
+        dsn = f"postgresql://postgres@/postgres?host={sock}"
+        if os.environ.get("PGPORT", str(_SOCKET_PORT)) != str(_SOCKET_PORT):
+            dsn += f"&port={_SOCKET_PORT}"
         redirected = _refusal(dsn)
         if redirected:
             raise RuntimeError(f"it could not be reached: {redirected}")

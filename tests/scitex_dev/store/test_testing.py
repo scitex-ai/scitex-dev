@@ -217,4 +217,21 @@ def test_an_ambient_port_does_not_choose_the_throwaway_socket():
     assert result.returncode == 0, result.stderr
 
 
+def test_without_an_ambient_port_the_address_names_only_the_host():
+    """The release helpers of scitex-io and scitex-scholar accept nothing else."""
+    # Arrange
+    script = (
+        "import os\n"
+        "os.environ.pop('PGPORT', None)\n"
+        "from urllib.parse import parse_qs, urlsplit\n"
+        "from scitex_dev.store.testing import ephemeral_cluster_dsn\n"
+        "with ephemeral_cluster_dsn() as dsn:\n"
+        "    print('options:', sorted(parse_qs(urlsplit(dsn).query)))\n"
+    )
+    # Act
+    result, _ = _run([sys.executable, "-c", script])
+    # Assert
+    assert "options: ['host']" in result.stdout, result.stderr
+
+
 # EOF
