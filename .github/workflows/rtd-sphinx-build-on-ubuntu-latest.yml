@@ -14,7 +14,9 @@ jobs:
       # Stage source-bound HTML with ordinary pushes; an admitted maintainer reviews
       # the artifact and opens the PR. Keep bot identity outside private CI admission.
       bundle_dir: src/scitex_dev/_sphinx_html
-      runs_on: '["self-hosted","Linux","X64","scitex-org-cpu"]'
+      # The checks of public repositories run on GitHub's own machines when the
+      # organization variable says so (the operator, 25 December 2026).
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
     if: "!contains(github.event.head_commit.message, 'docs(sphinx_html): refresh from CI build')"
     permissions:
       contents: write

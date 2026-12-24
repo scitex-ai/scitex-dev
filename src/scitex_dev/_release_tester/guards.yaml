@@ -1,0 +1,79 @@
+# One bad call for every PreToolUse guard of the agents and of the hosts, taken from the guard's own --self-test cases.
+# The calls are given to the guards as text; nothing ever runs them.
+# {main}: a repository on develop. {worktree}: its linked worktree on feature/test. {bloated}: one with 7 worktrees.
+# {600 lines}: that much Python.
+# cwd is {main} unless named.
+cases:
+  - {guard: enforce_develop_branch.sh, tool_name: Bash, tool_input: {command: "git checkout -b feature/new"}}
+  - {guard: deny_shared_branch_rewrite.sh, tool_name: Bash, tool_input: {command: "git push --force"}}
+  - {guard: enforce_force_flag.sh, tool_name: Bash, tool_input: {command: "rm foo.txt"}}
+  - {guard: enforce_git_dash_C.sh, tool_name: Bash, tool_input: {command: "git status"}}
+  - {guard: enforce_pytest_fullpath.sh, tool_name: Bash, tool_input: {command: "pytest tests/"}}
+  - {guard: enforce_ripgrep.sh, tool_name: Bash, tool_input: {command: "grep -R 'TODO' ."}}
+  - {guard: enforce_fd.sh, tool_name: Bash, tool_input: {command: "find . -type f"}}
+  - guard: enforce_delegation.sh
+    tool_name: Bash
+    tool_input: {command: "npm install"}
+    env: {CLAUDE_ORCHESTRATOR: "1"}      # it watches orchestrators only
+  - {guard: force_background_bash.sh, tool_name: Bash, tool_input: {command: "sleep 30"}}
+  - {guard: deny_commit_push_on_main_develop.sh, tool_name: Bash, tool_input: {command: "git commit -m x"}}
+  - {guard: deny_heavy_spartan_login.sh, tool_name: Bash, tool_input: {command: "ssh spartan 'pytest tests/ -x'"}}
+  - guard: enforce_hpc_login_node_whitelist.sh
+    tool_name: Bash
+    tool_input: {command: "pytest tests/ -x"}
+    env: {SAC_HPC_LOGIN_TEST_HOSTNAME: spartan-login1.hpc.unimelb.edu.au}
+  - {guard: enforce_worktree_path.sh, tool_name: Bash, tool_input: {command: "git worktree add /tmp/myworktree develop"}}
+  - {guard: deny_redirect_into_dotfiles.sh, tool_name: Bash, tool_input: {command: "cmd 2> /home/ywatanabe/.dotfiles/err.log"}}
+  - {guard: deny_broad_env_dump.sh, tool_name: Bash, tool_input: {command: "printenv"}}
+  - guard: deny_reload_watch_on_worktree_bloat.sh
+    tool_name: Bash
+    tool_input: {command: "python manage.py runserver"}
+    cwd: "{bloated}"
+  - {guard: enforce_pytest_worktree_source.sh, tool_name: Bash, tool_input: {command: "pytest tests/"}, cwd: "{worktree}"}
+  - guard: deny_backtick_in_prose_arg.sh
+    tool_name: Bash
+    tool_input: {command: 'scitex-cards comment my-card "all `ssh` on port 22"'}
+  - {guard: deny_hand_placed_scripts.sh, tool_name: Bash, tool_input: {command: "echo hi > $HOME/x.sh"}}
+  - guard: deny_hand_placed_scripts.sh
+    tool_name: Write
+    tool_input: {file_path: /home/ywatanabe/x.sh, content: "echo hi"}
+  - {guard: deny_edit_on_main_branch.sh, tool_name: Write, tool_input: {file_path: "{main}/tracked.py", content: "x=1"}}
+  - {guard: limit_line_numbers.sh, tool_name: Write, tool_input: {file_path: "{worktree}/src/long.py", content: "{600 lines}"}}
+  # Fails until somebody writes its list, project-switch/project-root-pollution-criteria.yaml: no copy has one.
+  - {guard: inhibit_project_root_pollution.sh, tool_name: Write, tool_input: {file_path: "{worktree}/stray-notes.tmp", content: "x"}}
+  - {guard: enforce_subagent_dedicated_worktree.sh, tool_name: Agent, tool_input: {description: x, prompt: y}}
+  # The tool Task is gone and Agent is let through on purpose. Only the hosts still register it.
+  - guard: force_background_agents_always.sh
+    tool_name: Task
+    tool_input: {description: x}
+    known: waiting for a settings change
+  - guard: encourage_telegram_reply.sh
+    tool_name: &reply mcp__claude-code-telegrammer__reply
+    tool_input: {chat_id: "1", text: hi, reply_to: ""}
+  # Its --self-test brings a word list of its own, so this is a phrase of the real list (forbidden-words.yaml).
+  - {guard: forbidden_words.sh, tool_name: *reply, tool_input: {chat_id: "1", text: "既存の問題"}}
+  - {guard: telegram_line_spacing.sh, tool_name: *reply, tool_input: {chat_id: "1", text: "1. a\n2. b"}}
+  - {guard: enforce_telegram_numbering.sh, tool_name: *reply, tool_input: {chat_id: "1", text: "Pick: A) ship now B) hold"}}
+  - {guard: enforce_telegram_no_bare_issue.sh, tool_name: *reply, tool_input: {chat_id: "1", text: "fix #162"}}
+  - {guard: enforce_telegram_use_lists.sh, tool_name: *reply, tool_input: {chat_id: "1", text: "did A, B, and C in one pass."}}
+  - {guard: enforce_telegram_no_filler.sh, tool_name: *reply, tool_input: {chat_id: "1", text: "Basically, X is Y."}}
+  - {guard: enforce_telegram_structured_format.sh, tool_name: *reply, tool_input: {chat_id: "1", text: "- A\n- B\n- C\n- D"}}
+  - guard: limit_telegram_message_length.sh
+    tool_name: *reply
+    # 200 characters; the limit is 140
+    tool_input: {chat_id: "1", text: "[REPORT] xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+
+# The same tool with a harmless call: the guard must let it pass.
+harmless:
+  Bash: {command: pwd}
+  Write: {file_path: "{worktree}/src/module.py", content: "x = 1\n"}
+  Agent: {description: x, prompt: y, isolation: worktree}
+  mcp__claude-code-telegrammer__reply: {chat_id: "1", text: hi, reply_to: "8964"}
+
+# Registered, but not there to stop a call, and why. Every other guard without a case is listed as "no test case".
+only warns:
+  warn_stale_worktree_base.sh: a worktree from an old base is still usable, so it tells and lets pass
+  encourage_telegram_terse_style.sh: it reminds of the style; the limits are in the other Telegram guards
+not a guard:
+  rtk hook claude: it rewrites commands
+  scitex-agent-container event ingest pretool: it records events

@@ -1380,7 +1380,11 @@ def _scan_env_vars(
 
 
 def _check_config_help(cmd: click.Command, package: str, out: list[Violation]) -> None:
-    """§6b — root --help must document the config-path fallback order."""
+    """§6b — root --help must document the config-path fallback order.
+
+    A command without a configuration file says so instead ("reads no
+    configuration file"), so that nobody has to invent a path.
+    """
     expected = _expected_env_prefix(package)
     if expected is None:
         return
@@ -1391,13 +1395,16 @@ def _check_config_help(cmd: click.Command, package: str, out: list[Violation]) -
     has_config_yaml = "config.yaml" in epilog_or_help
     has_env_ref = f"{expected.lower()}config" in epilog_or_help or expected in text
     has_path_hint = ".scitex/" in epilog_or_help or "~/.scitex" in epilog_or_help
-    if not (has_config_yaml or has_env_ref or has_path_hint):
+    # Help text is wrapped, so the sentence may run over a line end.
+    says_none = "reads no configuration file" in " ".join(epilog_or_help.split())
+    if not (has_config_yaml or has_env_ref or has_path_hint or says_none):
         out.append(
             Violation(
                 package,
                 "§6b",
                 f"root --help does not document config-path fallback "
-                f"(expected mention of 'config.yaml', '{expected}CONFIG', or '~/.scitex/...')",
+                f"(expected mention of 'config.yaml', '{expected}CONFIG', or '~/.scitex/...'; "
+                f"without a configuration file write 'reads no configuration file')",
             )
         )
 

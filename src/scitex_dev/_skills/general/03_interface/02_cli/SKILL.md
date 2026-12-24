@@ -35,7 +35,7 @@ Canonical CLI rules for every `scitex-*` package. Split into focused files; load
 | [14_stdout-stderr.md](14_stdout-stderr.md)                                                        | §8 — stream discipline                                             |
 | [15_audit-checklist.md](15_audit-checklist.md)                                                    | §9 — manual audit checklist                                        |
 | [16_example.md](16_example.md)                                                                    | Reference CLI shape (`scitex-plt`)                                 |
-| [17_option-positional-ordering.md](17_option-positional-ordering.md)                              | §10 — options on either side of positional must both parse (PS-134) |
+| [17_option-positional-ordering.md](17_option-positional-ordering.md)                              | §10 — options on either side of positional must both parse          |
 | [18_dev-subgroup-and-ecosystem-placement.md](18_dev-subgroup-and-ecosystem-placement.md)          | §11 — per-package `dev` subgroup; ecosystem ops only under `scitex dev ecosystem` |
 | [19_gui-commands.md](19_gui-commands.md)                                                          | §12 — canonical `gui` group (`open`/`serve`/`status`/`stop`)       |
 | [21_noun-verb-vocabulary.md](21_noun-verb-vocabulary.md)                                          | §1d — recommended noun & verb vocabulary tables (nouns, transitive/intransitive verbs, synonym avoidance) |

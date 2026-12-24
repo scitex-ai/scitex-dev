@@ -64,7 +64,7 @@ jobs:
         uses: contributor-assistant/github-action@v2.6.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PERSONAL_ACCESS_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+          PERSONAL_ACCESS_TOKEN: ${{ secrets.GH_PERSONAL_ACCESS_TOKEN }}
         with:
           path-to-signatures: "signatures/cla.json"
           path-to-document: "https://github.com/<owner>/<repo>/blob/main/CLA.md"
@@ -150,7 +150,7 @@ git -C $REPO checkout develop
 Quick scan for repos with the broken `[]` shape:
 
 ```bash
-PKGS=$(scitex-dev ecosystem list --json | python3 -c "import sys,json; print(' '.join(json.load(sys.stdin)['packages']))")
+PKGS=$(scitex-dev ecosystem list --names-only)
 for r in $PKGS; do
   size=$(gh api "repos/ywatanabe1989/$r/contents/signatures/cla.json?ref=cla-signatures" --jq '.size' 2>/dev/null)
   if [[ "$size" =~ ^[0-9]+$ ]] && (( size < 10 )); then
@@ -165,10 +165,9 @@ done
 
 ## Rule codes
 
-### Existing (in `scitex_dev._pyproject_lint`)
+All four are checked by `scitex_dev._ecosystem._release.pyproject_lint`:
+
 - `REL-11_invalid_pep639_license` — pyproject `license` is not the SPDX expression `"AGPL-3.0-only"`.
 - `E5C13_orphan_license_classifier` — `License :: …` trove classifier present (rejected by setuptools ≥80).
-
-### Future (TODO, 0.9.x)
-- `REL-12_missing_cla_workflow` — repo has no `.github/workflows/cla.yml`.
-- `E5C14_malformed_cla_signatures` — `signatures/cla.json` on `cla-signatures` branch is not a JSON object with key `signedContributors`.
+- `REL-12_missing_cla_workflow` (MEDIUM) — repo has no `.github/workflows/cla.yml`.
+- `E5C14_malformed_cla_signatures` (HIGH) — `signatures/cla.json` on `cla-signatures` branch is not a JSON object with key `signedContributors`.

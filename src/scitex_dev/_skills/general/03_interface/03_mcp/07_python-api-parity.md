@@ -106,6 +106,11 @@ surface is deliberately curated. A gap you intend to close is a ratchet.
 hides two fixes with very different costs, and estimating from the count
 alone will be wrong.
 
+A public name that exists but is `None`, because an optional dependency is not
+installed, is not in that count. The audit prints
+`[unchecked] <pkg>: §6 could not check N MCP tool(s) …`; install the extras of
+the package to check them.
+
 **Case 1 — the API exists, the export is missing.** A real, synchronous
 function already lives in the package; only the public re-export is absent.
 One line.

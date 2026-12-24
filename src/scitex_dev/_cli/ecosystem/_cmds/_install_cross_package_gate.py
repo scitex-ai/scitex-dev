@@ -36,6 +36,7 @@ from ...audit._project._check_umbrella_dep_and_integration import (
 )
 from ._gate_header import render_header_imports
 from ._gate_sentinel import BEGIN_SENTINEL, END_SENTINEL, split_at_sentinel
+from ._gone_imports_gate import install_gone_imports_test
 from ._write_target import assert_target_is_distribution, resolve_write_target
 
 #: What sits below the closing sentinel when there is no existing tail to
@@ -174,7 +175,10 @@ def register(ecosystem):
                 "is computed by the SAME function the PS-140 auditor "
                 "grades against, so a freshly generated gate is clean by "
                 "construction. Also creates `tests/integration/__init__.py` "
-                "if missing. Re-run with `--force` after adding or "
+                "if missing, and `test_imports_that_are_gone.py`, which "
+                "tries every import of an installed sister package against "
+                "the source of the day, names and lazy imports included. "
+                "Re-run with `--force` after adding or "
                 "removing a cross-package import — PS-140 fails on drift "
                 "in either direction, so a stale entry is a violation too. "
                 "Unregistered distributions are supported from their own "
@@ -292,6 +296,11 @@ def register(ecosystem):
                     "stale names by hand.",
                     err=True,
                 )
+            # A sister named only as text, or one PS-140 does not know
+            # (figrecipe), still has imports that can go dead.
+            install_gone_imports_test(
+                local, distribution, force=force, dry_run=dry_run
+            )
             return
 
         # Read BEFORE rendering, so the tail we are about to preserve comes
@@ -413,6 +422,9 @@ def register(ecosystem):
             click.echo(content)
             if not init.exists():
                 click.echo(f"# would write: {init}")
+            install_gone_imports_test(
+                local, distribution, force=force, dry_run=True
+            )
             return
 
         if target.exists() and not force:
@@ -443,6 +455,7 @@ def register(ecosystem):
         if not init.exists():
             init.write_text('"""Integration tests — cross-package runtime gates."""\n')
             click.echo(f"wrote {init}")
+        install_gone_imports_test(local, distribution, force=force, dry_run=False)
 
 
 # EOF

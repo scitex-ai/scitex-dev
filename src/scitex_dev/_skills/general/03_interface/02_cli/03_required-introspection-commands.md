@@ -16,7 +16,7 @@ Every `scitex-*` package CLI **must** expose two introspection commands so that 
 | `dev list-python-apis` | Public Python API (`__all__`)             | this file + [03_interface/01_python-api/SKILL.md](SKILL.md) |
 | `mcp list-tools`     | MCP tools registered by the package         | this file + [03_interface/03_mcp/SKILL.md](SKILL.md)        |
 | `skills {list, get, install}` | Bundled agent-facing skills (markdown leaves under `_skills/<pkg>/`) | this file + [03_interface/04_skills/SKILL.md](SKILL.md) |
-| `completion install` / `completion status` | Wires up / reports bash/zsh/fish tab-completion. **Required** — without it, every scitex-* CLI ships without working `<TAB>` completion (the 2026-05-06 scitex-hpc symptom). `completion install --shell bash` must source the cached completion script into the user's shell rc; `completion install --dry-run` prints the target rc file + script without writing (retires the old `print-shell-completion`). | §1b [04_exceptions.md](04_exceptions.md) |
+| `completion install` / `completion status` | Wires up / reports bash/zsh/fish tab-completion. **Required** — without it, every scitex-* CLI ships without working `<TAB>` completion (the 2026-05-06 scitex-hpc symptom). It writes a drop-in file, never an rc file (below). | §1b [04_exceptions.md](04_exceptions.md) |
 
 All follow the §1 noun-verb grammar:
 

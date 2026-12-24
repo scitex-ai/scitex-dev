@@ -45,8 +45,12 @@ scitex dev mcp --help
 ```
 
 Module paths, namespace composition and mounting adapters vary by installed
-version. Existing Root bridges use their `_mcp_tools/_compat.py` helper where
-applicable; that private helper is not a universal API every leaf must import.
+version. Since 2.30.2 the umbrella has no file per package: a loop in
+`scitex/_mcp/__init__.py` goes over the ecosystem registry, imports the server
+of each package and mounts it with `safe_mount` from `scitex/_mcp/_compat.py`.
+The loop looks in the modules `_mcp_server`, `mcp_server`, `_mcp.server`,
+`mcp.server`, `_server` and `_mcp._server` for `mcp`, `server` or `app`, so a
+leaf exports its server in one of these places and imports nothing from Root.
 A configured upstream transport/proxy can preserve leaf ownership without
 importing its handlers into the dispatcher.
 

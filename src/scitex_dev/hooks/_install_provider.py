@@ -19,7 +19,9 @@ def install_provider(
 ):
     """Merge one provider's bindings; preserve unrelated settings and hooks."""
     path = Path(config_path).expanduser().resolve()
-    rules = [r for r in discover_hooks() if r.provider == provider]
+    rules = [
+        r for r in discover_hooks() if r.provider == provider and not r.runs_elsewhere
+    ]
     if not rules or any(not r.check for r in rules):
         raise ValueError(f"Provider {provider!r} must expose executable check bindings")
     command = shlex.join(

@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import scitex_logging as slogging
+
 from ..._core.config import _load_knob_state, load_config
 from ...skill_registry import SkillRegistryError
+from .._core import successor_among
+
+logger = slogging.getLogger(__name__)
 
 
 class SkillPackages(dict):
@@ -21,7 +26,9 @@ def discover_skill_packages(*, package=None, owner=None, path=None) -> dict[str,
     """Read skill entry points without importing their provider modules.
 
     One distribution may legitimately expose several skill namespaces. Duplicate
-    namespace declarations by different owners or targets are refused.
+    namespace declarations by different owners or targets are refused, except
+    those of a retired package and its successor (``superseded_by`` in the
+    ecosystem registry): the successor is taken, and a log line says so.
     """
     from ..._core.provider_metadata import read_provider_metadata
 
@@ -55,10 +62,20 @@ def discover_skill_packages(*, package=None, owner=None, path=None) -> dict[str,
         if previous is not None and (
             previous != module or result.owners[provider.name] != owner
         ):
-            raise SkillRegistryError(
-                f"ambiguous skill namespace {provider.name!r}: "
-                f"{result.owners[provider.name]!r} and {owner!r}"
+            other = result.owners[provider.name]
+            successor = successor_among(other, owner)
+            if successor is None:
+                raise SkillRegistryError(
+                    f"ambiguous skill namespace {provider.name!r}: "
+                    f"{other!r} and {owner!r}"
+                )
+            retired = owner if successor == other else other
+            logger.warning(
+                "Skills %r come from '%s', not from '%s', which it replaces. "
+                "Uninstall '%s'.", provider.name, successor, retired, retired
             )
+            if successor == other:
+                continue
         result[provider.name] = module
         result.owners[provider.name] = owner
     return result

@@ -18,6 +18,7 @@ reader will meet it.
 from __future__ import annotations
 
 from scitex_dev._ecosystem_jobs._placement_provider import provide_placement
+from scitex_dev.jobs._placement import EXCLUDED, decide
 
 
 def _hosts_for(job: str) -> tuple[str, ...]:
@@ -81,8 +82,13 @@ class TestOnlyGenuineSingletonsAreDeclared:
         records = provide_placement()
         # Act
         empty = [r.job for r in records if not r.hosts]
-        # Assert
-        assert empty == []
+        # Assert -- an empty list switches a job off on every host; only a job
+        # that ships switched off may have one.
+        assert set(empty) <= {
+            "scitex-dev-release-tests",
+            "scitex-dev-skills-drift",
+            "scitex-dev-skills-sync",
+        }
 
 
 
@@ -125,3 +131,30 @@ def test_pypi_publication_audit_is_placed_on_exactly_one_host():
     hosts = [h for r in records for h in r.hosts]
     # Assert
     assert len(hosts) == 1
+
+
+def test_release_tests_are_off_on_a_host_nobody_named():
+    # Arrange
+    records = provide_placement()
+    # Act
+    decision = decide("scitex-dev-release-tests", records, host="some-host")
+    # Assert
+    assert decision.state == EXCLUDED
+
+
+def test_skills_sync_is_off_on_a_host_nobody_named():
+    # Arrange
+    records = provide_placement()
+    # Act
+    decision = decide("scitex-dev-skills-sync", records, host="some-host")
+    # Assert
+    assert decision.state == EXCLUDED
+
+
+def test_skills_drift_is_off_on_a_host_nobody_named():
+    # Arrange
+    records = provide_placement()
+    # Act
+    decision = decide("scitex-dev-skills-drift", records, host="some-host")
+    # Assert
+    assert decision.state == EXCLUDED

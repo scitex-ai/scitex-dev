@@ -23,6 +23,7 @@ ecosystem maintainers ([../SKILL.md](../SKILL.md)).
 ### Periodic quality pass — what to observe, then what it authorises
 
 4. [02_checklist.md](02_checklist.md) — §0–§10: the strategic /speak-and-call runbook — scope gate, repo-level and content-level audits, automation audits, append-only log
+   - [09_checklist-automation-and-reporting.md](09_checklist-automation-and-reporting.md) — §8–§10: nightly schedule, optional deps, reporting
 5. [07_release-gate-probes.md](07_release-gate-probes.md) — §11–§19: response protocol, do-not-touch guard, and the standing release-blocking probes plus the ten release-gate questions
 
 ### Verification — trusting your own measurements
