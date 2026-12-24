@@ -43,6 +43,11 @@ _CONTROL_PLANE_HOST = "scitex-compute-04"
 #: themselves run on scitex-compute-01.
 RELEASE_TESTS_HOSTS: tuple[str, ...] = ()
 
+#: The host that starts the daily ``scitex-dev-skills-drift``. Empty: no host does.
+#: One host is enough (the list of inspected packages lies in its home); it needs
+#: ``uv`` and a sac that has ``sac sandbox exec-agent``.
+SKILLS_DRIFT_HOSTS: tuple[str, ...] = ()
+
 
 def provide_placement() -> list[PlacementRecord]:
     """Return scitex-dev's placement records for the federation.
@@ -104,6 +109,7 @@ def provide_placement() -> list[PlacementRecord]:
             hosts=(_CONTROL_PLANE_HOST,),
         ),
         PlacementRecord(job="scitex-dev-release-tests", hosts=RELEASE_TESTS_HOSTS),
+        PlacementRecord(job="scitex-dev-skills-drift", hosts=SKILLS_DRIFT_HOSTS),
     ]
 
 

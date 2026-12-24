@@ -17,6 +17,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   that are installed. It also gives every PreToolUse guard of the agents one bad call that it
   must stop. What was not tested is listed as such, never as passed. The nightly job
   `scitex-dev-release-tests` is off until a host is named in `RELEASE_TESTS_HOSTS`.
+- `scitex-dev ecosystem validate-skills-drift` compares the skill pages of released packages with
+  their code. A program looks for empty pages and for commands, options and imports that do not
+  exist; a sealed AI, started through sac, reads the rest. It takes the packages released since
+  their last inspection and the one that waits longest, writes a report and one card for the
+  maintainer, and corrects nothing. Without a working sac it ends with exit 3. The daily job
+  `scitex-dev-skills-drift` is off until a host is named in `SKILLS_DRIFT_HOSTS`.
 
 ### Fixed
 

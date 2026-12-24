@@ -66,6 +66,7 @@ JOB_LOG_TARGETS: dict[str, tuple[str, str]] = {
     "scitex-dev-branch-hygiene-remote": ("dev", "cron-branch-hygiene-remote"),
     "scitex-dev-pypi-publication-audit": ("dev", "timer-pypi-publication-audit"),
     "scitex-dev-release-tests": ("dev", "cron-release-tests"),
+    "scitex-dev-skills-drift": ("dev", "timer-skills-drift"),
 }
 
 #: Pure shell bodies for the jobs whose body is not a Python entry point —
@@ -217,6 +218,12 @@ JOB_SHELL_BODIES: dict[str, str] = {
     "scitex-dev-release-tests": (
         "date -u +'== release-tests %Y-%m-%dT%H:%MZ =='; "
         "scitex-dev ecosystem test-releases --host scitex-compute-01; "
+        "rc=$?; [ \"$rc\" -le 1 ]"
+    ),
+    # Exit 1 (pages differ from the code) is a finding, sent as a card; 3 is a failure.
+    "scitex-dev-skills-drift": (
+        "date -u +'== skills-drift %Y-%m-%dT%H:%MZ =='; "
+        "nice -n 10 scitex-dev ecosystem validate-skills-drift --max 3; "
         "rc=$?; [ \"$rc\" -le 1 ]"
     ),
 }
@@ -637,6 +644,29 @@ def provide_jobs() -> list[JobSpec]:
                 "listed in _placement_provider.RELEASE_TESTS_HOSTS, which "
                 "need srun and the dotfiles repository. Log at "
                 "~/.scitex/dev/runtime/logs/cron-release-tests.log."
+            ),
+        ),
+        JobSpec(
+            name="scitex-dev-skills-drift",
+            kind="timer",
+            schedule="",
+            command=_exec_command("scitex-dev-skills-drift"),
+            on_boot_sec="30min",
+            on_unit_active_sec="1d",
+            timeout_sec=14_400,
+            environment_file="%h/.scitex/dev/skills-drift.env",
+            description=(
+                "Daily comparison of the skill pages of three released "
+                "packages with their code by a sealed AI. Runs `scitex-dev "
+                "ecosystem validate-skills-drift --max 3`; one card per "
+                "package with findings goes to its maintainer. Results of 90 "
+                "days stay in ~/.scitex/dev/runtime/skills-drift/<UTC time>/. "
+                "Off by default: it runs only on the hosts listed in "
+                "_placement_provider.SKILLS_DRIFT_HOSTS. The host provides "
+                "PATH (uv, sac), SCITEX_STORE_DSN and, when sac needs a "
+                "special call, SCITEX_DEV_SKILLS_DRIFT_READER in "
+                "~/.scitex/dev/skills-drift.env. Log at "
+                "~/.scitex/dev/runtime/logs/timer-skills-drift.log."
             ),
         ),
         JobSpec(
