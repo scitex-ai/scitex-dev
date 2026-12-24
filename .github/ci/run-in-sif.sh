@@ -123,15 +123,12 @@ echo "postgres=$($PGBIN/postgres --version) socket=$PGDIR readiness=verified"
 
 # Only this verified socket-only cluster replaces the refused import-time
 # endpoint. Keep every other application setting in the literal allowlist.
-# SCITEX_TEST_PG_DSN declares that this cluster is disposable: the tests take a
-# server from that variable only, never from SCITEX_STORE_DSN.
 scitex_test_run() {
     scitex_release_run env \
         "PYTHONPATH=$TMPDIR/site:$PWD/src" \
         "MPLBACKEND=Agg" "MPLCONFIGDIR=$MPLCONFIGDIR" \
         "PGHOST=$PGDIR" "PGPORT=5432" "PGUSER=postgres" "PGDATABASE=postgres" \
-        "PGPASSFILE=$TMPDIR/refused-pgpass" "SCITEX_STORE_DSN=$SCITEX_STORE_DSN" \
-        "SCITEX_TEST_PG_DSN=$SCITEX_STORE_DSN" "$@"
+        "PGPASSFILE=$TMPDIR/refused-pgpass" "SCITEX_STORE_DSN=$SCITEX_STORE_DSN" "$@"
 }
 
 # Parallelise with pytest-xdist within this shared runner job's budget.

@@ -279,15 +279,7 @@ CAPABILITY_PREFLIGHT = (
     'verify-postgres-capability.py" \\\n    --bin-dir "$PGBIN"'
     ' --expected-version "$PG_CAPABILITY_VERSION"\n\n'
 )
-# The run's own cluster is declared disposable to the tests, in the variable
-# that scitex_dev.store.testing reads. Nothing else in the launcher changes.
-TEST_CLUSTER_NOTE = (
-    "# SCITEX_TEST_PG_DSN declares that this cluster is disposable: the tests take a\n"
-    "# server from that variable only, never from SCITEX_STORE_DSN.\n"
-)
-TEST_CLUSTER_VARIABLE = ' \\\n        "SCITEX_TEST_PG_DSN=$SCITEX_STORE_DSN"'
-# Whole reviewed body after reversing ONLY the two PostgreSQL capability seams
-# and the declaration of the test cluster.
+# Whole reviewed body after reversing ONLY the two PostgreSQL capability seams.
 # This successor explicitly includes the bounded shared-runner worker policy;
 # all original installer, test/coverage flags and cleanup remain in the digest.
 REVIEWED_WORKER_BUDGET_RUN_SHA256 = "3d054a092770bc3773f025a5a5f59fc2daa4b9fb8adcb42005fdc59a81140043"
@@ -300,18 +292,16 @@ class SourceCompositionTests(unittest.TestCase):
         # Arrange
         text = (ROOT / ".github/ci/run-in-sif.sh").read_text()
         # Act
-        restored = text.replace(DECLARED_PG_SELECTION, ORIGINAL_PG_SELECTION)
-        for seam in (CAPABILITY_PREFLIGHT, TEST_CLUSTER_NOTE, TEST_CLUSTER_VARIABLE):
-            restored = restored.replace(seam, "")
+        restored = text.replace(DECLARED_PG_SELECTION, ORIGINAL_PG_SELECTION).replace(
+            CAPABILITY_PREFLIGHT, ""
+        )
         observed = hashlib.sha256(restored.encode()).hexdigest()
         # Assert
         assert (
             text.count(DECLARED_PG_SELECTION),
             text.count(CAPABILITY_PREFLIGHT),
-            text.count(TEST_CLUSTER_NOTE),
-            text.count(TEST_CLUSTER_VARIABLE),
             observed,
-        ) == (1, 1, 1, 1, REVIEWED_WORKER_BUDGET_RUN_SHA256)
+        ) == (1, 1, REVIEWED_WORKER_BUDGET_RUN_SHA256)
 
     def test_neutral_capability_check_precedes_full_installer_and_server(self):
         # Arrange

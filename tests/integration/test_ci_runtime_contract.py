@@ -31,7 +31,6 @@ def test_inner_runner_requires_postgres_and_full_extras():
         '"$(dirname "${BASH_SOURCE[0]}")/verify-postgres-capability.py"' in runner,
         'target="$TMPDIR/site" -e ".[all,dev]"' in runner,
         'SCITEX_STORE_DSN="postgresql://postgres@${PGHOST_ENC}/postgres"' in runner,
-        '"SCITEX_TEST_PG_DSN=$SCITEX_STORE_DSN"' in runner,
         "readiness query" in runner,
         ' -e ".[dev]"' not in runner,
     )

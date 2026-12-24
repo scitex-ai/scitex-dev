@@ -84,6 +84,15 @@ except ImportError as exc:  # too old, or a different tree entirely
 
 pytest_configure = make_pytest_configure("scitex_dev", _PROJECT_ROOT)
 
+# At import, because tests/scitex_dev/store/conftest.py opens its cluster at
+# import and is loaded after this file. An explicit declaration wins.
+from tests._launcher_cluster import launcher_cluster_dsn  # noqa: E402
+
+if not os.environ.get("SCITEX_TEST_PG_DSN"):
+    _launcher_dsn = launcher_cluster_dsn(os.environ)
+    if _launcher_dsn:
+        os.environ["SCITEX_TEST_PG_DSN"] = _launcher_dsn
+
 
 # --------------------------------------------------------------------------- #
 # Live card-store shield (incident 2026-07-21 — third store wipe)             #
