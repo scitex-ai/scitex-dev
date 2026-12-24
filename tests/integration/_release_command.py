@@ -24,13 +24,17 @@ def _read_bounded(path, *, tail=False):
         return "unavailable: " + type(error).__name__
 
 
-def run_release_command(command, root, environment, **options):
-    """Keep the original five-second deadline and re-raise its failure."""
+def run_release_command(command, root, environment, *, timeout=60, **options):
+    """Run one fixture command; re-raise a timeout with evidence attached.
+
+    The limit only has to catch a hang. Five seconds was less than a wait for
+    the disk journal of a busy host.
+    """
     observation = OwnedChildObservation(root)
     observation.start()
     try:
         return subprocess.run(
-            command, cwd=root, env=environment, capture_output=True, timeout=5,
+            command, cwd=root, env=environment, capture_output=True, timeout=timeout,
             **options,
         )
     except subprocess.TimeoutExpired as error:

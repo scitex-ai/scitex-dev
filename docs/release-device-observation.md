@@ -32,8 +32,8 @@ not included in this added context.
 These are byte/count bounds, not a guarantee that kernel operations complete
 within a deadline. Collection remains on the existing background thread. Its
 24-sample cap, one-second initial wait, quarter-second interval and quarter-second
-close/join remain unchanged; incomplete collection stays explicit. The original
-five-second subprocess call, timeout exception, PID/cwd checks, process cleanup,
+close/join remain unchanged; incomplete collection stays explicit. The
+subprocess call, its limit, timeout exception, PID/cwd checks, process cleanup,
 runner/admission settings and filesystem durability policy are unchanged.
 
 Controls use actual owned temporary files and the real observer in

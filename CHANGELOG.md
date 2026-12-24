@@ -46,6 +46,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   S003, S004 and S006 accept either package, and S005 does not ask for `import scitex`.
   `linter validate-files` takes several paths. S010 accepts numbered names (`01_plot.py`).
   Where scitex-session itself brings these rules, that package needs the same change.
+- Tests: git commands in the release tests may take 60 seconds, not 5. They failed when the
+  disk of the host was busy.
 
 ## [0.74.0] - 2026-12-24
 
