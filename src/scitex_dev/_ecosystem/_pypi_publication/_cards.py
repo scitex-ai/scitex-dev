@@ -101,8 +101,8 @@ def write_cards(
                     repo=result.repo,
                     kind="task",
                     created_by=cfg.created_by,
-                    assignee=cfg.assignee,
-                    agent=cfg.assignee,
+                    assignee=cfg.owner_of(result.repo),
+                    agent=cfg.owner_of(result.repo),
                     **fields,
                 )
         elif existing.get("status") in OPEN_STATUSES:

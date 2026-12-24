@@ -6,10 +6,9 @@
 
 org: scitex-ai
 
-# A tag absent from PyPI is a finding only after this many hours: a release
-# workflow normally publishes within minutes, and an hour-old tag may simply
-# still be in its test matrix.
-threshold_hours: 24
+# A tag absent from PyPI is a finding only after this many hours. A release
+# publishes within minutes; its test matrix may take most of an hour.
+threshold_hours: 1
 
 # Repositories never audited, with the reason (shown as an info line).
 # Archived repositories and GitHub forks are skipped automatically.
@@ -34,6 +33,9 @@ card:
   blocker: operator-decision
   created_by: scitex-dev-pypi-publication-audit
   assignee: scitex-dev-pypi-publication-audit
+  # Repository -> agent whose inbox gets the card; `assignee` takes the rest.
+  # Agents change faster than releases: set this in the host override.
+  owners: {}
 
 # One batched ops mail per run (scitex-notification profile; "ops" is
 # From no-reply@scitex.ai To dev@scitex.ai, configured on the running host).

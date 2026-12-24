@@ -10,6 +10,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `scitex-dev ecosystem audit-pypi-publication` finds a failed release within the hour. Its timer
+  runs every 15 minutes instead of daily, a tag missing from PyPI is a finding after 1 hour
+  instead of 24, and the card goes to the agent that owns the repository (`card.owners` in the
+  configuration). It reads 25 repositories with one GraphQL request; it made 3 to 5 requests for
+  each repository before.
+
 ### Fixed
 
 - The names in `GIT_AUTHOR_NAME` and similar variables stay readable in the report of a
