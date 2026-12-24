@@ -25,7 +25,15 @@ def load():
     return None
 
 
-__all__ = ["h5_copy", "h5_list", "h5_repack", "h5_verify", "load", "table"]
+def __getattr__(name):
+    if name == "h5_serve":
+        import scitex_extra_that_is_not_installed
+    raise AttributeError(name)
+
+
+__all__ = [
+    "h5_copy", "h5_list", "h5_repack", "h5_verify", "h5_serve", "load", "table", "gone"
+]
 """
 _HDF5 = """
 import scitex_extra_that_is_not_installed
@@ -124,6 +132,26 @@ def test_a_recorded_gap_is_not_stale_when_its_name_is_none(check, tmp_path):
     findings, _ = check([])
     # Assert
     assert findings == []
+
+
+def test_a_name_that_fails_to_load_is_not_checked_either(check):
+    # Arrange
+    tools = ["h5_serve"]
+    # Act
+    _, notes = check(tools)
+    # Assert
+    assert "could not check 1 MCP tool(s)" in notes
+
+
+def test_a_name_only_listed_in_all_is_not_excused(check):
+    # Arrange
+    tools = ["gone", *_UNKNOWN_TOOLS]
+    # Act
+    findings, _ = check(tools)
+    # Assert
+    assert [f.split(" (")[0] for f in findings] == [
+        "5 MCP tools have no matching Python API"
+    ]
 
 
 # EOF

@@ -37,6 +37,11 @@ def installed(tmp_path):
         sys.modules.pop(name, None)
 
 
+def _documented(result) -> list[str]:
+    """The names with documentation, without those listed as unavailable."""
+    return [n for n, m in result["modules"].items() if m["type"] != "unavailable"]
+
+
 def test_a_name_that_cannot_be_read_is_named_with_its_reason(installed):
     # Arrange
     module = installed["fixture-lazy"]
@@ -55,7 +60,7 @@ def test_the_other_names_of_that_package_are_documented(installed):
     # Act
     result = introspect_package(module)
     # Assert
-    assert list(result["modules"]) == ["works"]
+    assert _documented(result) == ["works"]
 
 
 def test_get_docs_answers_for_every_package(installed):
@@ -66,7 +71,7 @@ def test_get_docs_answers_for_every_package(installed):
     # Act
     docs = get_docs(_discover_fn=discover)
     # Assert
-    assert [list(docs[name]["modules"]) for name in installed] == [
+    assert [_documented(docs[name]) for name in installed] == [
         ["works"],
         ["plain_answer"],
     ]

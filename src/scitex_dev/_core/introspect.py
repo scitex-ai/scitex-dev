@@ -8,10 +8,11 @@ Generates a minimal JSON doc structure by introspecting the installed package.
 
 from __future__ import annotations
 
-import importlib
 import inspect
 import scitex_logging as slogging
 from typing import Any, Optional
+
+from .load_members import import_or_none, load_members
 
 logger = slogging.getLogger(__name__)
 
@@ -23,14 +24,16 @@ def introspect_package(module_name: str) -> Optional[dict[str, Any]]:
         module_name: Python import name (e.g. "scitex_writer").
 
     Returns:
-        Dict with package docs, or None if module can't be imported. Its
-        ``skipped`` maps each public name that could not be read to the reason,
-        for example a lazy name whose optional dependency is not installed.
+        Dict with package docs, or None if the module or a dependency of it is not
+        installed. Its ``skipped`` maps each public name that cannot be loaded to
+        the reason, for example a submodule whose optional dependency is missing.
+        Such a name is also listed in ``modules`` with the type "unavailable".
+
+    Raises:
+        ImportError: If an import inside the package itself fails.
     """
-    try:
-        mod = importlib.import_module(module_name)
-    except ImportError:
-        logger.debug("Cannot import %s for introspection", module_name)
+    mod = import_or_none(module_name)
+    if mod is None:
         return None
 
     result = {
@@ -46,13 +49,16 @@ def introspect_package(module_name: str) -> Optional[dict[str, Any]]:
     if all_names is None:
         all_names = [n for n in dir(mod) if not n.startswith("_")]
 
-    for name in sorted(all_names):
-        try:
-            obj = getattr(mod, name)
-        except Exception as error:  # a lazy name can fail in any way
-            result["skipped"][name] = f"{type(error).__name__}: {error}"
-            continue
+    members, left_out = load_members(mod, sorted(all_names), package=module_name)
+    for name, reason in left_out.items():
+        logger.warning("%s.%s is left out: %s", module_name, name, reason)
+        result["skipped"][name] = reason
+        result["modules"][name] = {
+            "type": "unavailable",
+            "description": f"Left out: {reason}",
+        }
 
+    for name, obj in members.items():
         if inspect.ismodule(obj):
             result["modules"][name] = _introspect_module(obj)
         elif inspect.isclass(obj):

@@ -9,10 +9,16 @@ readers + orchestration) stays under the per-file line budget.
 from __future__ import annotations
 
 from ._audit import Violation
+from ._mcp_names import _short_name
 from ._mcp_parity_baseline import ParityBaseline, ratchet_violations
 from ._mcp_tool_naming import _OBJECT_FROM_PARAM_VERBS, STANDARD_TOOL_NAMES
 
-__all__ = ["_parity_violations", "_tool_matches_api", "missing_python_apis"]
+__all__ = [
+    "_allowlist_violations",
+    "_parity_violations",
+    "_tool_matches_api",
+    "missing_python_apis",
+]
 
 
 def _tool_matches_api(tool: str, api: str) -> bool:
@@ -126,6 +132,47 @@ def _parity_violations(
                 "async MCP wrappers that return JSON strings — that "
                 "publishes a transport shape as a Python API and is worse "
                 "than the gap. See 03_interface/03_mcp/07_python-api-parity.",
+            )
+        )
+    return out
+
+
+def _allowlist_violations(
+    package: str, allowlist: set[str], mcp_normalized: set[str]
+) -> list[Violation]:
+    """§6 with an explicit allowlist: the registered tools must equal the
+    declared ``mcp_tools_allowlist`` (``skills_list`` / ``skills_get`` always
+    permitted). Flags tools the server exposes but didn't declare, and declared
+    names with no registered tool — finer control than the boolean exemption.
+
+    Split out (pure set comparison) so it is testable without import/registry
+    I/O, mirroring :func:`_parity_violations`.
+    """
+    out: list[Violation] = []
+    skill_tools = {"skills_list", "skills_get"}
+    short = _short_name(package)
+    allow_norm = {n.removeprefix(f"{short}_") for n in allowlist} - skill_tools
+    actual = mcp_normalized - skill_tools
+
+    undeclared = actual - allow_norm
+    if undeclared:
+        out.append(
+            Violation(
+                package,
+                "§6",
+                f"MCP tool(s) not in mcp_tools_allowlist: {sorted(undeclared)} "
+                "— add them to the allowlist or remove the tool",
+            )
+        )
+
+    missing = allow_norm - actual
+    if missing:
+        out.append(
+            Violation(
+                package,
+                "§6",
+                f"mcp_tools_allowlist names with no registered MCP tool: "
+                f"{sorted(missing)} — register the tool or fix the allowlist",
             )
         )
     return out

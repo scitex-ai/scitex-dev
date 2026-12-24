@@ -36,12 +36,12 @@ that did NOT declare the exemption.
 
 from __future__ import annotations
 
-import importlib
 import re
 from dataclasses import replace
 from pathlib import Path
 from typing import get_origin
 
+from ...._core.load_members import import_or_none, load_members
 from ._audit import Violation
 from ._mcp_names import _import_name, _short_name
 from ._mcp_parity_baseline import (
@@ -54,6 +54,7 @@ from ._mcp_parity_baseline import (
 # Pure name comparison lives in `_mcp_parity_match` (line budget);
 # re-exported so existing importers keep their paths.
 from ._mcp_parity_match import (
+    _allowlist_violations,
     _parity_violations,
     _tool_matches_api,
     missing_python_apis,
@@ -251,17 +252,28 @@ def _python_api_names(package: str) -> set[str]:
        comparison so the MCP tool naming convention still applies
        (a tool named ``agent_list`` matches either ``pkg.agent_list``
        or ``pkg.agent.list``).
+
+    A name that cannot be loaded because an optional dependency is missing is
+    left out with a visible notice. A failing import inside the package itself
+    raises ``ImportError``.
     """
     import inspect as _inspect
 
     import_name = _import_name(package)
     try:
-        mod = importlib.import_module(import_name)
+        mod = import_or_none(import_name)
+    except ImportError:
+        raise
     except Exception:
+        return set()
+    if mod is None:
         return set()
     names = getattr(mod, "__all__", None)
     if names is None:
         names = [n for n in dir(mod) if not n.startswith("_")]
+    members, left_out = load_members(
+        mod, [n for n in names if isinstance(n, str)], package=import_name
+    )
     out: set[str] = set()
     # One operation re-exported both flat (`pkg.describe`) and nested
     # (`pkg.descriptive.describe`) is ONE operation: counting it twice made
@@ -269,16 +281,13 @@ def _python_api_names(package: str) -> set[str]:
     # function is already exported flat are skipped below.
     flat_ops = {
         id(_inspect.unwrap(v))
-        for v in (getattr(mod, n, None) for n in names if isinstance(n, str))
+        for v in members.values()
         if callable(v)
         and not _inspect.isclass(v)
         and not _inspect.ismodule(v)
         and get_origin(v) is None
     }
-    for n in names:
-        if not isinstance(n, str):
-            continue
-        val = getattr(mod, n, None)
+    for n, val in members.items():
         if val is None or _inspect.isclass(val) or get_origin(val) is not None:
             continue
         if _inspect.ismodule(val):
@@ -290,10 +299,11 @@ def _python_api_names(package: str) -> set[str]:
             sub_names = getattr(val, "__all__", None)
             if sub_names is None:
                 continue
-            for sub_n in sub_names:
-                if not isinstance(sub_n, str):
-                    continue
-                sub_val = getattr(val, sub_n, None)
+            sub_members, sub_left_out = load_members(
+                val, [s for s in sub_names if isinstance(s, str)], package=import_name
+            )
+            left_out.update({f"{n}.{s}": why for s, why in sub_left_out.items()})
+            for sub_n, sub_val in sub_members.items():
                 if (
                     sub_val is None
                     or _inspect.isclass(sub_val)
@@ -311,6 +321,12 @@ def _python_api_names(package: str) -> set[str]:
             continue
         if callable(val):
             out.add(n)
+    if left_out:
+        import click
+
+        # Visible, like the no-mcp notice: the comparison is incomplete here.
+        for n, why in sorted(left_out.items()):
+            click.echo(f"  [left-out] {package}: §6 did not read {n} ({why})", err=True)
     return out
 
 
@@ -380,7 +396,12 @@ def _check_api_parity(
         out.extend(_allowlist_violations(package, allowlist, mcp_normalized))
         return
 
-    py_apis = _python_api_names(package)
+    try:
+        py_apis = _python_api_names(package)
+    except (ImportError, AttributeError) as exc:
+        why = f"an import inside the package fails: {type(exc).__name__}: {exc}"
+        out.append(Violation(package, "§6", why))
+        return
     if not py_apis:
         return  # cannot establish parity; not the auditor's place to invent it.
 
@@ -451,47 +472,6 @@ def record_parity_baseline(package: str, repo: Path | None) -> tuple[Path, int]:
     }
     missing = missing_python_apis(_python_api_names(package), mcp_normalized)
     return write_parity_baseline(root, missing), len(missing)
-
-
-def _allowlist_violations(
-    package: str, allowlist: set[str], mcp_normalized: set[str]
-) -> list[Violation]:
-    """§6 with an explicit allowlist: the registered tools must equal the
-    declared ``mcp_tools_allowlist`` (``skills_list`` / ``skills_get`` always
-    permitted). Flags tools the server exposes but didn't declare, and declared
-    names with no registered tool — finer control than the boolean exemption.
-
-    Split out (pure set comparison) so it is testable without import/registry
-    I/O, mirroring :func:`_parity_violations`.
-    """
-    out: list[Violation] = []
-    skill_tools = {"skills_list", "skills_get"}
-    short = _short_name(package)
-    allow_norm = {n.removeprefix(f"{short}_") for n in allowlist} - skill_tools
-    actual = mcp_normalized - skill_tools
-
-    undeclared = actual - allow_norm
-    if undeclared:
-        out.append(
-            Violation(
-                package,
-                "§6",
-                f"MCP tool(s) not in mcp_tools_allowlist: {sorted(undeclared)} "
-                "— add them to the allowlist or remove the tool",
-            )
-        )
-
-    missing = allow_norm - actual
-    if missing:
-        out.append(
-            Violation(
-                package,
-                "§6",
-                f"mcp_tools_allowlist names with no registered MCP tool: "
-                f"{sorted(missing)} — register the tool or fix the allowlist",
-            )
-        )
-    return out
 
 
 __all__ = [

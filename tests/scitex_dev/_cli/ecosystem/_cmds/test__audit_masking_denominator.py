@@ -75,7 +75,8 @@ _NOTICES = (
     "  [ratchet] scitex-plt: §6 parity backlog 3/9 Python APIs without an MCP tool,"
     " recorded in .scitex/dev/mcp-parity-baseline.yaml (may only shrink)",
     "  [unchecked] scitex-io: §6 could not check 1 MCP tool(s), because the Python"
-    " API of that name is None here, as for a missing optional dependency: ['h5_copy']",
+    " API of that name is None or does not load here, as for a missing optional dependency: ['h5_copy']",
+    "  [left-out] scitex-sdk: §6 did not read app (ImportError: requires Django)",
 )
 # Framing that never claimed to be a finding.
 _FRAMING = "=== audit-cli ==="
