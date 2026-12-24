@@ -76,9 +76,6 @@ versions follow [Semantic Versioning](https://semver.org/).
   scitex-app or scitex-ui is installed next to scitex-sdk, their successor. The successor is
   taken now, and a log line says so. The registry names it in `superseded_by`. Two unrelated
   packages with one name are still an error.
-- `get_docs()` and `search_docs()` answer for all packages when one has a public name that
-  cannot be read, such as a lazy name of `scitex_sdk.app` without Django. The result names it
-  and the reason in `skipped`.
 - `ecosystem audit-mcp-tools --behavioral` asks for `mcp install`. It asked for
   `mcp show-installation`, the old name that ends with code 2. A package that still has only
   the old name gets an error with `--behavioral`.
@@ -91,8 +88,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   asked every command for a configuration path, so packages named files they never read.
 - The docs tools and the docs and API search go on when a submodule needs an optional dependency
   that is not installed (`scitex_sdk.app` without Django stopped them). The submodule is in the
-  result with the type `unavailable` and the reason, and a warning names it. The audit rule §6
-  (Python API and MCP tools) goes on too and prints a `[left-out]` line.
+  result with the type `unavailable` and the reason, also under `skipped`, and a warning names
+  it. The audit rule §6 (Python API and MCP tools) goes on too and prints a `[left-out]` line.
 - A package whose own import is broken stays visible: `get_docs` for this package raises, for
   several packages it gets the key `error`, the searches log an error, and §6 reports it. The API
   search passed over such a package without a word.
