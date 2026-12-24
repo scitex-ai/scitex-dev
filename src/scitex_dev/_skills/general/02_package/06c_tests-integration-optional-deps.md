@@ -31,6 +31,28 @@ two integration files share the same name (e.g. one
 `test__zarr_real.py` under `_load_modules` and another under
 `_save_modules`).
 
+## Imports of sister packages that are gone
+
+A sister package can move a module or a name. Where the import stands in a
+function or a `try`, nothing fails and the feature is silently off. Install the
+tests that see it:
+
+```bash
+scitex-dev ecosystem install-cross-package-gate <package>
+```
+
+This writes the PS-140 gate and `tests/integration/test_imports_that_are_gone.py`.
+The second one calls `scitex_dev.testing.imports_that_are_gone(repo)`, which
+tries every import of an installed sister: modules, imported names, and names
+given to `try_import_optional`. A sister that is not installed, or not in the
+version `pyproject.toml` asks for, is reported as not checked. Declare an import that
+may stay dead with its reason; an exception that is no longer needed fails:
+
+```toml
+[tool.scitex_dev.imports_that_are_gone]
+"scitex_x.old:name" = "why it may stay"
+```
+
 ## Module-top imports of optional deps must `pytest.importorskip`
 
 Any unguarded `import <optional-dep>` at the top of a test file fails

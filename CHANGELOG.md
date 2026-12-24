@@ -10,6 +10,19 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `scitex_dev.testing.imports_that_are_gone(repo)` lists every import of an installed sister
+  package that no longer resolves: modules, imported names, and names given as text to
+  `try_import_optional`, also inside a function or a `try`. Sisters that are not installed, or
+  not in the version `pyproject.toml` asks for, are reported as not checked. Exceptions stand with
+  their reason under `[tool.scitex_dev.imports_that_are_gone]`; one that is no longer needed is
+  reported. `ecosystem install-cross-package-gate` now also writes
+  `tests/integration/test_imports_that_are_gone.py`, which runs it.
+- **PS-238**: a package other than `scitex` imports a part of the umbrella (`scitex.<x>`) inside
+  a function or by a name given as text. Module-level imports are already PA-304. Warning since
+  2026-12-24; it becomes an error one release later.
+
 ### Fixed
 
 - The umbrella MCP server lists each figure tool once. `scitex-plt` is another name of

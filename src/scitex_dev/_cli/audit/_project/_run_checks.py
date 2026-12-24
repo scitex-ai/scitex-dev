@@ -194,6 +194,11 @@ def run_checks(
 
     check_ps139_umbrella_dep(repo_root, Violation, violations)
     check_ps140_integration_gate(repo_root, distribution, Violation, violations)
+    # PS-238: a leaf imports `scitex.<x>` inside a function or by text, where
+    # PA-304 does not look and no test of the leaf can fail.
+    from ._check_umbrella_submodules import check_ps238_umbrella_submodules
+
+    check_ps238_umbrella_submodules(repo_root, distribution, Violation, violations)
     from ._check_ecosystem_boundary import check_ps183_ecosystem_boundary
 
     check_ps183_ecosystem_boundary(repo_root, distribution, Violation, violations)
