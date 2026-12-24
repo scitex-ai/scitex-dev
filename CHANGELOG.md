@@ -27,7 +27,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   together on a compute node and runs the tests that cross package borders, from the versions
   that are installed. It also gives every registered PreToolUse guard, of the agents and of the
   node's own sessions, one bad call that it must stop; a guard that can never stop anything is a
-  failure. What was not tested is listed as such, never as passed. The nightly job
+  failure. A second environment has only `scitex` without extras; there the listed commands and
+  `--help` of every group must work. What was not tested is listed as such, never as passed. The nightly job
   `scitex-dev-release-tests` is off until a host is named in `RELEASE_TESTS_HOSTS`.
 - The job `scitex-dev-skills-sync` runs `scitex-dev dev skills sync` once a day, so agents
   read the skill pages of the installed packages. It is off until a host is named in
