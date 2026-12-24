@@ -34,6 +34,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - The hook bridge refuses a call whose payload is not an object or names no tool. It let the
   call pass. `hooks install` for a provider stops when `disableAllHooks` is set; it reported
   success although the client runs no hook then.
+- The MCP tools `linter_skills_list` and `linter_skills_get` work. They always answered
+  "scitex-dev not installed", because they imported a module that does not exist. The linter
+  pages are now registered and part of the package, as `scitex-dev-linter`.
 
 ## [0.74.0] - 2026-12-24
 
