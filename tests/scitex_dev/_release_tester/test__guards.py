@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -30,7 +31,7 @@ def make_home(home):
     scripts.mkdir(parents=True)
     hooks = []
     for name, program in GUARDS.items():
-        (scripts / name).write_text(f'#!/bin/bash\nexec python3 -c "{program}"\n')
+        (scripts / name).write_text(f'#!/bin/bash\nexec "{sys.executable}" -c "{program}"\n')
         (scripts / name).chmod(0o755)
         path = f"$HOME/.claude/hooks/pre-tool-use/{name}"
         hooks.append({"type": "command", "command": path})

@@ -9,6 +9,7 @@ import json
 import platform
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -86,7 +87,9 @@ def _ask(base, home, folder, prefix, log):
     cases.write_text(json.dumps(yaml.safe_load((HERE / "guards.yaml").read_text())))
     program = folder / "ask_guards.py"
     shutil.copyfile(HERE / "_ask_guards.py", program)
-    command = [*prefix, "python3", program, home, cases, answered, folder]
+    # Without an image: this Python. A machine may have no python3 in the system folders.
+    python = "python3" if prefix else sys.executable
+    command = [*prefix, python, program, home, cases, answered, folder]
     try:
         run(command, log=log, cwd=folder, timeout=900)
         answers = json.loads(answered.read_text())
