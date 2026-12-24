@@ -24,14 +24,24 @@ import yaml
 from scitex_dev.hosts import packaged_default_runner_destinations
 from scitex_dev.hosts._seed import _DEFAULT_HOSTS_YAML
 
-#: scitex-compute-04's single runner, measured 2026-08-12 from the GitHub
-#: Actions API plus that machine's own `~/actions-runner-org/.runner`.
-#: `sac-control-plane` is a CO-LOCATION label — see the seed's entry.
+#: What every pooled organization runner carries, read from the GitHub Actions
+#: API on 2026-12-24. The sets below add the labels of the single runners.
+_ORG_POOL = frozenset(
+    {"self-hosted", "Linux", "X64", "scitex-ci", "scitex-org-cpu", "scitex-local-cpu"}
+)
+
+#: scitex-compute-04's pooled runners. `sac-control-plane` is a CO-LOCATION
+#: label — see the seed's entry.
 _CONTROL_PLANE_DESTINATION = (
     "scitex-compute-04",
-    frozenset(
-        {"self-hosted", "Linux", "X64", "scitex-org-cpu", "sac-control-plane"}
-    ),
+    _ORG_POOL
+    | {
+        "scitex-docker",
+        "sac-control-plane",
+        "scitex-compute-04",
+        "docker",
+        "scitex-sif-dev-writer",
+    },
 )
 
 #: spartan's two live runner label sets, measured 2026-07-24 from the
@@ -53,7 +63,7 @@ _SPARTAN_DESTINATIONS = [
 _COMPUTE_POOL_DESTINATIONS = [
     (
         "scitex-compute-01",
-        frozenset({"self-hosted", "Linux", "X64", "scitex-org-cpu"}),
+        _ORG_POOL | {"scitex-compute-01", "scitex-sif-dev-writer"},
     ),
     (
         "scitex-compute-01",
@@ -61,15 +71,11 @@ _COMPUTE_POOL_DESTINATIONS = [
     ),
     (
         "scitex-compute-02",
-        frozenset({"self-hosted", "Linux", "X64", "scitex-ci", "scitex-org-cpu", "scitex-local-cpu"}),
-    ),
-    (
-        "scitex-compute-02",
-        frozenset({"self-hosted", "Linux", "X64", "scitex-compute-02", "scitex-org-cpu"}),
+        _ORG_POOL | {"scitex-docker", "scitex-compute-02", "docker"},
     ),
     (
         "scitex-compute-03",
-        frozenset({"self-hosted", "Linux", "X64", "scitex-ci", "scitex-org-cpu", "scitex-local-cpu"}),
+        _ORG_POOL | {"scitex-docker", "scitex-compute-03", "docker"},
     ),
     (
         "scitex-compute-03",
@@ -93,7 +99,7 @@ _SEED_DESTINATIONS = [
     _CONTROL_PLANE_DESTINATION,
     (
         "scitex-compute-04",
-        frozenset({"self-hosted", "Linux", "X64", "scitex-ci", "scitex-org-cpu", "scitex-local-cpu"}),
+        _ORG_POOL | {"scitex-member-only"},
     ),
     _DOTFILES_DESTINATION,
     *_SPARTAN_DESTINATIONS,
@@ -242,14 +248,13 @@ def test_packaged_floor_is_never_empty():
 
 def test_seed_label_sets_are_per_runner_not_a_flattened_union():
     # Arrange — a flattened union would green-light a combination no single
-    # runner offers, and such a job queues forever. Eleven independently recorded
-    # label sets across five machines (2026-11-16: + the compute-02 executors'
-    # set); a flatten would collapse them to five.
+    # runner offers, and such a job queues forever. Ten recorded label
+    # sets across five machines; a flatten would collapse them to five.
     pass
     # Act
     found = packaged_default_runner_destinations()
     # Assert
-    assert len(found) == 11
+    assert len(found) == 10
 
 
 def test_control_plane_label_travels_with_the_rest_of_its_runners_set():

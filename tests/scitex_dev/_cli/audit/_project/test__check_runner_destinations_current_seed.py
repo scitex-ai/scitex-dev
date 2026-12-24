@@ -33,6 +33,11 @@ def _check(tmp_path: Path, destination: str, registry_text: str = "hosts: {}\n")
     "[self-hosted, scitex-docker]",
     "scitex-docker",
     "[self-hosted, Linux, X64, scitex-ci, scitex-org-cpu, scitex-local-cpu]",
+    # One runner carries both on compute-02, -03 and -04 (read 2026-12-24).
+    "[self-hosted, scitex-ci, scitex-docker]",
+    "[self-hosted, Linux, X64, scitex-compute-02, docker]",
+    "[self-hosted, scitex-compute-01, scitex-sif-dev-writer]",
+    "[self-hosted, scitex-org-cpu, scitex-member-only]",
 ])
 def test_current_primary_destination_passes_the_actual_packaged_floor(tmp_path, destination):
     # Arrange — real workflow and empty owned registry use the shipped floor.
@@ -43,7 +48,9 @@ def test_current_primary_destination_passes_the_actual_packaged_floor(tmp_path, 
 
 
 @pytest.mark.parametrize("destination", [
-    "[self-hosted, scitex-ci, scitex-docker]",
+    "[self-hosted, scitex-compute-01, scitex-docker]",
+    "[self-hosted, scitex-compute-02, scitex-compute-03]",
+    "[self-hosted, scitex-member-only, scitex-docker]",
     "[self-hosted, scitex-dockers]",
     "[self-hosted, scitex-docker, unregistered-gpu]",
     "${{ vars.ARBITRARY }}",
@@ -59,18 +66,16 @@ def test_unserved_or_unresolved_destination_still_fails(tmp_path, destination):
 
 
 def test_current_sets_are_recorded_on_their_measured_hosts():
-    # Arrange — authenticated primary inventory measured 2026-10-02.
-    cpu = frozenset({"self-hosted", "Linux", "X64", "scitex-ci", "scitex-org-cpu", "scitex-local-cpu"})
-    docker = frozenset({"self-hosted", "Linux", "X64", "scitex-docker"})
+    # Arrange — live organization runners read on 2026-12-24.
     expected = [
-        ("scitex-compute-02", cpu),
-        ("scitex-compute-03", cpu),
-        ("scitex-compute-03", docker),
-        ("scitex-compute-04", cpu),
+        "scitex-compute-02",
+        "scitex-compute-03",
+        "scitex-compute-03",
+        "scitex-compute-04",
     ]
     # Act
-    found = [pair for pair in packaged_default_runner_destinations()
-             if pair[1] in {cpu, docker}]
+    found = [host for host, labels in packaged_default_runner_destinations()
+             if "scitex-docker" in labels]
     # Assert
     assert found == expected
 

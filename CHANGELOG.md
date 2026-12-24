@@ -36,6 +36,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - An editable package is found when its path has a space or a letter such as `é`.
 - `scitex-dev linter format-files --json` prints JSON: each file with `changed` and `written`,
   the `diff` with `--diff`, and an `error`. It printed plain text.
+- The shipped list of CI runners has the labels of 2026-12-24 for compute-01 to compute-04. The
+  check of `runs-on` (PS-224) refused valid combinations such as `scitex-ci` with `scitex-docker`.
 
 ## [0.74.0] - 2026-12-24
 

@@ -145,25 +145,23 @@ hosts:
     kind: compute
     ssh_alias: scitex-compute-04
     scitex_root: "~/.scitex"
-    # Measured 2026-08-12, from BOTH ends: the live GitHub Actions API (org
-    # `scitex-ai`) for the labels, and `~/actions-runner-org/.runner` ON the
-    # machine for which machine the runner is. One runner:
-    #   agentName scitex-04-org-cpu-01  (on host `scitex-compute-04`)
-    #     -> [self-hosted, Linux, X64, scitex-org-cpu, sac-control-plane]
+    # Read 2026-12-24 from the GitHub Actions API (org `scitex-ai`):
+    # scitex-ci-04 and scitex-ci-04-03..08 share the first set below,
+    # scitex-ci-04-02 has the second.
     #
     # WHAT `sac-control-plane` MEANS — the registry has no field for a
     # destination's MEANING, only its labels, so it is recorded here. The
-    # label is a CO-LOCATION claim, not a capability tier: this is the one
-    # org runner that shares a machine with the sac control plane. Measured
-    # on the bare host the same day, both services bind LOOPBACK:
+    # label is a CO-LOCATION claim, not a capability tier: these org runners
+    # share a machine with the sac control plane. Measured
+    # on the bare host 2026-08-12, both services bind LOOPBACK:
     #   sac listen   LISTEN 127.0.0.1:7878
     #   card store   LISTEN 127.0.0.1:55432   (postgres)
     # A job that must reach either therefore has to EXECUTE on this machine.
     # On any other runner `127.0.0.1` is a different machine's daemon and a
     # different postgres, so the call is delivered to nobody and the write is
     # recorded nowhere — while the job still reports success. That is why the
-    # pin exists (sac ADR-0024 assumed the runners were co-located; they are
-    # four runners on four machines, and only this one is).
+    # pin exists (sac ADR-0024 assumed all runners were co-located; they are
+    # on four machines, and only the ones on this machine are).
     #
     # WHAT IT COSTS — anything pinned to `sac-control-plane` is exactly as
     # available as this ONE machine. It does not fail over; if the machine is
@@ -179,10 +177,8 @@ hosts:
     # see `scitex-org-cpu` as legal while believing exactly one machine served
     # it, at a moment when it was the ONLY pool still online.
     runner_labels:
-      - [self-hosted, Linux, X64, scitex-org-cpu, sac-control-plane]
-    # Measured 2026-10-02 from the org Actions API: scitex-ci-04 serves
-    # these aliases together on one runner, not on separate pools.
-      - [self-hosted, Linux, X64, scitex-ci, scitex-org-cpu, scitex-local-cpu]
+      - [self-hosted, Linux, X64, scitex-ci, scitex-org-cpu, scitex-local-cpu, scitex-docker, sac-control-plane, scitex-compute-04, docker, scitex-sif-dev-writer]
+      - [self-hosted, Linux, X64, scitex-ci, scitex-org-cpu, scitex-local-cpu, scitex-member-only]
     # `scitex-04-dotfiles-01`, registered to `ywatanabe1989/.dotfiles`, is a
     # SECOND runner on this same machine. It is recorded because this field is
     # one entry PER RUNNER, and omitting a repo-scoped runner would make a
@@ -198,8 +194,8 @@ hosts:
     # Neither half is inferred from the naming pattern — `scitex-01-*` living
     # on `scitex-compute-01` is exactly the kind of correspondence that is
     # usually true and occasionally not.
-    #   agentName scitex-01-org-cpu-01  (org scitex-ai)
-    #     -> [self-hosted, Linux, X64, scitex-org-cpu]
+    #   scitex-ci-01-02..04  (org scitex-ai, labels read 2026-12-24)
+    #     -> the first set below
     #   agentName scitex-01-cpu-01      (repo scitex-ai/scitex-agent-container)
     #     -> [self-hosted, Linux, X64, scitex-ci, scitex-local-cpu]
     #
@@ -209,7 +205,7 @@ hosts:
     # repo-scoped runner carried it and was online. A destination's liveness is
     # a question about a SCOPE, not about a label.
     runner_labels:
-      - [self-hosted, Linux, X64, scitex-org-cpu]
+      - [self-hosted, Linux, X64, scitex-ci, scitex-org-cpu, scitex-local-cpu, scitex-compute-01, scitex-sif-dev-writer]
       - [self-hosted, Linux, X64, scitex-ci, scitex-local-cpu]
   scitex-compute-02:
     kind: compute
@@ -222,30 +218,21 @@ hosts:
     # config file on disk is not a registered destination, and inventing a
     # label set for it from its sibling's would be exactly the pattern-guess
     # this file refuses elsewhere.
-    #   agentName scitex-02-org-cpu-01  (org scitex-ai)
-    #     -> [self-hosted, Linux, X64, scitex-org-cpu]
     runner_labels:
-    # Measured 2026-10-02 from the org Actions API: scitex-ci-02.
-      - [self-hosted, Linux, X64, scitex-ci, scitex-org-cpu, scitex-local-cpu]
-    # 2026-11-16: seven more org executors on this host, scitex-ci-02-02..08
-    # (actions-runner-org-02..08). Registered 2026-10-08 with the full org label
-    # set (runner _diag), stripped by hand to [scitex-compute-02], then restored
-    # to the scitex-org-cpu pool by the operator. All seven share ONE label
-    # set, so it is ONE destination here (this list is destinations, not a count).
-      - [self-hosted, Linux, X64, scitex-compute-02, scitex-org-cpu]
+    # Read 2026-12-24 from the org Actions API: scitex-ci-02 and
+    # scitex-ci-02-02..05 share ONE label set, so it is ONE destination here
+    # (this list is destinations, not a count).
+      - [self-hosted, Linux, X64, scitex-ci, scitex-org-cpu, scitex-local-cpu, scitex-docker, scitex-compute-02, docker]
   scitex-compute-03:
     kind: compute
     ssh_alias: scitex-compute-03
     scitex_root: "~/.scitex"
     # Measured 2026-08-15. Same caveat as scitex-compute-02 about the
     # unregistered `scitex-03-cpu-01` config on disk.
-    #   agentName scitex-03-org-cpu-01  (org scitex-ai)
-    #     -> [self-hosted, Linux, X64, scitex-org-cpu]
     runner_labels:
-    # Measured 2026-10-02 from the org Actions API: scitex-ci-03 and
-    # scitex-docker-03. Keep the distinct CPU and Docker runners separate:
-    # no single runner serves their combined label set.
-      - [self-hosted, Linux, X64, scitex-ci, scitex-org-cpu, scitex-local-cpu]
+    # Read 2026-12-24 from the org Actions API: scitex-ci-03, -03-02 and
+    # -03-03 share the first set, scitex-docker-03 has the second.
+      - [self-hosted, Linux, X64, scitex-ci, scitex-org-cpu, scitex-local-cpu, scitex-docker, scitex-compute-03, docker]
       - [self-hosted, Linux, X64, scitex-docker]
   # RENAMED 2026-08-07. The old aliases `nas` / `nas1` / `nas2` are RETIRED:
   # they resolve to nothing on purpose, printing the successor name and
