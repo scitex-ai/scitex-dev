@@ -72,6 +72,15 @@ def test_resource_tool_peer_stays_mcp_mountable():
     assert mountable is True
 
 
+def test_the_other_name_of_figrecipe_is_not_mcp_mountable():
+    # Arrange
+    names = ("figrecipe", "scitex-plt")  # one package, one set of tools
+    # Act
+    mountable = [is_mcp_mountable(name) for name in names]
+    # Assert
+    assert mountable == [True, False]
+
+
 def test_ordinary_library_peer_is_mcp_mountable():
     # Arrange
     package = "scitex-io"
