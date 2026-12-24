@@ -12,6 +12,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `audit-cli` accepts the short name of an installed package as the name of its
+  own command group (`scitex cv` for `scitex-cv`), and knows the verb `diarize`.
+  An umbrella failed on both and had no way to fix them itself. Other words of a
+  mounted package still come only from the list that package ships.
 - The audit's check of environment-variable names (§6a) reads the source of the
   audited checkout. It took its file list from the installed distribution, which
   lists no `.py` file for an editable install, so in CI it passed without reading

@@ -60,6 +60,19 @@ def _has_required_positional(cmd: click.BaseCommand) -> bool:
     return False
 
 
+def _is_owner_name(name: str, owner) -> bool:
+    """True when ``name`` is the short name of the package that owns the group.
+
+    ``scitex cv`` is the group of ``scitex-cv``: the name comes from the
+    package, so it is a noun whether or not a word list mentions it. Only an
+    owner proven by its installed RECORD counts.
+    """
+    if owner is None or owner.ambiguous or not owner.source_record_owned:
+        return False
+    distribution = owner.distribution.lower().replace("_", "-")
+    return name.lower() in {distribution, distribution.partition("-")[2]}
+
+
 def _walk(
     cmd: click.BaseCommand,
     path: list[str],
@@ -310,7 +323,7 @@ def _walk_node(
                     )
                 )
 
-        if labels == {"unknown"}:
+        if labels == {"unknown"} and not (is_group and _is_owner_name(name, owner)):
             out.append(
                 Violation(
                     full,
