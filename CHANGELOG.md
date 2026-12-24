@@ -10,6 +10,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `scitex-dev ecosystem test-releases` installs the newest PyPI releases of all SciTeX packages
+  together on a compute node and runs the tests that cross package borders, from the versions
+  that are installed. It also gives every PreToolUse guard of the agents one bad call that it
+  must stop. What was not tested is listed as such, never as passed. The nightly job
+  `scitex-dev-release-tests` is off until a host is named in `RELEASE_TESTS_HOSTS`.
+
 ### Fixed
 
 - The names in `GIT_AUTHOR_NAME` and similar variables stay readable in the report of a

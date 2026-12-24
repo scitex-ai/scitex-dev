@@ -38,6 +38,11 @@ from ..jobs._placement import PlacementRecord
 #: the resolver already supports it.
 _CONTROL_PLANE_HOST = "scitex-compute-04"
 
+#: The host that starts the nightly ``scitex-dev-release-tests``. Empty: no host does.
+#: One host is enough; it needs ``srun`` and the dotfiles repository. The tests
+#: themselves run on scitex-compute-01.
+RELEASE_TESTS_HOSTS: tuple[str, ...] = ()
+
 
 def provide_placement() -> list[PlacementRecord]:
     """Return scitex-dev's placement records for the federation.
@@ -98,6 +103,7 @@ def provide_placement() -> list[PlacementRecord]:
             job="scitex-dev-pypi-publication-audit",
             hosts=(_CONTROL_PLANE_HOST,),
         ),
+        PlacementRecord(job="scitex-dev-release-tests", hosts=RELEASE_TESTS_HOSTS),
     ]
 
 
