@@ -1413,7 +1413,7 @@ Its changes are carried forward in 0.62.20.
   silently.** `host_store()` built a UNIX-socket DSN for whichever host's
   local PostgreSQL was reachable; measured live, every host's local
   `55432` reports `pg_is_in_recovery()=TRUE` and shares one
-  `system_identifier` with `scitex-primary` (100.64.0.5, nas-03), which is
+  `system_identifier` with `scitex-primary` (nas-03), which is
   `FALSE` — one cluster, streaming replication, and only the primary is
   writable. Resolving to a replica failed nothing at resolve time or
   connect time; the first symptom was a write refused far away, or reads
