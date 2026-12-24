@@ -84,10 +84,8 @@ def write_program(file, text):
     return file
 
 
-@pytest.fixture(scope="session")
-def tiny_python(tmp_path_factory):
+def build_environment(folder):
     """The Python of an environment that holds tinypkg 1.2.0 (and sees our click)."""
-    folder = tmp_path_factory.mktemp("tiny") / "venv"
     venv.create(folder, symlinks=True)
     site = next(folder.glob("lib/python*/site-packages"))
     (site / "click.pth").write_text(f"{Path(click.__file__).parents[1]}\n")
@@ -99,6 +97,12 @@ def tiny_python(tmp_path_factory):
             f"#!{python}\nfrom tinypkg._cli import {function}\n{function}()\n",
         )
     return python
+
+
+@pytest.fixture(scope="session")
+def tiny_python(tmp_path_factory):
+    """One environment for all tests; they only read it."""
+    return build_environment(tmp_path_factory.mktemp("tiny") / "venv")
 
 
 @pytest.fixture

@@ -23,17 +23,25 @@ def inputs(tmp_path):
 def test_a_missing_sac_is_said_in_plain_words(tmp_path):
     # Arrange
     reader = Reader(str(tmp_path / "no-sac"))
-    # Act / Assert
+    # Act
+    def act():
+        return reader.check()
+
+    # Assert
     with pytest.raises(CouldNotRun, match="name the command with --reader"):
-        reader.check()
+        act()
 
 
 def test_a_sac_without_the_command_is_refused():
     # Arrange
     reader = Reader("false")
-    # Act / Assert
+    # Act
+    def act():
+        return reader.check()
+
+    # Assert
     with pytest.raises(CouldNotRun, match="no sealed reader"):
-        reader.check()
+        act()
 
 
 def test_a_command_with_variables_in_front_is_accepted(sac):
@@ -58,14 +66,22 @@ def test_the_findings_of_the_reader_come_back(sac, inputs, tmp_path):
 def test_an_unusable_list_is_no_empty_list(sac, inputs, tmp_path, text):
     # Arrange
     reader = Reader(sac(text))
-    # Act / Assert
+    # Act
+    def act():
+        return reader.read(inputs, tmp_path / "reader")
+
+    # Assert
     with pytest.raises(CouldNotRun):
-        reader.read(inputs, tmp_path / "reader")
+        act()
 
 
 def test_a_failed_reader_gives_the_reason_of_sac(sac, inputs, tmp_path):
     # Arrange
     reader = Reader(sac(code=96))
-    # Act / Assert
+    # Act
+    def act():
+        return reader.read(inputs, tmp_path / "reader")
+
+    # Assert
     with pytest.raises(CouldNotRun, match="the reader ended with exit 96: no account"):
-        reader.read(inputs, tmp_path / "reader")
+        act()
