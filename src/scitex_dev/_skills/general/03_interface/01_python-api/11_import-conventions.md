@@ -55,6 +55,13 @@ Audited by **PA-304** (`audit-python-apis`). Triggers as `error` on any
 `src/<pkg>/**/*.py` of a standalone package (i.e. any package whose
 `import_name` in the registry is not `scitex`).
 
+**PS-238** (`scitex-dev audit project`) covers what PA-304 leaves out: a part of
+the umbrella (`scitex.X`) imported inside a function, or named as text in
+`try_import_optional("scitex.X")`. No test of the package notices when such an
+import stops working. It is a warning since 2026-12-24 and becomes an error one
+release later. An import that must stay takes an `audit.exemptions` entry with
+its reason.
+
 ## Side-by-side example (copy into package skills)
 
 ```python
@@ -78,7 +85,7 @@ Decided by the user on 2026-11-19:
 | Code | Umbrella import | Enforced by |
 |---|---|---|
 | **User code**: scripts, notebooks, research projects, and the usage examples in skills and READMEs | `import scitex as stx` | STX-S005 (scripts) |
-| **Package-internal code** (`src/<pkg>/`, and a package's dependencies) | never: import peer leaves directly | PA-304 (source), PS-139 (`pyproject` deps), SK-601 (package source shown in a skill, i.e. a ```python block headed by a `src/` path) |
+| **Package-internal code** (`src/<pkg>/`, and a package's dependencies) | never: import peer leaves directly | PA-304 and PS-238 (source), PS-139 (`pyproject` deps), SK-601 (package source shown in a skill, i.e. a ```python block headed by a `src/` path) |
 
 Before this decision, SK-601 flagged any `import scitex as stx` anywhere in skill text. It now applies only
 to package source shown in a skill.
