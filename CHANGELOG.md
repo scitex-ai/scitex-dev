@@ -12,6 +12,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The audit's check of environment-variable names (§6a) reads the source of the
+  audited checkout. It took its file list from the installed distribution, which
+  lists no `.py` file for an editable install, so in CI it passed without reading
+  anything. It now fails when it finds no file to read. Variables of libpq, Codex,
+  Groq, Perplexity, PyTorch's launcher, WSL and systemd are allowed names.
 - The guide for coverage of child processes recommends coverage's own setting,
   `patch = ["subprocess"]`. The helper file it recommended before measured nothing
   and stayed in the environment after the tests.
