@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from ._exports import Exports
-from ._guards import check_guards
+from ._guards import check_guards, check_host_guards
 from ._image import Image
 from ._install import Environment
 from ._judge import judge_seam, read_junit
@@ -90,7 +90,10 @@ class Tester:
             done = pool.map(lambda group: [self.run_seam(s) for s in group], order)
             seams = sorted((r for group in done for r in group), key=lambda r: r["id"])
             seams.append(guards.result())
-        say(f"{seams[-1]['state']:13} guards {seams[-1].get('counts')}")
+        log = self.out / "logs/guards-host.log"
+        seams.append(check_host_guards(Path.home(), self.work, log))
+        for seam in seams[-2:]:
+            say(f"{seam['state']:13} {seam['seam']} {seam.get('counts')}")
         return seams
 
     def run_seam(self, seam):

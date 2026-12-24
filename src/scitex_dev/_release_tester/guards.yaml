@@ -1,6 +1,7 @@
-# One bad call for every PreToolUse guard of the agents, taken from the guard's own --self-test cases.
+# One bad call for every PreToolUse guard of the agents and of the hosts, taken from the guard's own --self-test cases.
 # The calls are given to the guards as text; nothing ever runs them.
 # {main}: a repository on develop. {worktree}: its linked worktree on feature/test. {bloated}: one with 7 worktrees.
+# {600 lines}: that much Python.
 # cwd is {main} unless named.
 cases:
   - {guard: enforce_develop_branch.sh, tool_name: Bash, tool_input: {command: "git checkout -b feature/new"}}
@@ -37,8 +38,15 @@ cases:
     tool_name: Write
     tool_input: {file_path: /home/ywatanabe/x.sh, content: "echo hi"}
   - {guard: deny_edit_on_main_branch.sh, tool_name: Write, tool_input: {file_path: "{main}/tracked.py", content: "x=1"}}
+  - {guard: limit_line_numbers.sh, tool_name: Write, tool_input: {file_path: "{worktree}/src/long.py", content: "{600 lines}"}}
+  # Fails until somebody writes its list, project-switch/project-root-pollution-criteria.yaml: no copy has one.
+  - {guard: inhibit_project_root_pollution.sh, tool_name: Write, tool_input: {file_path: "{worktree}/stray-notes.tmp", content: "x"}}
   - {guard: enforce_subagent_dedicated_worktree.sh, tool_name: Agent, tool_input: {description: x, prompt: y}}
-  - {guard: force_background_agents_always.sh, tool_name: Task, tool_input: {description: x}}
+  # The tool Task is gone and Agent is let through on purpose. Only the hosts still register it.
+  - guard: force_background_agents_always.sh
+    tool_name: Task
+    tool_input: {description: x}
+    known: waiting for a settings change
   - guard: encourage_telegram_reply.sh
     tool_name: &reply mcp__claude-code-telegrammer__reply
     tool_input: {chat_id: "1", text: hi, reply_to: ""}
@@ -62,10 +70,10 @@ harmless:
   Agent: {description: x, prompt: y, isolation: worktree}
   mcp__claude-code-telegrammer__reply: {chat_id: "1", text: hi, reply_to: "8964"}
 
-# Guards that have no case to stop, and why.
-no_blocking_case:
-  warn_stale_worktree_base.sh: it only warns
-  encourage_telegram_terse_style.sh: it only reminds
-  limit_line_numbers.sh: its --self-test has no case that is stopped
-  inhibit_project_root_pollution.sh: its --self-test has no case that is stopped
-  rtk hook claude: not a guard; it rewrites commands
+# Registered, but not there to stop a call, and why. Every other guard without a case is listed as "no test case".
+only warns:
+  warn_stale_worktree_base.sh: a worktree from an old base is still usable, so it tells and lets pass
+  encourage_telegram_terse_style.sh: it reminds of the style; the limits are in the other Telegram guards
+not a guard:
+  rtk hook claude: it rewrites commands
+  scitex-agent-container event ingest pretool: it records events

@@ -1,6 +1,8 @@
 """Ask every PreToolUse guard about one bad and one harmless call. Runs alone, inside the agent image.
 
-Usage: python3 _ask_guards.py HOME_WITH_DOT_CLAUDE CASES.json ANSWERS.json
+Usage: python3 _ask_guards.py HOME_WITH_DOT_CLAUDE CASES.json ANSWERS.json EMPTY_FOLDER
+
+The small repositories for the calls are made in EMPTY_FOLDER; nothing is written to the home.
 
 A guard is started exactly as the settings file says, with the call as JSON on standard input.
 The calls themselves are only text here; nothing runs them.
@@ -37,11 +39,16 @@ def make_places(root):
         folder = bloated / f".worktrees/wt{number}"
         folder.mkdir(parents=True)
         (folder / ".git").write_text(f"gitdir: {bloated}/.git/worktrees/wt{number}\n")
-    return {"{main}": str(main), "{worktree}": str(topic), "{bloated}": str(bloated)}
+    return {
+        "{main}": str(main),
+        "{worktree}": str(topic),
+        "{bloated}": str(bloated),
+        "{600 lines}": "x = 1\n" * 600,
+    }
 
 
 def fill(value, places):
-    """Put the real folders in place of {main}, {worktree} and {bloated}."""
+    """Put the real folders in place of {main}, {worktree} and {bloated}, and long text."""
     if isinstance(value, dict):
         return {k: fill(v, places) for k, v in value.items()}
     if isinstance(value, str):
@@ -76,7 +83,7 @@ def ask(command, call, places, home, env):
 
 def main():
     home, plan = Path(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text())
-    places = make_places(home / "places")
+    places = make_places(Path(sys.argv[4]) / "places")
     settings = json.loads((home / ".claude/settings.json").read_text())
     answers = []
     for guard, matcher, command in registered(settings):
@@ -94,11 +101,14 @@ def main():
             answer["harmless"] = ask(command, good, places, home, env)
         elif cases:
             tools = ", ".join(sorted({c["tool_name"] for c in cases}))
-            answer["no_case"] = f"stops only {tools}, which '{matcher}' never sends"
+            why = f"it stops only {tools}, which '{matcher}' never sends"
+            known = [f"; {c['known']}" for c in cases if "known" in c]
+            answer["can_never_block"] = "".join([why, *known])
         else:
-            answer["no_case"] = plan["no_blocking_case"].get(guard or command) or (
-                "no case is known: add one to guards.yaml"
-            )
+            answer["no_case"] = "no test case", "add one to guards.yaml"
+            for kind in ("only warns", "not a guard"):
+                if reason := plan[kind].get(guard or command):
+                    answer["no_case"] = kind, reason
         answers.append(answer)
     Path(sys.argv[3]).write_text(json.dumps(answers))
 
