@@ -20,6 +20,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `scitex-dev rename-symbols` ends with code 1 and reports an error when it refuses to rename
   (uncommitted changes, a name that is already taken, no write permission). It changed nothing,
   but printed `"success": true` and ended with code 0. A script that ignored this now stops.
+- `scitex-dev rename-symbols` no longer deletes a symbolic link that points to nowhere when a
+  file gets the name of that link. The rename is refused before anything changes. The same holds
+  for a directory that would get the name of such a link or of a file.
 
 ## [0.74.0] - 2026-12-24
 

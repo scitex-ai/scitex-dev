@@ -296,7 +296,7 @@ def rename_symlink_names(config: RenameConfig, directory: str) -> list[dict[str,
             item_id = f"sn-{idx:03d}"
             new_name = _replace(name, config)
             new_path = path.parent / new_name
-            target_exists = new_path.exists() and new_path != path
+            target_exists = os.path.lexists(new_path) and new_path != path
 
             if not config.dry_run and not _should_skip(item_id, config.skip_ids):
                 _rename_path(path, new_path, config.use_sudo)
@@ -326,7 +326,7 @@ def rename_file_names(config: RenameConfig, directory: str) -> list[dict[str, An
             item_id = f"f-{idx:03d}"
             new_name = _replace(name, config)
             new_path = file_path.parent / new_name
-            target_exists = new_path.exists() and new_path != file_path
+            target_exists = os.path.lexists(new_path) and new_path != file_path
 
             if not config.dry_run and not _should_skip(item_id, config.skip_ids):
                 _rename_path(file_path, new_path, config.use_sudo)
@@ -404,7 +404,7 @@ def rename_directory_names(
             rel = str(dir_path.relative_to(root))
             new_rel = _replace(rel, config)
             new_path = root / new_rel
-        target_exists = new_path.exists() and new_path != dir_path
+        target_exists = os.path.lexists(new_path) and new_path != dir_path
 
         if not config.dry_run and not _should_skip(item_id, config.skip_ids):
             _mkdir(new_path.parent, parents=True, use_sudo=config.use_sudo)
