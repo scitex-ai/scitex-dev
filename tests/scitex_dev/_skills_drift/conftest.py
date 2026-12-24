@@ -11,6 +11,7 @@ import click
 import pytest
 
 COMMANDS = """
+import os
 import click
 
 @click.group()
@@ -29,6 +30,9 @@ def secretly():
 
 def main():
     cli()
+
+def become():
+    os.execvp("true", ["true"])
 
 def serve():
     "Ignores --help, like some real servers."
@@ -56,6 +60,7 @@ PAGES = {
         "```python\nfrom tinypkg import (\n    make,\n    mak,\n)\nimport tinypkg.nothing\n```\n"
     ),
     "06_history.md": "# History\n\nThe command `tinypkg old-grow` was removed in 1.0.\n",
+    "07_denial.md": "# Limits\n\nThere is no `tinypkg shrink` command.\n",
 }
 
 
@@ -74,7 +79,8 @@ def write_package(site, pages=PAGES):
         "Metadata-Version: 2.1\nName: tinypkg\nVersion: 1.2.0\n"
     )
     (info / "entry_points.txt").write_text(
-        "[console_scripts]\ntinypkg = tinypkg._cli:main\ntinypkg-server = tinypkg._cli:serve\n"
+        "[console_scripts]\ntinypkg = tinypkg._cli:main\n"
+        "tinypkg-shell = tinypkg._cli:become\ntinypkg-server = tinypkg._cli:serve\n"
     )
 
 

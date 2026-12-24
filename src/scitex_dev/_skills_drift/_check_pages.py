@@ -12,6 +12,7 @@ import ast
 import difflib
 import importlib
 import json
+import os
 import re
 import shlex
 import signal
@@ -31,6 +32,12 @@ NOT_TODAY = re.compile(
     r"not yet|not implemented|wrong|bad|hypothetical|todo)\b|❌|✗|✘",
     re.I,
 )
+# Weaker words count only in the line that has the name.
+NEGATED = re.compile(r"\b(there (is|are) no|not|cannot|without)\b|n't\b", re.I)
+
+
+def may_be_gone(context):
+    return NOT_TODAY.search(context) or NEGATED.search(context.splitlines()[-1])
 
 
 class Found(BaseException):
@@ -91,6 +98,8 @@ def click_root(entry):
     def give_up(*_):
         raise TimeoutError(entry.name)
 
+    # A program that turns into another one would end this check without a result.
+    os.execv = os.execve = os._exit = give_up
     sys.argv = [entry.name, "--help"]
     signal.signal(signal.SIGALRM, give_up)
     signal.alarm(120)
@@ -240,7 +249,7 @@ class Checker:
         if not missing:
             return
         what, word, names = missing
-        if NOT_TODAY.search(context):
+        if may_be_gone(context):
             self.not_judged.append(f"{page}: {what}; the page may say that it is gone")
             return
         why = f"{what[0].upper()}{what[1:]} does not exist."
@@ -254,7 +263,7 @@ class Checker:
             fails = import_fails(where, name)
             if fails is None:
                 self.not_judged.append(f"{page}: `{shown}` needs something else")
-            elif fails and NOT_TODAY.search(f"{context}\n{line}"):
+            elif fails and may_be_gone(f"{context}\n{line}"):
                 self.not_judged.append(f"{page}: `{shown}`; it may be said to be gone")
             elif fails:
                 public = [n for n in dir(sys.modules.get(where)) if n[0] != "_"]

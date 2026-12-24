@@ -29,7 +29,7 @@ def test_the_two_template_pages_are_found_empty(machine):
     assert empty == ["tinypkg/02_quick-start.md", "tinypkg/03_python-api.md"]
 
 
-@pytest.mark.parametrize("page", ["SKILL.md", "04_right.md", "06_history.md"])
+@pytest.mark.parametrize("page", ["SKILL.md", "04_right.md", "06_history.md", "07_denial.md"])
 def test_a_right_page_has_no_finding(machine, page):
     # Arrange
     expected = []
@@ -108,3 +108,12 @@ def test_the_words_of_a_call_are_cut_out(text, words):
     found = command_words(text, programs)
     # Assert
     assert found == words
+
+
+def test_a_program_that_turns_into_another_one_does_not_end_the_check(machine):
+    # Arrange
+    expected = "the commands of tinypkg-shell: it is no click program"
+    # Act
+    not_judged = machine["not_judged"]
+    # Assert
+    assert expected in not_judged
