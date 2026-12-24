@@ -18,7 +18,7 @@ import subprocess
 from collections.abc import Callable
 from datetime import datetime
 
-from ._fetch import parse_github_datetime
+from ._fetch import parse_github_datetime, read_version
 from ._model import RepoInfo
 
 #: GitHub gave up (HTTP 502) on 100 repositories with their tags at once.
@@ -30,7 +30,9 @@ query($org: String!, $after: String) {
       pageInfo { hasNextPage endCursor }
       nodes {
         name isArchived isFork
-        defaultBranchRef { name }
+        defaultBranchRef { name target { ... on Commit {
+          history(first: 1, path: "pyproject.toml") { nodes { committedDate } }
+        } } }
         object(expression: "HEAD:pyproject.toml") { ... on Blob { text } }
         refs(refPrefix: "refs/tags/", query: "v", first: %d,
              orderBy: {field: TAG_COMMIT_DATE, direction: DESC}) {
@@ -139,6 +141,16 @@ class BulkSource:
         if not raw:
             raise ValueError(f"tag {tag} of {repo} has no date")
         return parse_github_datetime(raw)
+
+    def read_untagged(self, org: str, repo: str) -> tuple[str, datetime] | None:
+        """The version of the default branch and the day it was written there."""
+        text = self.read_file(org, repo, "pyproject.toml", "")
+        head = (self._repos[repo]["defaultBranchRef"] or {}).get("target") or {}
+        nodes = (head.get("history") or {}).get("nodes") or []
+        version = read_version(text) if text else None
+        if version is None or not nodes:
+            return None
+        return version, parse_github_datetime(nodes[0]["committedDate"])
 
     def why_unpublished(self, org: str, repo: str, tag: str) -> str:
         """Two requests, made only for a release that is missing on PyPI."""

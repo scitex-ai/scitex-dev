@@ -17,6 +17,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   instead of 24, and the card goes to the agent that owns the repository (`card.owners` in the
   configuration). It reads 25 repositories with one GraphQL request; it made 3 to 5 requests for
   each repository before.
+  The card names the job at which the release stopped. A version that is on the default branch
+  for more than 1 hour without a tag is a finding too: its release never started.
 
 ### Fixed
 

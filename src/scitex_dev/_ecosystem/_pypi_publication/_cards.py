@@ -19,7 +19,7 @@ from datetime import datetime
 from typing import Protocol
 
 from ._config import CardConfig
-from ._model import OK, RepoResult
+from ._model import OK, UNTAGGED, RepoResult
 
 OPEN_STATUSES = ("blocked", "in_progress", "deferred")
 
@@ -49,17 +49,18 @@ def build_card_id(prefix: str, repo: str, tag: str) -> str:
 def build_card_fields(result: RepoResult, cfg: CardConfig, now: datetime) -> dict:
     """The fields every write of this card carries (create and update alike)."""
     stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    state = "on the default branch but not tagged" if result.klass == UNTAGGED else "tagged but not on PyPI"
     return dict(
         title=(
-            f"[PyPI] {result.repo} {result.tag} tagged but not on PyPI "
+            f"[PyPI] {result.repo} {result.tag} {state} "
             f"({result.age_hours:g}h; PyPI latest {result.pypi_latest or 'none'})"
         ),
         status=cfg.status,
         blocker=cfg.blocker,
         task=(
-            f"Release {result.dist} {result.tag} (repo {result.repo}) was tagged "
-            f"{result.tag_date} and is not on PyPI. Find the failed release run, "
-            "fix it, and publish (or re-release with a new tag). "
+            f"{result.dist} {result.tag} (repo {result.repo}) is {state} since "
+            f"{result.tag_date}. Find where the release stopped, fix it, and publish "
+            "(or re-release with a new tag). "
             f"{result.detail}"
         ),
         note=f"audit {stamp}: {result.detail}",
