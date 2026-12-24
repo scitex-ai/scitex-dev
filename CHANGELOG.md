@@ -38,6 +38,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   the `diff` with `--diff`, and an `error`. It printed plain text.
 - The shipped list of CI runners has the labels of 2026-12-24 for compute-01 to compute-04. The
   check of `runs-on` (PS-224) refused valid combinations such as `scitex-ci` with `scitex-docker`.
+- The shipped list no longer names Spartan as a CI runner. Its CI was stopped on 2026-08-05, and a
+  job for `spartan-cpu` waited forever while PS-224 accepted it. PS-224 now reports such a job as
+  an error. This concerns two workflows that are started by hand: `spartan-quota-watch.yml` in
+  scitex-hpc and `spartan-capacity-canary-on-self-hosted.yml` in scitex-agent-container. Spartan
+  stays in the list of hosts. A `hosts.yaml` on a machine that still has these labels keeps them.
 
 ## [0.74.0] - 2026-12-24
 

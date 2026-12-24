@@ -62,20 +62,16 @@ _DEFAULT_HOSTS_YAML = """\
 #               nothing waits forever (three scheduled runs sat
 #               undispatched since 2026-05-15 for exactly this).
 #
-# CHOOSING LABELS IN A WORKFLOW — breadth matters for QUEUE TIME, and the
-# two legal choices below are NOT equivalent:
-#   [self-hosted, Linux, X64, spartan-cpu]              -> matches ALL runners
-#   [self-hosted, Linux, X64, spartan-cpu, scitex-ci]   -> matches the POOLED
-#                                                          subset only
-# `spartan-cpu` is carried by every runner; `scitex-ci` only by the pooled
-# ones. So asking for `scitex-ci` narrows the eligible set and can queue
-# behind the pooled runners even while org-level runners sit idle —
-# MEASURED 2026-07-28: a job requesting scitex-ci sat QUEUED 16 minutes;
-# the same job on spartan-cpu dispatched immediately. Both PASS PS-224, so
-# the gate cannot tell you which you wanted — it validates SERVED-ness, not
-# capacity. The org reusables in scitex-ai/.github use spartan-cpu.
-# DEFAULT TO `spartan-cpu`; add `scitex-ci` only when a job genuinely needs
-# that specific pool.
+# CHOOSING LABELS IN A WORKFLOW — a normal job names
+#   [self-hosted, Linux, X64, scitex-ci]
+# Read 2026-12-24 from the GitHub Actions API: 19 of the 20 organization
+# runners carry these labels, on all four compute machines. Every further
+# label leaves fewer runners and can make a job wait, so add one only when
+# the job needs it: `scitex-docker` for Docker, `scitex-compute-0N` for one
+# machine. PS-224 cannot tell you which you wanted — it validates
+# SERVED-ness, not capacity.
+# Spartan CI was stopped by operator ruling on 2026-08-05: no runner carries
+# `spartan-cpu`, and a job that names it waits forever.
 #
 # A SECOND KIND OF LABEL — CO-LOCATION, not capacity. `sac-control-plane`
 # (scitex-compute-04, below) does not name a faster or bigger machine; it
@@ -131,16 +127,9 @@ hosts:
     kind: hpc-login
     ssh_alias: spartan
     scitex_root: "/data/gpfs/projects/punim0264/ywatanabe/.scitex"
-    # Measured 2026-07-24 from the live GitHub Actions API (org
-    # `scitex-ai` + repo `scitex-ai/scitex-dev`): four online runners
-    # across exactly two distinct effective label sets.
-    #   spartan-cpu-org-01 / spartan-cpu-org-02
-    #     -> [self-hosted, Linux, X64, spartan-cpu]
-    #   spartan-pooled-cpu-01 / spartan-cpu-runner-02
-    #     -> [self-hosted, Linux, X64, spartan-cpu, scitex-ci]
-    runner_labels:
-      - [self-hosted, Linux, X64, spartan-cpu]
-      - [self-hosted, Linux, X64, spartan-cpu, scitex-ci]
+    # No `runner_labels`: Spartan CI was stopped by operator ruling on
+    # 2026-08-05 and no runner is registered (read 2026-12-24). The machine
+    # stays here because other work still uses it.
   scitex-compute-04:
     kind: compute
     ssh_alias: scitex-compute-04

@@ -44,17 +44,6 @@ _CONTROL_PLANE_DESTINATION = (
     },
 )
 
-#: spartan's two live runner label sets, measured 2026-07-24 from the
-#: GitHub Actions API. `spartan-cpu` is on every runner; `scitex-ci` only on
-#: the pooled subset — see the seed's own CHOOSING LABELS comment.
-_SPARTAN_DESTINATIONS = [
-    ("spartan", frozenset({"self-hosted", "Linux", "X64", "spartan-cpu"})),
-    (
-        "spartan",
-        frozenset({"self-hosted", "Linux", "X64", "spartan-cpu", "scitex-ci"}),
-    ),
-]
-
 #: The rest of the compute pool, measured 2026-08-15 from `.runner` on each
 #: machine (which runner is WHERE) plus the Actions API (its labels). Until
 #: that day the seed carried scitex-compute-04 alone, with a comment admitting
@@ -93,7 +82,7 @@ _DOTFILES_DESTINATION = (
 )
 
 #: The whole floor, in `packaged_default_runner_destinations`' sort order
-#: (by host name): the compute pool precedes spartan.
+#: (by host name).
 _SEED_DESTINATIONS = [
     *_COMPUTE_POOL_DESTINATIONS,
     _CONTROL_PLANE_DESTINATION,
@@ -102,7 +91,6 @@ _SEED_DESTINATIONS = [
         _ORG_POOL | {"scitex-member-only"},
     ),
     _DOTFILES_DESTINATION,
-    *_SPARTAN_DESTINATIONS,
 ]
 
 _REGISTERED_HOSTS = [
@@ -248,13 +236,22 @@ def test_packaged_floor_is_never_empty():
 
 def test_seed_label_sets_are_per_runner_not_a_flattened_union():
     # Arrange — a flattened union would green-light a combination no single
-    # runner offers, and such a job queues forever. Ten recorded label
-    # sets across five machines; a flatten would collapse them to five.
+    # runner offers, and such a job queues forever. Eight recorded label
+    # sets across four machines; a flatten would collapse them to four.
     pass
     # Act
     found = packaged_default_runner_destinations()
     # Assert
-    assert len(found) == 10
+    assert len(found) == 8
+
+
+def test_spartan_stays_a_host_but_serves_no_ci():
+    # Arrange
+    hosts = _seed_hosts()
+    # Act
+    spartan = hosts["spartan"]
+    # Assert
+    assert "runner_labels" not in spartan
 
 
 def test_control_plane_label_travels_with_the_rest_of_its_runners_set():

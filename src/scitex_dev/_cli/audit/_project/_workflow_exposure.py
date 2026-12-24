@@ -169,7 +169,7 @@ def delegated_exposure_detail(doc: dict, job: Any, job_id: object) -> str | None
 
         callee (scitex-ai/.github):
           on: workflow_call                           # looks safe read alone
-          runs-on: [self-hosted, Linux, X64, spartan-cpu]
+          runs-on: [self-hosted, Linux, X64, scitex-ci]
           PERSONAL_ACCESS_TOKEN: ${{ secrets.GH_PERSONAL_ACCESS_TOKEN }}
 
     Neither file shows the exposure, and the end-state is the one PS-224's

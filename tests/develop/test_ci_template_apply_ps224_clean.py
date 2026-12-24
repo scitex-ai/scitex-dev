@@ -57,10 +57,10 @@ from scitex_dev._ecosystem.ci_template import apply
 #: only has to be non-empty for the checker to grade rather than bail.
 _REGISTRY = """\
 hosts:
-  spartan:
-    kind: hpc-login
-    ssh_alias: spartan
-    scitex_root: "/data/gpfs/projects/punim0264/ywatanabe/.scitex"
+  scitex-compute-01:
+    kind: compute
+    ssh_alias: scitex-compute-01
+    scitex_root: "~/.scitex"
     runner_labels:
       - [self-hosted, Linux, X64, scitex-ci]
 """

@@ -65,9 +65,9 @@ _CONTROL_PLANE = '[self-hosted, Linux, X64, sac-control-plane]'
 #: what the registry says, not on what the label looks like.
 _LOOKALIKE = "[self-hosted, Linux, X64, sac-control-plane-2]"
 
-#: `sac-control-plane` (scitex-compute-04) and `spartan-cpu` (spartan) are
+#: `sac-control-plane` and `scitex-compute-02` (each on that machine) are
 #: both served — by different machines. No single runner carries both.
-_CROSS_MACHINE = "[self-hosted, Linux, X64, sac-control-plane, spartan-cpu]"
+_CROSS_MACHINE = "[self-hosted, Linux, X64, sac-control-plane, scitex-compute-02]"
 
 
 @pytest.fixture
@@ -148,8 +148,8 @@ def test_the_lookalike_rejection_is_severity_error(tmp_path, unrelated_registry)
 def test_control_plane_combined_with_a_foreign_label_is_still_rejected(
     tmp_path, unrelated_registry
 ):
-    # Arrange — `sac-control-plane` is on scitex-compute-04 and `spartan-cpu`
-    # is on spartan; no single runner carries both. A flattened union would
+    # Arrange — `sac-control-plane` is on scitex-compute-04 and
+    # `scitex-compute-02` on that machine; no single runner carries both. A flattened union would
     # pass this and GitHub would queue it forever.
     repo = _repo_with_workflow(tmp_path, _CROSS_MACHINE)
     # Act
