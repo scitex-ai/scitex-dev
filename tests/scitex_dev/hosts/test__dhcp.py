@@ -310,3 +310,18 @@ class TestRequestAddressSpecs:
 
         # Assert
         assert "ip " in spec.verify_command and "addr" in spec.verify_command
+
+    def test_a_broken_registry_is_reported(self, tmp_path):
+        # Arrange
+        from scitex_dev.hosts._dhcp import provide_request_address_specs
+
+        record = {"kind": "no-such-kind", "scitex_root": "~/.scitex"}
+        path = _write_registry(tmp_path, {"scitex-compute-01": record})
+
+        # Act
+        def generate():
+            return provide_request_address_specs(hosts_path=path)
+
+        # Assert
+        with pytest.raises(HostRegistryError, match="no-such-kind"):
+            generate()

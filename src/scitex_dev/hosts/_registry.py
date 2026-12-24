@@ -457,7 +457,8 @@ def find_runner_host(
     label set CONTAINS every requested label (see
     :meth:`HostRecord.serves`). ``None`` means no registered machine can
     ever pick this job up: the job is not merely slow, it is undeliverable
-    and will sit queued forever.
+    and will sit queued forever. Empty ``labels`` name no destination, so
+    they also give ``None``.
 
     The packaged seed is unioned in by default, for the reason given on
     :func:`list_runner_destinations` — a stale local file must not be able
@@ -471,6 +472,8 @@ def find_runner_host(
     only holds the first.
     """
     wanted = frozenset(labels)
+    if not wanted:
+        return None  # an empty set is inside every label set of the floor
     for host in list_hosts(hosts_path=hosts_path):
         if host.serves(wanted):
             return host

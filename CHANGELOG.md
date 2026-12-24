@@ -30,6 +30,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - The linter reads code blocks in Markdown files like a Markdown viewer does. It also checks
   `~~~python` blocks and a block without an end, and no longer checks a Python example that is
   only text inside a longer fence.
+- `scitex_dev.hosts.find_runner_host([])` returns `None`. It named the first compute host.
+- An error in `hosts.yaml` is reported when the DHCP address requests are made. They were left
+  out without a message.
 
 ## [0.74.0] - 2026-12-24
 

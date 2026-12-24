@@ -280,4 +280,14 @@ def test_find_runner_host_returns_none_for_hosted_image(tmp_path):
     assert host is None
 
 
+@pytest.mark.parametrize("floor", [True, False])
+def test_find_runner_host_returns_none_for_an_empty_request(tmp_path, floor):
+    # Arrange
+    p = _write(tmp_path, _SPARTAN_TWO_RUNNERS)
+    # Act
+    host = find_runner_host([], hosts_path=p, include_packaged_floor=floor)
+    # Assert
+    assert host is None
+
+
 # EOF
