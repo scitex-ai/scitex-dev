@@ -29,6 +29,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   else `python3`, and `src/` comes first. The test step has its own limit of 600 seconds
   (`SCITEX_DEV_PREPUSH_SCOPE_TIMEOUT`); 60 seconds blocked pushes without a failed test.
   When pytest crashes with testmon, the same tests run once without it.
+- `skills list`, `skills get` and `skills export` print their result at every log level,
+  without `INFO:` in front. At log level WARNING they printed nothing and ended with 0.
 
 ## [0.74.0] - 2026-12-24
 

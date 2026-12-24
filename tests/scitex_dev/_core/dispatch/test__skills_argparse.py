@@ -9,6 +9,11 @@ CLI-standardization audit pass) -- these are the first tests for it.
 from __future__ import annotations
 
 import argparse
+import os
+import subprocess
+import sys
+
+import pytest
 
 from scitex_dev._core.dispatch import register_skills_subcommand
 
@@ -66,8 +71,7 @@ def _make_real_package_parser():
     return root
 
 
-def test_skills_list_executes_real_dispatch_path(capsys, caplog):
-    caplog.set_level(20)  # Explicit human-output threshold; pytest defaults to WARNING.
+def test_skills_list_executes_real_dispatch_path(capsys):
     # Arrange
     parser = _make_real_package_parser()
     args = parser.parse_args(["skills", "list"])
@@ -77,8 +81,7 @@ def test_skills_list_executes_real_dispatch_path(capsys, caplog):
     assert capsys.readouterr().out.strip()
 
 
-def test_skills_get_without_name_executes_and_lists(capsys, caplog):
-    caplog.set_level(20)  # Explicit human-output threshold; pytest defaults to WARNING.
+def test_skills_get_without_name_executes_and_lists(capsys):
     # Arrange
     parser = _make_real_package_parser()
     args = parser.parse_args(["skills", "get"])
@@ -88,8 +91,7 @@ def test_skills_get_without_name_executes_and_lists(capsys, caplog):
     assert capsys.readouterr().out.strip()
 
 
-def test_skills_export_dry_run_executes(capsys, caplog):
-    caplog.set_level(20)  # Explicit human-output threshold; pytest defaults to WARNING.
+def test_skills_export_dry_run_executes(capsys):
     # Arrange — --dry-run reaches the import sites but writes nothing.
     parser = _make_real_package_parser()
     args = parser.parse_args(["skills", "export", "--dry-run"])
@@ -97,6 +99,38 @@ def test_skills_export_dry_run_executes(capsys, caplog):
     args.func(args)
     # Assert
     assert "Would export" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "argv,expected",
+    [
+        (["list"], "Available skills for scitex-dev:"),
+        (["get", "SKILL"], "---"),
+        (["export", "--dry-run"], "Would export"),
+    ],
+)
+def test_output_is_plain_and_complete_at_log_level_warning(argv, expected):
+    """The log level is for messages about the run, not for its result."""
+    # Arrange
+    code = (
+        "import argparse, sys\n"
+        "from scitex_dev._core.dispatch import register_skills_subcommand\n"
+        "root = argparse.ArgumentParser(prog='scitex-dev')\n"
+        "register_skills_subcommand(root.add_subparsers(), package='scitex-dev')\n"
+        "args = root.parse_args(['skills', *sys.argv[1:]])\n"
+        "args.func(args)\n"
+    )
+    # Act
+    child = subprocess.run(
+        [sys.executable, "-c", code, *argv],
+        env={**os.environ, "SCITEX_LOGGING_LEVEL": "WARNING"},
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=True,
+    )
+    # Assert
+    assert child.stdout.startswith(expected), child.stderr
 
 
 def test_skills_backing_module_lives_under_the_package_root():

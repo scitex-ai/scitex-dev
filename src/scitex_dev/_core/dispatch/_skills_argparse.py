@@ -19,7 +19,9 @@ import scitex_logging as slogging
 
 log = slogging.getLogger(__name__)
 
-console = slogging.getConsole(f"{__name__}.console")
+# Unprefixed and independent of the log level: a skill page is the result of the
+# command, not a message about the run.
+console = slogging.getPlainConsole(__name__)
 
 
 def register_skills_subcommand(
@@ -153,16 +155,16 @@ def _skills_list(args: argparse.Namespace, package: str) -> None:
     else:
         items = result.get(package, [])
         if not items:
-            console.info(f"No skills found for {package}.")
+            console.emit(f"No skills found for {package}.")
             return
-        console.info(f"Available skills for {package}:\n")
+        console.emit(f"Available skills for {package}:\n")
         for s in items:
             desc = f"  {s['description']}" if s["description"] else ""
-            console.info(f"  {s['name']}")
+            console.emit(f"  {s['name']}")
             if desc:
-                console.info(f"    {s['description']}")
+                console.emit(f"    {s['description']}")
         prog = package.replace("_", "-")
-        console.info(f"\nUsage: {prog} skills get <name>")
+        console.emit(f"\nUsage: {prog} skills get <name>")
 
 
 def _skills_export(args: argparse.Namespace, package: str) -> None:
@@ -194,9 +196,9 @@ def _skills_export(args: argparse.Namespace, package: str) -> None:
                 flush=False,
             )
         else:
-            console.info(f"Would export {total} files to {dest}/ (source={source})")
+            console.emit(f"Would export {total} files to {dest}/ (source={source})")
             for k, v in sorted(result.items()):
-                console.info(f"  {k}/: {len(v)} files")
+                console.emit(f"  {k}/: {len(v)} files")
         return
     exported = export_skills(dest, package=package, clean=clean, source=source)
     if not exported:
@@ -209,9 +211,9 @@ def _skills_export(args: argparse.Namespace, package: str) -> None:
         )
     else:
         total = sum(len(v) for v in exported.values())
-        console.info(f"Exported {total} files across {len(exported)} packages")
+        console.emit(f"Exported {total} files across {len(exported)} packages")
         for k, v in exported.items():
-            console.info(f"  {k}: {len(v)} files")
+            console.emit(f"  {k}: {len(v)} files")
 
 
 def _skills_get(args: argparse.Namespace, package: str) -> None:
@@ -236,7 +238,7 @@ def _skills_get(args: argparse.Namespace, package: str) -> None:
                 flush=False,
             )
         else:
-            console.info(content)
+            console.emit(content)
     else:
         log.error(
             f"Skill '{args.name}' not found in {package}. Run: {package} skills list"
