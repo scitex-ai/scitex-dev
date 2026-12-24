@@ -9,15 +9,17 @@ tags: [scitex-general-interface-mcp-lessons-and-pitfalls]
 
 Recorded from the 2026-04-30 refactor of `scitex/_mcp_tools/dev.py` from hand-wrap → mount. These are the specific failure modes that *will* bite anyone touching the MCP plumbing without reading them.
 
+> **Since scitex 2.30.2** the files `scitex/_mcp_tools/<pkg>.py` ("bridges") are gone. One loop in `scitex/_mcp/__init__.py` mounts the server of every package in the registry with `safe_mount` from `scitex/_mcp/_compat.py` ([02_server-registration.md](02_server-registration.md)). Items 1 and 5–8 tell what happened with the bridges; their rules now hold for `scitex/_mcp/`.
+
 ## 1. Hand-wrap drops new params silently
 
 **Symptom.** You add a parameter to a handler in `scitex_<pkg>` (or its `_mcp_server` wrapper). You verify the tests pass. You restart the MCP server. The new parameter is missing from the schema visible to LLMs.
 
-**Cause.** A bridge in `scitex/_mcp_tools/<pkg>.py` hand-wraps the tool with an explicit `async def <pkg>_<name>(...)` signature and forwards by name. The new parameter exists in three places (handler, standalone wrapper, umbrella wrapper) and you only updated two.
+**Cause.** A bridge in `scitex/_mcp_tools/<pkg>.py` hand-wrapped the tool with an explicit `async def <pkg>_<name>(...)` signature and forwarded by name. The new parameter had to be in three places (handler, standalone wrapper, umbrella wrapper) and only two were updated.
 
-**Fix.** Use the mount pattern (`safe_mount` from `_compat`) — see [02_server-registration.md](02_server-registration.md). Mount-style bridges have no per-tool maintenance and inherit every new parameter automatically.
+**Fix.** Use the mount pattern (`safe_mount` from `_compat`) — see [02_server-registration.md](02_server-registration.md). A mounted server needs no per-tool maintenance in the umbrella and inherits every new parameter automatically.
 
-**Detection.** The audit linter (§7 [audit-mcp-tools.md](08_audit-mcp-tools.md)) flags any `@mcp.tool()` decorator inside `scitex/_mcp_tools/<pkg>.py` after this convention is rolled out.
+**Detection.** The audit linter (§7 [audit-mcp-tools.md](08_audit-mcp-tools.md)) flags a tool in `scitex/_mcp/` that is written around an import of the audited package.
 
 ## 2. `/mcp reconnect` does NOT restart the server process
 
@@ -61,9 +63,9 @@ pip install -e <repo>
 
 **Cause.** The umbrella has its own copy at `~/proj/scitex-python/src/scitex/_dev/_rename/`. The umbrella's tooling reaches into the vendored copy, not the standalone — even if both are editable installs.
 
-**Fix.** The umbrella `scitex/_mcp_tools/<pkg>.py` MUST `from scitex_<pkg>._mcp_server import mcp as ...` — never define a parallel rename / handler module under `scitex._<pkg>._...`. The vendored copies are migration leftovers and should be deleted once the standalone covers everything.
+**Fix.** The umbrella MUST mount the server of the package — never define a parallel rename / handler module under `scitex._<pkg>._...`. The vendored copies are migration leftovers and should be deleted once the standalone covers everything.
 
-**Detection.** Grep for `from scitex._<pkg>._` in `_mcp_tools/<pkg>.py` — there should be no such imports under the mount pattern.
+**Detection.** Grep for `from scitex._<pkg>._` in `scitex/_mcp/` — there should be no such imports under the mount pattern.
 
 ## 6. `safe_mount` is the only canonical mount call (revised 2026-04-30)
 
@@ -71,30 +73,28 @@ pip install -e <repo>
 
 **Cause.** Three drift patterns existed in the wild before the spec was tightened:
 
-1. **Hand-wrap.** Bridge file uses `@mcp.tool()` per tool — the original cause of the 2026-04-30 `auto_stash` / `summary_only` incident.
+1. **Hand-wrap.** The umbrella uses `@mcp.tool()` per tool — the original cause of the 2026-04-30 `auto_stash` / `summary_only` incident.
 2. **Direct `mcp.mount(...)`.** Works on one FastMCP version, fails on the other (`prefix=` vs `namespace=` rename).
-3. **Mixing.** Standalone bakes the prefix into source AND bridge calls `safe_mount(... namespace="…")` → double prefix `pkg_pkg_*`.
+3. **Mixing.** Standalone bakes the prefix into source AND the umbrella calls `safe_mount(... namespace="…")` → double prefix `pkg_pkg_*`.
 
-**Fix.** Every umbrella bridge calls `safe_mount(...)` from `scitex._mcp_tools._compat`. Two acceptable shapes — both go through `safe_mount`:
+**Fix.** The umbrella mounts only with `safe_mount(...)` from `scitex._mcp._compat`. Two acceptable shapes — both go through `safe_mount`:
 
-| Standalone source | Bridge call                                | Resulting names |
+| Standalone source | Call in the umbrella                       | Resulting names |
 |-------------------|--------------------------------------------|------------------|
 | Bare (`run_test`) — recommended | `safe_mount(mcp, sub, namespace="<pkg>")`   | `<pkg>_run_test` |
 | Already-prefixed (`io_save`) — legacy only | `safe_mount(mcp, sub)` (no namespace) | `io_save`        |
 
-**Detection.** `audit-mcp-tools §1` flags both `@mcp.tool()` decorators in bridges (hand-wrap) AND direct `mcp.mount(...)` calls without `safe_mount`. See [08_audit-mcp-tools.md](08_audit-mcp-tools.md).
+**Detection.** `audit-mcp-tools §1` flags both tools of a package written by hand in the umbrella (hand-wrap) AND direct `mcp.mount(...)` calls without `safe_mount`. See [08_audit-mcp-tools.md](08_audit-mcp-tools.md).
 
 ## 7. The MCP server entry point may not be where you expect
 
-**Symptom.** You edit `scitex_dev/_mcp_server.py`, restart, no change. Investigation shows the umbrella has its own `_mcp_tools/dev.py` overriding what gets registered.
+**Symptom.** You edit `scitex_dev/_mcp_server.py`, restart, no change. The umbrella does not register what you edited.
 
-**Cause.** `scitex mcp start` runs `scitex.__main__:main`, which registers tools from `scitex/_mcp_tools/*.py`, NOT from `scitex_dev._mcp._server` directly. The two are linked by the `safe_mount` import in the bridge file.
+**Cause.** `scitex mcp start` registers what the loop in `scitex/_mcp/__init__.py` finds. The first module in its list that has a server wins; a server in another module is not mounted at all.
 
 **Fix.** Always check both:
-1. The standalone's `_mcp_server.py` (source of truth for tools).
-2. The umbrella's `_mcp_tools/<pkg>.py` (whether it mounts or hand-wraps).
-
-If the bridge hand-wraps, edits in the standalone won't propagate until the bridge is converted to the mount pattern.
+1. The module of the standalone that defines the server (source of truth for tools).
+2. `_MCP_PATH_CANDIDATES` in `scitex/_mcp/__init__.py` (whether the umbrella looks there), and the files next to it (whether a tool is written by hand).
 
 ## 8. FastMCP 2.x vs 3.x API differences
 
@@ -102,7 +102,7 @@ If the bridge hand-wraps, edits in the standalone won't propagate until the brid
 
 **Cause.** FastMCP 3.x renamed `prefix=` → `namespace=`. The `_compat.safe_mount` shim handles both.
 
-**Fix.** Always use `safe_mount(mcp, sub, namespace="…")` from `scitex._mcp_tools._compat`. Don't call `mcp.mount` directly unless you've checked the installed FastMCP version.
+**Fix.** Always use `safe_mount(mcp, sub, namespace="…")` from `scitex._mcp._compat`. Don't call `mcp.mount` directly unless you've checked the installed FastMCP version.
 
 ## 9. Lint hooks may require `Any` import that wasn't needed before
 

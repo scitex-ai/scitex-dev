@@ -1,0 +1,215 @@
+# What the release tester installs and which tests it runs.
+#
+# {dsn} is the address of an empty database that only this seam uses, in our private PostgreSQL.
+python: "3.12"
+jobs: 4               # packages tested at the same time; seams of one package run one after the other
+seam_timeout: 900     # seconds
+# Kept between the runs, on the machine that runs them: one bare clone per repository (only the newest tag).
+# uv keeps its usual cache, which every other tool of this user shares.
+clones: ~/.cache/daily-scitex-tester/clones
+# Several GB, deleted before and after every run. One fixed place, so that a killed run cannot pile up copies.
+work: ~/.cache/daily-scitex-tester/work
+free_gb: 9            # a run needs about 6; with less free space it does not start
+# Seams with `in_image` run in one container of the newest of these images, because the machine has no TeX. Without an image
+# they run on the machine. `programs` are the only programs of its own environment that the tests may see.
+image:
+  file: ~/.cache/daily-scitex-tester/image/*.sif
+  programs: [/opt/venv-sac/bin/yq]
+  # Seen read-only in the container, as agents see them: the word list of forbidden_words.sh.
+  from_operator_home: [.scitex/dev/config]
+
+# Installed together, each at its newest PyPI release. Left out because they have no repository any more:
+# scitex-audit, scitex-core, scitex-linter.
+packages:
+  figrecipe: {extras: [dev]}
+  scitex: {repo: scitex-python, extras: [session, clew, writer, live-paper, hpc, dataset, template, container, hub]}
+  scitex-agentic-journal: {extras: [dev]}
+  scitex-clew: {extras: [all, dev]}
+  scitex-live-paper: {extras: [server, mcp, test]}
+  scitex-scholar: {extras: [dev]}
+  scitex-session: {extras: [dev]}
+  scitex-writer: {extras: [dev]}
+  # scitex-io[dev] would add torch, catboost and mne; its seam needs none of them.
+  scitex-io: {extras: [scientific, mcp]}
+  crossref-local: {}
+  newb: {}
+  openalex-local: {}
+  scitex-affairs: {}
+  scitex-agent-container: {}
+  scitex-app: {}
+  scitex-audio: {}
+  scitex-benchmark: {}
+  scitex-browser: {}
+  scitex-cards: {}
+  scitex-compat: {}
+  scitex-config: {}
+  scitex-container: {}
+  scitex-context: {}
+  scitex-cv: {}
+  scitex-dataset: {}
+  scitex-db: {}
+  scitex-dev: {}
+  scitex-dict: {}
+  scitex-dsp: {}
+  scitex-etc: {}
+  scitex-genai: {}
+  scitex-gists: {}
+  scitex-git: {}
+  scitex-graph: {}
+  scitex-hpc: {}
+  scitex-hub: {}
+  scitex-introspect: {}
+  scitex-linalg: {}
+  scitex-logging: {}
+  scitex-ml: {}
+  scitex-msword: {}
+  scitex-netq: {}
+  scitex-nn: {}
+  scitex-notebook: {}
+  scitex-notification: {}
+  scitex-orochi: {}
+  scitex-os: {}
+  scitex-parallel: {}
+  scitex-path: {}
+  scitex-pd: {}
+  scitex-plt: {}
+  scitex-repro: {}
+  scitex-resource: {}
+  scitex-rich-pdf: {}
+  scitex-sdk: {}
+  scitex-security: {}
+  scitex-seizure-metrics: {}
+  scitex-sh: {}
+  scitex-ssh: {}
+  scitex-stats: {}
+  scitex-storage: {}
+  scitex-str: {}
+  scitex-survey: {}
+  scitex-template: {}
+  scitex-tex: {}
+  scitex-types: {}
+  scitex-ui: {}
+  scitex-vpn: {private_repository: true}   # its tests cannot be fetched without a login
+  scitex-web: {}
+  socialia: {}
+
+test_tools: [pytest, pytest-timeout, pytest-xdist, pytest-asyncio, pytest-cov, "psycopg[binary]", pypdf]
+
+# Runs in every package that has this file.
+gate: tests/integration/test_cross_package_imports.py
+
+seams:
+  - name: session, io, clew
+    package: scitex-session
+    tests: [tests/integration/test_provenance_capture.py]
+  - name: session, io, clew
+    package: scitex-io
+    tests: [tests/e2e/test_save_helpers_clew_capture.py]
+    env: {RUN_E2E: "1", SCITEX_IO_E2E_CLEW_DSN: "{dsn}"}
+  - name: session, io, clew
+    package: scitex-clew
+    tests:
+      - tests/integration/test_session_036_seam.py
+      - tests/integration/test_notebook_runs.py
+      - tests/integration/test_session_project_root.py
+      - tests/integration/test_zero_config_local_store.py
+  - name: writer, clew
+    package: scitex-writer
+    tests: []
+    # Every test file under tests/ that names this module, except those listed in other seams.
+    tests_that_name: scitex_clew
+    timeout: 1500
+    in_image: true
+  - name: writer, clew (PDF)
+    package: scitex-writer
+    tests: [tests/integration/test_fresh_user_compile.py]
+    in_image: true
+  - name: writer, live paper
+    package: scitex-writer
+    tests:
+      - tests/scripts/python/test_live_paper_bundle_example.py
+      - tests/scripts/python/test_emit_citation_verification.py
+    in_image: true
+  - name: writer, scholar
+    package: scitex-writer
+    tests:
+      - tests/integration/test_scholar_edge.py
+      - tests/scripts/python/test_check_citation_trust.py
+  - name: live paper, clew
+    package: scitex-live-paper
+    tests:
+      - tests/scitex_live_paper/evidence/test__packet_verification.py
+      - tests/scitex_live_paper/evidence/test_source_version.py
+  - name: journal, clew
+    package: scitex-agentic-journal
+    tests:
+      - tests/scitex_agentic_journal/_submit/test__orchestrate.py
+      - tests/scitex_agentic_journal/_gate1/test__clew_dag.py
+    # SCITEX_RUN_NETWORK_TESTS stays off: that test asks orcid.org and clones a public repository.
+    env: {SCITEX_RUN_CLEW_TESTS: "1", SCITEX_RUN_CLEW_STORE_TESTS: "1"}
+  - name: scholar, clew
+    package: scitex-scholar
+    tests:
+      - tests/integration/test_clew_edge.py
+      - tests/integration/test_clew_integration.py
+  - name: figrecipe, clew
+    package: figrecipe
+    tests:
+      - tests/figrecipe/_serializer/test__clew_environment.py
+      - tests/figrecipe/_quality/test__validator_not_recorded.py
+  - name: umbrella (session, io, stats)
+    package: scitex
+    tests: [tests/e2e/test_session_io_stats_journey.py]
+    # The package marks this test as an expected failure, so it could never report anything.
+    pytest_args: [--runxfail]
+  - name: data to reader
+    package: scitex
+    # data file -> script -> claim -> PDF -> bundle -> page. Until a release has it: unreleased/scitex-python/.
+    tests: [tests/e2e/test_data_to_reader_journey.py]
+    timeout: 1800
+    in_image: true
+
+# A second environment, as a user gets it: the newest release without extras, with what pip chooses for the rest.
+# These commands and `--help` of every command that `scitex --json` names must work there.
+plain_install:
+  package: scitex
+  program: scitex
+  command_timeout: 120
+  commands:
+    - --help
+    - skills list
+    - docs --list
+    - docs search figure
+    - mcp list-tools
+
+# For every test run of a package.
+package_env:
+  scitex-clew: {SCITEX_CLEW_TEST_DSN: "{dsn}"}
+  scitex-writer: {SCITEX_WRITER_TEST_PG_DSN: "{dsn}", PGUSER: postgres}
+env:
+  # Switches that scitex-dev documents for exactly these two cases: we test the installed release on purpose,
+  # and only a part of the tests.
+  SCITEX_ALLOW_FOREIGN_IMPORT: "1"
+  SCITEX_DEV_ALLOW_PARTIAL_RUN: "1"
+
+# These packages stop when the tests use anything but the source folder and have no switch for the installed
+# release. Their conftest.py is left out; the program itself checks which files were imported.
+without_conftest: [scitex-agent-container, scitex-cards, scitex-scholar]
+
+# pytest-django would load the settings of the hub server (celery and more), which `pip install scitex-hub` does not need.
+package_pytest_args:
+  scitex-hub: [-p, "no:django"]
+
+# Test settings that a package needs in place of its own `pythonpath` (which names the source folder).
+pythonpath:
+  scitex: tests
+
+# Why a test was not tested. The first pattern that is found in the reason names the kind.
+not_tested:
+  - {kind: service refused, pattern: '\b429\b|too many requests|rate.?limit'}
+  - {kind: missing program, pattern: 'pdflatex|\btex\b|texlive|\bon PATH\b|binar|no PostgreSQL|needs git|\byq\b'}
+  - {kind: network test switched off, pattern: 'NETWORK|live network'}
+  - {kind: premise cannot occur here, pattern: 'premise cannot occur'}
+  - {kind: missing dependency, pattern: 'could not import|not import|not installed|No module|Prerequisite import'}
+# In a FAILED test only this one turns the failure into "not tested".
+service_refused: 'HTTP(?:Error)?:? 429|429 (?:Client Error|Too Many)|Too Many Requests'

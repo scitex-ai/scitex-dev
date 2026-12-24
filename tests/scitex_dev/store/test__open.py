@@ -44,15 +44,23 @@ from scitex_dev.store import (
     WriterPolicy,
     host_store,
 )
-from scitex_dev.store._dialect._postgres_bounds import SCHEMA_LOCK_TIMEOUT_ENV
+from scitex_dev.store._dialect._postgres_bounds import (
+    OPEN_TIMEOUT_ENV,
+    SCHEMA_LOCK_TIMEOUT_ENV,
+)
 
 from .conftest import BASE_DSN, scoped_dsn
 
 #: Seconds a thread/process may run before the test calls it a hang.
 HARD_TIMEOUT_S = 30.0
-#: The bound the concurrency test asserts for N processes opening at once.
-CONCURRENT_OPEN_BOUND_S = 20.0
 PROCESSES = 6
+#: N processes opening at once may take this long, or on a slow machine as long
+#: as this many opens of one process alone, measured there before and after.
+CONCURRENT_OPEN_BOUND_S = 20.0
+CONCURRENT_OPEN_BOUND_OPENS = 4 * PROCESSES
+#: Where a process gives up. Above the bound, so that a queue on a busy machine
+#: (CI, 2026-12-24: more than 15 s for the schema lock) is measured, not cut off.
+CONCURRENT_GIVE_UP_S = 90.0
 SCHEMA_NAME = "opendl"
 
 
@@ -281,11 +289,14 @@ def test_a_current_store_opens_while_another_session_holds_its_schema_lock(
 
 
 def _open_in_process(
-    dsn: str, start: multiprocessing.synchronize.Event, results
+    dsn: str, ready, start: multiprocessing.synchronize.Event, results
 ) -> None:
     os.environ["SCITEX_STORE_DSN"] = dsn
+    os.environ[SCHEMA_LOCK_TIMEOUT_ENV] = str(CONCURRENT_GIVE_UP_S)
+    os.environ[OPEN_TIMEOUT_ENV] = str(CONCURRENT_GIVE_UP_S)
     target = host_store(pkg="test_opendl", name=SCHEMA_NAME)
-    start.wait(HARD_TIMEOUT_S)
+    ready.release()
+    start.wait(CONCURRENT_GIVE_UP_S)
     began = time.monotonic()
     try:
         _open(target).close()
@@ -294,36 +305,68 @@ def _open_in_process(
         results.put((f"{type(exc).__name__}: {exc}"[:200], time.monotonic() - began))
 
 
+@pytest.fixture
+def seconds_alone(fresh_schema):
+    """Seconds one process alone needs, now, to open a store that is not there yet."""
+    admin, dsn = fresh_schema["admin"], os.environ["SCITEX_STORE_DSN"]
+    made: list[str] = []
+
+    def measure() -> float:
+        name = f"{fresh_schema['name']}_{len(made)}"
+        admin.execute(f'CREATE SCHEMA "{name}"')
+        made.append(name)
+        os.environ["SCITEX_STORE_DSN"] = scoped_dsn(name)
+        os.environ[SCHEMA_LOCK_TIMEOUT_ENV] = str(CONCURRENT_GIVE_UP_S)
+        try:
+            target = host_store(pkg="test_opendl", name=SCHEMA_NAME)
+            began = time.monotonic()
+            _open(target, CONCURRENT_GIVE_UP_S).close()
+            return time.monotonic() - began
+        finally:
+            os.environ["SCITEX_STORE_DSN"] = dsn
+
+    yield measure
+    for name in made:
+        admin.execute(f'DROP SCHEMA IF EXISTS "{name}" CASCADE')
+
+
 def test_processes_opening_one_fresh_store_at_once_all_finish_within_the_bound(
-    fresh_schema,
+    fresh_schema, seconds_alone
 ):
-    # Arrange -- separate PROCESSES (xdist workers are processes), one start gun.
+    # Arrange -- separate PROCESSES (xdist workers are processes), one start gun
+    # that waits until all of them have started and imported.
+    alone = seconds_alone()
     ctx = multiprocessing.get_context("spawn")
-    start, results = ctx.Event(), ctx.Queue()
+    ready, start, results = ctx.Semaphore(0), ctx.Event(), ctx.Queue()
     procs = [
-        ctx.Process(target=_open_in_process, args=(fresh_schema["dsn"], start, results))
+        ctx.Process(
+            target=_open_in_process, args=(fresh_schema["dsn"], ready, start, results)
+        )
         for _ in range(PROCESSES)
     ]
     for proc in procs:
         proc.start()
+    for _ in procs:
+        ready.acquire(timeout=CONCURRENT_GIVE_UP_S)
     # Act
-    began = time.monotonic()
     start.set()
+    hung_at = time.monotonic() + CONCURRENT_GIVE_UP_S + 10
     outcomes = []
     for _ in procs:
         try:
-            outcomes.append(results.get(timeout=HARD_TIMEOUT_S))
+            outcomes.append(results.get(timeout=max(0.1, hung_at - time.monotonic())))
         except Exception:  # noqa: BLE001 - a missing result is a hang
-            outcomes.append(("HUNG", HARD_TIMEOUT_S))
-    elapsed = time.monotonic() - began
+            outcomes.append(("HUNG", CONCURRENT_GIVE_UP_S))
     for proc in procs:
         proc.join(5)
         if proc.is_alive():
             proc.kill()
+    slowest = max(seconds for _, seconds in outcomes)
+    alone = max(alone, seconds_alone())
     # Assert
-    assert [r for r, _ in outcomes] == [
-        "opened"
-    ] * PROCESSES and elapsed < CONCURRENT_OPEN_BOUND_S
+    assert [r for r, _ in outcomes] == ["opened"] * PROCESSES and slowest < max(
+        CONCURRENT_OPEN_BOUND_S, CONCURRENT_OPEN_BOUND_OPENS * alone
+    ), f"slowest {slowest:.1f} s, one alone {alone:.2f} s"
 
 
 # EOF

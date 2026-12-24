@@ -37,7 +37,7 @@ scitex introspect api scitex.audio      # alternative phrasing
 ## Why this matters
 
 - **LLM agents** discover what a package can do without ingesting the source.
-- **`scitex-dev introspect api`** uses the same machinery to compare two installs (drift detection).
+- **Two installs** can be compared by the `--json` output of each (drift detection).
 - **`audit-cli` / `audit-mcp-tools`** consume `--json` to verify the four interfaces are in sync.
 - **Sphinx skills** can pre-render the `-vvv` output as a reference page.
 
@@ -81,7 +81,7 @@ def run(verbosity: int, as_json: bool):
         ...
 ```
 
-scitex-dev provides a helper: `scitex_dev.introspect.api.render(items, verbosity, as_json)` — packages can delegate to it instead of reimplementing the renderer.
+scitex-dev does not provide a shared renderer yet ([TODO.md](TODO.md)).
 
 ## Audit
 

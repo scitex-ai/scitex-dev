@@ -76,7 +76,7 @@ CLIs with no positional on the top-level group (pure subcommand routers) don't n
 
 ## Auditor
 
-The CLI auditor (`07_audit-cli.md`) enforces this via a synthetic invocation: if the CLI declares any top-level positional, the auditor calls it both ways and asserts the same result. CLIs that fail one form **fail the audit** (rule **PS-134** — *option-positional-order*).
+The CLI auditor (`07_audit-cli.md`) enforces this with rule **§10** (`_check_option_positional_ordering`), without running the CLI: when the root is a group with `invoke_without_command=True` and a positional argument, the console script must not point at the click group itself, because then nothing can reorder `sys.argv`. It must point at a wrapper such as `cli_entrypoint`. The rule does not check that the wrapper reorders correctly; the tests above do.
 
 ## Background
 

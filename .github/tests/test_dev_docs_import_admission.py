@@ -21,6 +21,10 @@ BASE_REVISION = "b453ac735dfaf1ca728e5739040af04fbcfbbaee"
 ADMISSION_REVISION = "d7d96c34d68cdfbb5503a933591f7748b5aa30ee"
 ADMISSION_SHA256 = "f2e92f6a50526c2133cd12ae7c5cbd98ce2922354bd85c628ca48aad4acc6d18"
 LABELS = ["self-hosted", "Linux", "X64", "scitex-org-cpu"]
+# The checks follow the organization variable for public repositories first.
+REQUEST = (
+    "${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '[\"ubuntu-latest\"]' }}"
+)
 NATIVE_DESTINATION = json.dumps(
     {"group": "Organization", "labels": LABELS}, separators=(",", ":")
 )
@@ -219,7 +223,7 @@ class DevDocsImportAdmission(unittest.TestCase):
             name: workflow(name)["jobs"][PROFILE_SPECS[name][2]]["with"]
             for name in names
         } == {
-            name: {"dev_original_commands": True, "runs_on": json.dumps(LABELS, separators=(",", ":")),
+            name: {"dev_original_commands": True, "runs_on": REQUEST,
                    **({"bundle_dir": "src/scitex_dev/_sphinx_html"} if name.startswith("rtd-") else {})}
             for name in names
         }

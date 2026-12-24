@@ -118,7 +118,7 @@ The double-underscore visually echoes the source's leading underscore, and PS-20
 
 ## `_skills/` — packaged skill assets
 
-If your package ships agent-facing skills, vendor them at `src/<pkg>/_skills/<pkg>/`. The bundling is enforced by `REL-9_skill_bundling` in `scitex_dev._pyproject_lint`. See `_skills/general/03_interface/04_skills/` for the skill-authoring rules.
+If your package ships agent-facing skills, vendor them at `src/<pkg>/_skills/<pkg>/`. The bundling is enforced by `REL-9_skill_bundling` in `scitex_dev._ecosystem._release.pyproject_lint`. See `_skills/general/03_interface/04_skills/` for the skill-authoring rules.
 
 ## `_sphinx_html/` — pre-built docs (production)
 

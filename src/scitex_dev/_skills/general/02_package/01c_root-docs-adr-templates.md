@@ -28,7 +28,7 @@ docs/sphinx/_build/html/        # local Sphinx output; gitignored
 src/<pkg>/_sphinx_html/         # bundled in the wheel; refreshed at release
 ```
 
-`scitex_dev.docs.get_docs(format="html")` resolves first to the in-wheel `_sphinx_html/`, then falls back to local `_build/`. See [04_docs/02_sphinx.md](../04_docs/02_sphinx.md) for full release recipe.
+`scitex_dev.get_docs(format="html")` resolves first to the in-wheel `_sphinx_html/`, then falls back to local `_build/`. See [04_docs/02_sphinx.md](../04_docs/02_sphinx.md) for full release recipe.
 
 ## Architecture Decision Records (ADRs)
 

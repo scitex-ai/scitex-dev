@@ -48,7 +48,7 @@ Service:
   mcp start                MCP (Model Context Protocol) server.
   mcp doctor               Self-diagnose the MCP install.
   mcp list-tools           Enumerate registered MCP tools (-v|-vv|-vvv, --json).
-  mcp show-installation    Print snippet for Claude Code / MCP-host config.
+  mcp install              Show the MCP setup, or merge it into a client config.
 
 Diagnostics:
   doctor               Self-diagnose installation / environment.

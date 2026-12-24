@@ -35,18 +35,21 @@ from ..._ecosystem.help_spec import CliHelp, Example, SpecCommand, SpecGroup
 
 
 def register_ci_commands(main_group: click.Group) -> None:
-    """Register ``scitex-dev ci ...`` on the given main group."""
+    """Add ``ci verify`` to the ``ci`` group, which is made when it is absent.
 
-    @main_group.group(
-        "ci",
-        cls=SpecGroup,
-        help_spec=CliHelp(
-            summary="CI verdicts and CI plumbing.",
-            examples=(Example("{prog} ci --help", "Inspect CI commands."),),
-        ),
-    )
-    def ci_group() -> None:
-        """Commands that answer questions about CI state."""
+    ``ci runner`` is registered first. Making a second group with the same name
+    replaced the first one, and ``ci runner`` could not be reached.
+    """
+    ci_group = main_group.commands.get("ci")
+    if ci_group is None:
+        ci_group = SpecGroup(
+            "ci",
+            help_spec=CliHelp(
+                summary="CI verdicts and CI plumbing.",
+                examples=(Example("{prog} ci --help", "Inspect CI commands."),),
+            ),
+        )
+        main_group.add_command(ci_group)
 
     # `verify`, not `mergeable`: the CLI audit rejects an adjective as a verb,
     # and it is right to. Every other leaf in this CLI reads noun-verb, and

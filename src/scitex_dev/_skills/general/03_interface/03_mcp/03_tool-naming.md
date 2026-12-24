@@ -14,7 +14,7 @@ Every MCP tool name has the shape:
 ```
 
 - snake_case throughout.
-- `<pkg>` = the package short name (`io`, `stats`, `dev`, …). New packages add it via `safe_mount(..., namespace="<pkg>")` from `scitex._mcp_tools._compat` — the standalone source uses **bare names**. Legacy packages (`scitex-io`) bake the prefix into the source and call `safe_mount(mcp, sub_mcp)` without a namespace; this is allowed but discouraged for new code (see [02_server-registration.md](02_server-registration.md)).
+- `<pkg>` = the package short name (`io`, `stats`, `dev`, …). The umbrella adds it when it mounts the server (`safe_mount(..., namespace="<pkg>")` in `scitex/_mcp/`) — the standalone source uses **bare names**. Legacy packages (`scitex-io`) bake the prefix into the source and are mounted without a namespace; this is allowed but discouraged for new code (see [02_server-registration.md](02_server-registration.md)).
 - `<verb>_<noun>` mirrors the CLI subcommand tree. When the object is supplied
   as a parameter, an established action verb can stand alone: standalone
   `save`, `speak`, `plot` and `compose` become `io_save`, `audio_speak`,
@@ -56,15 +56,15 @@ declared as operations.
 | `scitex-audio list-voices`             | `audio_list_voices`        |
 | `scitex-plt plot`                      | `plt_plot`                 |
 | `scitex-plt compose`                   | `plt_compose`              |
-| `scitex-dev bulk-rename`               | `dev_bulk_rename`          |
+| `scitex-dev rename-symbols`            | `dev_bulk_rename` (older name; new tools take the name of the command) |
 | `scitex-dev ecosystem list`            | `dev_ecosystem_list`       |
 
 ## Rules
 
-- **Hyphen → underscore** when crossing from CLI to MCP. CLI `bulk-rename` → MCP `bulk_rename`.
+- **Hyphen → underscore** when crossing from CLI to MCP. CLI `list-formats` → MCP `list_formats`.
 - **Group → underscore** as well. CLI `ecosystem list` (noun group + verb) → MCP `ecosystem_list`.
-- **No double-prefix.** When the bridge calls `safe_mount(... namespace="dev")`, the standalone defines `bulk_rename`; the mount adds `dev_` → final name `dev_bulk_rename`. The standalone source must NOT also define `dev_bulk_rename` directly, or you'd get `dev_dev_bulk_rename` after the mount.
-- **Standalone tools MUST use bare names.** New packages register tools without the package prefix (`run_test`, `db_build`, `openneuro_fetch`); the umbrella adds the namespace at mount time. Standalones that pre-prefix every tool with their own short name (the 2026-05-06 scitex-dataset case: 21 tools all named `dataset_<x>`) force the umbrella to either choose double-prefix (`dataset_dataset_x`) or skip the namespace and lose the single-source-of-truth property. The auditor in [08_audit-mcp-tools.md](08_audit-mcp-tools.md) flags this. Only legacy packages whose source already prefixes (`scitex-io`'s `io_save`) keep that shape — and they mount via `safe_mount(mcp, sub_mcp)` without a namespace, see [02_server-registration.md](02_server-registration.md).
+- **No double-prefix.** The umbrella calls `safe_mount(... namespace="dev")`, so the standalone defines `bulk_rename`; the mount adds `dev_` → final name `dev_bulk_rename`. The standalone source must NOT also define `dev_bulk_rename` directly, or you'd get `dev_dev_bulk_rename` after the mount.
+- **Standalone tools MUST use bare names.** New packages register tools without the package prefix (`run_test`, `db_build`, `openneuro_fetch`); the umbrella adds the namespace at mount time. Standalones that pre-prefix every tool with their own short name (the 2026-05-06 scitex-dataset case: 21 tools all named `dataset_<x>`) force the umbrella to either choose double-prefix (`dataset_dataset_x`) or skip the namespace and lose the single-source-of-truth property. The auditor does not check this yet ([08_audit-mcp-tools.md](08_audit-mcp-tools.md)). Only legacy packages whose source already prefixes (`scitex-io`'s `io_save`) keep that shape — and the umbrella mounts them without a namespace, see [02_server-registration.md](02_server-registration.md).
 
 ## Synonym discipline
 

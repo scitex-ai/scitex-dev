@@ -16,7 +16,7 @@ scitex-dev ecosystem audit-all <distribution>
 scitex-dev ecosystem audit-all <distribution> --json --severity error
 ```
 
-`audit-all` runs every per-package auditor (cli, mcp-tools, skills, python-apis, project) and aggregates exit codes — overall non-zero if any auditor reports a violation. Different from `audit-summary`, which is the **cross-leaf** rollup across the whole ecosystem; `audit-all` is single-leaf, multi-auditor.
+`audit-all` runs every per-package auditor (cli, mcp-tools, skills, python-apis, project, django) and aggregates exit codes — overall non-zero if any auditor reports a violation. Different from `audit-summary`, which is the **cross-leaf** rollup across the whole ecosystem; `audit-all` is single-leaf, multi-auditor.
 
 For healthy packages the wall-clock is well under 10 seconds total.
 
@@ -64,24 +64,29 @@ Every auditor accepts `--json`. `audit-all --json` returns a structured aggregat
 
 ```json
 {
-  "distribution": "scitex-stats",
+  "distributions": ["scitex-stats"],
   "results": {
-    "audit-cli":         {"exit": 1, "data": {"package": "...", "violations": [...]}},
-    "audit-mcp-tools":   {"exit": 0, "data": {...}},
-    "audit-skills":      {"exit": 0, "data": {...}},
-    "audit-python-apis": {"exit": 0, "data": {...}},
-    "audit-project":     {"exit": 1, "data": {...}}
-  }
+    "scitex-stats": {
+      "audit-cli":         {"exit": 1, "data": {"results": [{"package": "...", "violations": [...]}]}},
+      "audit-mcp-tools":   {"exit": 0, "data": {"results": [{"package": "...", "violations": []}]}},
+      "audit-skills":      {"exit": 0, "data": {"violations": []}},
+      "audit-python-apis": {"exit": 0, "data": {"violations": []}},
+      "audit-project":     {"exit": 1, "data": {"violations": [...]}},
+      "audit-django":      {"exit": 0, "data": {"violations": []}}
+    }
+  },
+  "skip_rules": {"scitex-stats": {"unmasked_errors": 2, "masked_total": 0, "...": "..."}},
+  "exit_code": 1
 }
 ```
 
-Each per-auditor `data.violations` is a list of `{command, rule, message}` objects.
+`audit-cli` and `audit-mcp-tools` put their violations one level deeper, in `data.results[*]`. Their rows are `{command, rule, message, severity}`; the rows of `audit-project` are `{rule, where, detail, severity}`.
 
 **Agents writing scitex-* packages should:**
 
 1. Run `audit-all <pkg> --json` after every code-shape change (rename, refactor, new command, new submodule).
-2. Parse `results[*].data.violations` and self-correct any rule violations before declaring the change done.
-3. Track `results[*].exit` — overall non-zero means at least one auditor flagged something.
+2. Collect the violations as below and self-correct any rule violations before declaring the change done.
+3. Track `exit_code` and the `exit` of each auditor — non-zero means at least one auditor flagged something.
 
 The JSON contract is stable across packages, so a single agent prompt audits any leaf:
 
@@ -95,8 +100,10 @@ r = subprocess.run(
 report = json.loads(r.stdout)
 all_violations = [
     (auditor, v)
-    for auditor, res in report["results"].items()
-    for v in res.get("data", {}).get("violations", [])
+    for auditor, res in report["results"][pkg].items()
+    for data in [res.get("data") or {}]
+    for part in [data, *data.get("results", [])]
+    for v in part.get("violations", [])
 ]
 ```
 

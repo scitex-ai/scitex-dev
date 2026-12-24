@@ -116,7 +116,7 @@ the bar any audit-rule move has to clear.
 |---|---|---|---|
 | PS §1 layout/README/docs/community | 85 ids: PS-101–119 (+108b, 110b), 121–139 (+138b), 141–147, 150–164, 166–169, 173, 180–183, 218, 219, 224–229, 231, 232, HOOK-001, PATH-001/002 | audit-project | c (PS-182 and PATH-001/002 included, by decision) |
 | PS §2 src/tests | 16 ids: PS-140, 165, 201–207 (+206b), 210–212, 220, 223, 230 | audit-project | c, except PS-220 (a, scitex-logging) |
-| PS §3 deps/tests/examples/workflows | 17 ids: PS-148, 149, 213 (+213i), 214–217, 221, 233, 235, 236, 301–303, CLEW-001, AGENT-001 | audit-project | c, except CLEW-001, AGENT-001 (?, move pending) |
+| PS §3 deps/tests/examples/workflows | 18 ids: PS-148, 149, 213 (+213i), 214–217, 221, 233, 235, 236, 238, 301–303, CLEW-001, AGENT-001 | audit-project | c, except CLEW-001, AGENT-001 (?, move pending) |
 | PS §4/§5/§13 | 15 ids: PS-401, 402, 222, 234, 501–508, HOOK-010–012 | audit-project | c, except PS-234 (a, scitex-dev's own plugin). PS-501/503 are c by decision |
 | PS-SDK-HEADER/FILTER/SHELL/WEB | 4 | audit-project (scitex-sdk plugin) | a |
 | RP-201, 202, 204, 205 | 4 | audit-project (research projects) | c |
@@ -269,6 +269,7 @@ code** imports its peer leaves directly.
 | STX-S005 (`import scitex as stx` expected) | user scripts, never `src/`, `tests/` or library dirs | none; it already had this scope, so it is kept as is |
 | PA-304 (umbrella import in package source) | `src/<pkg>/` of non-umbrella packages | none; it was already package-internal |
 | PS-139 (umbrella in a package's dependencies) | `pyproject.toml` of pip packages | none; it was already package-internal |
+| PS-238 (a part of the umbrella, `scitex.<x>`, imported in a function or by text) | `src/` of non-umbrella packages, where PA-304 does not look | new on 2026-12-24 as a warning; an error one release later |
 | SK-601 (skills) | **narrowed**: only package source shown in a skill, i.e. a ```python block whose first line is a `src/` path comment | intentional; see below |
 
 SK-601 before and after, measured on all 851 skill files in the local

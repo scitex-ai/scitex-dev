@@ -4,10 +4,10 @@ import json
 import shutil
 
 import pytest
+from scitex_dev._ecosystem._skills.legacy_export import exported_page
 from scitex_dev._ecosystem._skills.projection_sync import (
     _local_skill_dirs,
     projection_status,
-    sync_projections,
 )
 
 
@@ -32,12 +32,16 @@ def _layout(root, owner, name, source, copy_from=None):
     return public / name
 
 
+def _record(records, name):
+    return next(r for r in records if r["skill"] == name)
+
+
 def test_copy_equal_to_the_installed_package_is_current(tmp_path, scitex_dev_skill):
     # Arrange
     name, source = scitex_dev_skill
     _layout(tmp_path, "scitex-dev", name, source, copy_from=source)
     # Act
-    (record,) = projection_status(root=tmp_path)
+    record = _record(projection_status(root=tmp_path), name)
     # Assert
     assert record["status"] == "current"
 
@@ -48,7 +52,7 @@ def test_copy_with_old_text_is_stale(tmp_path, scitex_dev_skill):
     copy = _layout(tmp_path, "scitex-dev", name, source, copy_from=source)
     (copy / "SKILL.md").write_text("old")
     # Act
-    (record,) = projection_status(root=tmp_path)
+    record = _record(projection_status(root=tmp_path), name)
     # Assert
     assert record["status"] == "stale"
 
@@ -59,7 +63,7 @@ def test_copy_missing_a_new_leaf_is_stale(tmp_path, scitex_dev_skill):
     copy = _layout(tmp_path, "scitex-dev", name, source, copy_from=source)
     sorted(p for p in copy.rglob("*.md") if p.name != "SKILL.md")[-1].unlink()
     # Act
-    (record,) = projection_status(root=tmp_path)
+    record = _record(projection_status(root=tmp_path), name)
     # Assert
     assert record["status"] == "stale"
 
@@ -68,7 +72,7 @@ def test_copy_of_a_package_not_installed_here_is_not_judged(tmp_path):
     # Arrange
     _layout(tmp_path, "no-such-dist", "ghost", tmp_path / "x", copy_from=None)
     # Act
-    (record,) = projection_status(root=tmp_path)
+    record = _record(projection_status(root=tmp_path), "ghost")
     # Assert
     assert record["status"] == "not-installed-here"
 
@@ -84,15 +88,24 @@ def test_package_filter_selects_one_owner(tmp_path, scitex_dev_skill):
     assert owners == {"scitex-dev"}
 
 
-def test_dry_run_sync_reports_without_changing_the_copy(tmp_path, scitex_dev_skill):
+def test_installed_skill_without_a_copy_is_missing(tmp_path, scitex_dev_skill):
+    # Arrange
+    name, _ = scitex_dev_skill
+    # Act
+    record = _record(projection_status("scitex-dev", root=tmp_path), name)
+    # Assert
+    assert record["status"] == "missing"
+
+
+def test_stamps_of_an_export_are_not_a_difference(tmp_path, scitex_dev_skill):
     # Arrange
     name, source = scitex_dev_skill
     copy = _layout(tmp_path, "scitex-dev", name, source, copy_from=source)
-    (copy / "SKILL.md").write_text("old")
-    # Act
-    (record,) = sync_projections(dry_run=True, root=tmp_path)
-    # Assert
-    assert (record["action"], (copy / "SKILL.md").read_text()) == (
-        "would-refresh",
-        "old",
+    page = copy / "SKILL.md"
+    page.write_text(
+        exported_page(page.read_text(), "SKILL.md", version="0.1", source="installed")
     )
+    # Act
+    record = _record(projection_status(root=tmp_path), name)
+    # Assert
+    assert (record["status"], record["shown_version"]) == ("current", "0.1")

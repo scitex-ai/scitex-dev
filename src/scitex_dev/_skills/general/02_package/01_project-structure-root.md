@@ -9,7 +9,7 @@ tags: [scitex-general-package-project-structure-root]
 
 The repo root contains exactly the files that **must** be there. Everything else lives in a subdirectory.
 
-> Building a *research project* instead of a package? See [`../scientific/02_research-project_01_project-structure.md`](../../scientific/02_research-project_01_project-structure.md).
+> Building a *research project* instead of a package? See [`../scientific/02_research-project_01_project-structure.md`](../../scientific/02_research-project_01_project-structure-root.md).
 >
 > Sub-leaves of this section: [`./src`](02_project-structure-src.md) · [`./scripts`](03_project-structure-scripts.md) · [`./scripts/makefile`](04_project-structure-makefile.md) · [`./examples`](05_project-structure-examples.md) · [`./tests`](06_project-structure-tests.md)
 >
@@ -68,7 +68,7 @@ once coverage uploads start arriving.
 
 ## `pyproject.toml` is the only Python packaging file
 
-Don't add `setup.py`, `requirements.txt`, or `MANIFEST.in`. All those concerns belong in `pyproject.toml`. Lint enforced by `REL-5`/`REL-9`/`REL-10`/`REL-11`/`E5C13` in `scitex_dev._pyproject_lint`.
+Don't add `setup.py`, `requirements.txt`, or `MANIFEST.in`. All those concerns belong in `pyproject.toml`. Lint enforced by `REL-5`/`REL-9`/`REL-10`/`REL-11`/`E5C13` in `scitex_dev._ecosystem._release.pyproject_lint`.
 
 ## Forbidden top-level dirs (PS-102)
 

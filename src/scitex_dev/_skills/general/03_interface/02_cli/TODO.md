@@ -43,7 +43,7 @@ Strike through (`~~item~~`) when done.
 ### Open: companion tool — `audit-mcp-tools`
 
 - [x] **`scitex-dev ecosystem audit-mcp-tools`** shipped.
-      Lives in `_cli_audit/_mcp_audit.py`. Reuses the registry cascade,
+      Lives in `_cli/audit/_summary/_mcp_audit.py`. Reuses the registry cascade,
       severity tiers, filter helpers, watchdog, and stream-isolation from
       `audit-cli`. Same flag surface (`--all` / `--json` / `--dry-run` /
       `--registry` / `--rule` / `--exclude` / `--severity` / `--timeout` /
@@ -52,7 +52,8 @@ Strike through (`~~item~~`) when done.
       Static checks: §1 (hand-wrap detection, double-prefix), §2 (naming +
       synonyms + needs-noun), §5 (skills tools), §6 (Python-API parity,
       function-only). Behavioral: §3 (subcommand presence) and §4 (ladder +
-      `--json`). Tests live in `tests/test_cli_audit_mcp.py`.
+      `--json`). Tests live in
+      `tests/scitex_dev/_cli/audit/_summary/test__mcp_*.py`.
 
       Spec doc: [03_interface/03_mcp/08_audit-mcp-tools.md](../03_mcp/08_audit-mcp-tools.md).
 

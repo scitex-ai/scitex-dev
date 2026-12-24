@@ -29,9 +29,9 @@ that ships.
 
 THE ORDER OF PREFERENCE IS DELIBERATE:
 
-  1. ``SCITEX_STORE_DSN`` if it names a WRITABLE cluster — reuse what the
-     caller already configured, because the fewer moving parts a test starts,
-     the fewer ways it can pass for the wrong reason.
+  1. ``SCITEX_TEST_PG_DSN`` if set: a server that somebody declared to be
+     disposable. A CI workflow sets it for the service container it started.
+     Never ``SCITEX_STORE_DSN``, which names a deployment's real store.
   2. otherwise a private cluster via ``initdb``, if the binaries are present.
   3. otherwise SKIP, naming both routes and how to get either.
 
@@ -54,8 +54,10 @@ from pathlib import Path
 
 from ._host import STORE_DSN_ENV
 from ._testing_process import _run_bootstrap
+from ._testing_target import TEST_PG_DSN_ENV, refusal_reason
 
 __all__ = [
+    "TEST_PG_DSN_ENV",
     "ephemeral_cluster_dsn",
     "ephemeral_schema",
     "writable_dsn",
@@ -63,6 +65,9 @@ __all__ = [
 
 #: How long to wait for a freshly started postmaster to accept connections.
 _START_TIMEOUT_SECONDS = 30.0
+
+#: Part of the socket's file name in a throwaway cluster; no TCP port is opened.
+_SOCKET_PORT = 5432
 
 
 def _writability(dsn: str) -> tuple[bool, str]:
@@ -92,6 +97,14 @@ def _writability(dsn: str) -> tuple[bool, str]:
     if in_recovery:
         return False, "reachable but READ-ONLY (pg_is_in_recovery() is true)"
     return True, "writable"
+
+
+def _refusal(dsn: str) -> str | None:
+    """Why tests must not connect to ``dsn``, or ``None``. Opens nothing."""
+    try:
+        return refusal_reason(dsn)
+    except ImportError:  # pragma: no cover - callers importorskip first
+        return "the psycopg driver is not installed"
 
 
 def _is_writable(dsn: str) -> bool:
@@ -134,6 +147,8 @@ def ephemeral_cluster_dsn() -> Iterator[str]:
 
     The cluster lives in a temporary directory, listens on a UNIX socket in
     that same directory, so it cannot collide with a real instance on a port.
+    The port is stated on both sides: it names the socket file, and an ambient
+    ``PGPORT`` must not choose it.
     It uses trust authentication inside its owned temporary directory and is
     removed on exit whether or not the test passed. It runs non-durable
     (``initdb --no-sync``, ``fsync=off``): the data is discarded anyway, and
@@ -151,13 +166,17 @@ def ephemeral_cluster_dsn() -> Iterator[str]:
             "PostgreSQL server binaries (initdb, pg_ctl) are not installed, so "
             "no throwaway cluster can be started. Install the server package "
             "(Debian/Ubuntu: `postgresql`), or point "
-            f"{STORE_DSN_ENV} at a writable cluster."
+            f"{TEST_PG_DSN_ENV} at a disposable server on this machine."
         )
 
     root = Path(tempfile.mkdtemp(prefix="scitex-store-test-"))
     data, sock, log = root / "data", root / "run", root / "postmaster.log"
     sock.mkdir()
     try:
+        dsn = f"postgresql://postgres@/postgres?host={sock}&port={_SOCKET_PORT}"
+        redirected = _refusal(dsn)
+        if redirected:
+            raise RuntimeError(f"it could not be reached: {redirected}")
         _run_bootstrap(
             [
                 initdb,
@@ -171,7 +190,8 @@ def ephemeral_cluster_dsn() -> Iterator[str]:
                 INITDB_NO_SYNC,
             ],
             stage="initdb",
-            timeout=120,
+            # 120 s was not enough on a machine shared by many jobs (2026-12-24).
+            timeout=300,
         )
         # ``-l`` is REQUIRED, not tidiness. Without it the postmaster pg_ctl
         # forks inherits this process's captured stdout/stderr pipes and holds
@@ -187,7 +207,12 @@ def ephemeral_cluster_dsn() -> Iterator[str]:
                 "-l",
                 str(log),
                 "-o",
-                " ".join([f"-k {sock} -h ''", *NON_DURABLE_SERVER_SETTINGS]),
+                " ".join(
+                    [
+                        f"-k {sock} -h '' -p {_SOCKET_PORT}",
+                        *NON_DURABLE_SERVER_SETTINGS,
+                    ]
+                ),
                 "-w",
                 "-t",
                 str(int(_START_TIMEOUT_SECONDS)),
@@ -196,7 +221,6 @@ def ephemeral_cluster_dsn() -> Iterator[str]:
             stage="pg_ctl start",
             timeout=120,
         )
-        dsn = f"postgresql://postgres@/postgres?host={sock}"
         deadline = time.monotonic() + _START_TIMEOUT_SECONDS
         while not _is_writable(dsn):
             if time.monotonic() > deadline:
@@ -220,29 +244,47 @@ def ephemeral_cluster_dsn() -> Iterator[str]:
 def writable_dsn() -> Iterator[str]:
     """A DSN that is known to accept writes, by whichever route works.
 
-    Two routes, and **the fleet store is not one of them**: whatever the caller
-    configured in ``SCITEX_STORE_DSN``, else a private throwaway cluster. Raises
-    ``RuntimeError`` if neither is available, naming both with the reason each
-    was MEASURED to fail — the caller turns that into a skip or a failure.
+    Two routes, and **the managed store is not one of them**:
 
-    A third route used to sit between them, resolving this host's own store and
-    using it when writable. It is deliberately gone: the store default is the
-    store a user or a deployment keeps its real records in, so that route could
-    only ever have handed a test suite live data. The long comment in the body records the whole shape,
-    because "we deleted a fallback" is the kind of change a later reader
-    reasonably tries to undo.
+    1. ``SCITEX_TEST_PG_DSN``, when set. It must name a disposable server on
+       this machine (:func:`._testing_target.refusal_reason`) that accepts
+       writes. If it does not, ``RuntimeError``: a declared server that cannot
+       be used is a mistake to correct, not a reason to use another one.
+    2. Otherwise a private throwaway cluster, ``RuntimeError`` when that
+       cannot be started either.
+
+    ``SCITEX_STORE_DSN`` is not read as a target. When only that variable is
+    set, a warning says so and the second route is taken; nothing connects to
+    the server it names. The caller turns ``RuntimeError`` into a skip or a
+    failure.
+
+    Each process that enters this without ``SCITEX_TEST_PG_DSN`` starts a
+    cluster of its own. A suite with parallel workers can start one, and hand
+    the yielded DSN to its workers in ``SCITEX_TEST_PG_DSN``.
     """
-    tried: list[str] = []
+    declared = os.environ.get(TEST_PG_DSN_ENV)
+    if declared:
+        why = _refusal(declared)
+        if why is None:
+            ok, why = _writability(declared)
+            if ok:
+                yield declared
+                return
+        raise RuntimeError(
+            f"{TEST_PG_DSN_ENV} cannot be used for tests: {why}. Tests create "
+            "and drop schemas, so it must name a disposable PostgreSQL on this "
+            "machine (loopback or UNIX socket) that accepts writes. Unset it "
+            "to let the tests start a private throwaway cluster."
+        )
 
-    configured = os.environ.get(STORE_DSN_ENV)
-    if configured:
-        ok, why = _writability(configured)
-        if ok:
-            yield configured
-            return
-        tried.append(f"  {STORE_DSN_ENV}={configured} — {why}")
-    else:
-        tried.append(f"  {STORE_DSN_ENV} is unset")
+    if os.environ.get(STORE_DSN_ENV):
+        from scitex_logging import getLogger
+
+        getLogger(__name__).warning(
+            f"{STORE_DSN_ENV} is set, but it names a deployment's store and "
+            "tests do not connect to it. Starting a private throwaway cluster. "
+            f"To choose a disposable server, set {TEST_PG_DSN_ENV}."
+        )
 
     # THERE IS NO SECOND ROUTE ANY MORE, AND DELETING IT IS THE POINT.
     #
@@ -263,27 +305,22 @@ def writable_dsn() -> Iterator[str]:
     # target not-a-standby makes that guard PASS. And the caller doing it is
     # `conftest.BASE_DSN` at MODULE scope, so `pytest --collect-only` is enough.
     #
-    # The route also had no legitimate outcome left to lose. When SCITEX_STORE_DSN
-    # is set, host_store returns it verbatim and the old `resolved != configured`
-    # test skipped this branch anyway; when it is unset, the branch can now yield
-    # exactly one thing. A route with a single possible value, and that value
-    # forbidden, is not a fallback — so it is gone rather than guarded.
-    tried.append(
-        "  this host's store — NOT TRIED, deliberately. The store default "
-        "holds a user's or a deployment's real records, and a test must never "
-        f"write to them. Point {STORE_DSN_ENV} at a throwaway cluster to "
-        "choose a specific server."
-    )
-
+    # THE CONFIGURED DSN WAS THE SAME HOLE, ONE STEP EARLIER. Until 2026-12-25
+    # the first route was SCITEX_STORE_DSN, "whatever the caller configured". On
+    # a host of a deployment nobody configured it for a test: every process has
+    # it, and it names the production store. So a plain `pytest` connected
+    # there. The variable cannot tell a disposable server from a managed one,
+    # and it is no longer read as a target.
     try:
         with ephemeral_cluster_dsn() as dsn:
             yield dsn
     except RuntimeError as exc:
-        tried.append(f"  a throwaway cluster — {exc}")
         raise RuntimeError(
-            "No writable PostgreSQL is available for tests. Every route was "
-            "tried and each is reported with the reason it was measured to "
-            "fail, not a presumed one:\n" + "\n".join(tried)
+            "No writable PostgreSQL is available for tests.\n"
+            f"  {TEST_PG_DSN_ENV} is unset\n"
+            f"  {STORE_DSN_ENV} and this host's store: NOT TRIED, "
+            "deliberately. They hold a user's or a deployment's real records.\n"
+            f"  a throwaway cluster: {exc}"
         ) from None
 
 
@@ -295,7 +332,17 @@ def ephemeral_schema(dsn: str, *, prefix: str = "test") -> Iterator[str]:
     TABLE`` lands inside the schema and the whole thing is removed by one
     ``DROP SCHEMA ... CASCADE``. That is what keeps a test off the live store
     without needing a second database.
+
+    Raises ``RuntimeError``, before any connection, when ``dsn`` does not name
+    a disposable server on this machine: the schema would be created in the
+    catalogue of a store that holds real records.
     """
+    refused = _refusal(dsn)
+    if refused:
+        raise RuntimeError(
+            f"no test schema is created with this DSN: {refused}. Use "
+            "writable_dsn() to get a disposable server."
+        )
     import psycopg
 
     name = f"{prefix}_{uuid.uuid4().hex[:12]}"

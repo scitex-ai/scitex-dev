@@ -9,60 +9,39 @@ tags: [scitex-general-interface-mcp-TODO]
 
 User-tracked items for the canonical MCP skill. Strike through (`~~item~~`) when done.
 
-## Package sweeps — `safe_mount` is the only canonical mount
+## Package sweeps — closed by scitex 2.30.2
 
-As of 2026-04-30 the spec was tightened: every umbrella bridge in
-`~/proj/scitex-python/src/scitex/_mcp_tools/` must call `safe_mount(...)` from
-`._compat`. Direct `mcp.mount(...)` and per-tool `@mcp.tool()` decorators are
-both drift. The `audit-mcp-tools §1` check flags both.
+The table of 26 files in `scitex/_mcp_tools/` that had to be converted to
+`safe_mount` is gone, because the files are: the umbrella mounts every package
+of the registry in one loop (`scitex/_mcp/__init__.py`). Still written by hand
+there:
 
-### Hand-wrap → safe_mount conversions (22 of 26 bridges)
-
-| File | Tools | Priority | Status |
-|---|---|---|---|
-| `dev.py` | 13 | high | ✅ done (2026-04-30) |
-| `introspect.py` | 12 | high | ⏳ |
-| `project.py` | 6 | high | ⏳ |
-| `notification.py` | 5 | medium | ⏳ |
-| `docs.py`, `orochi_pull.py`, `template.py`, `ui.py` | 4 each | medium | ⏳ |
-| `tunnel.py` | 3 | medium | ⏳ |
-| `skills.py`, `usage.py` | 2 each | low | ⏳ |
-| `audio.py`, `browser.py`, `capture.py`, `clew.py`, `dataset.py`, `diagram.py`, `fr.py`, `linter.py`, `plt.py`, `social.py`, `writer.py` | 1 each | low | ⏳ |
-
-### Direct-`mcp.mount()` → safe_mount conversion (1 bridge)
-
-| File | Current | Migration | Status |
-|---|---|---|---|
-| `io.py` | `mcp.mount(io_mcp)` | `safe_mount(mcp, io_mcp)` (no namespace — tools already prefixed) | ⏳ |
-
-For each conversion:
-1. Verify the standalone exposes `mcp` at `scitex_<pkg>._mcp_server.mcp` (or `_mcp.server`). If not, add it.
-2. Use `safe_mount(... namespace="<pkg>")` if standalone tools are bare; use `safe_mount(...)` (no namespace) if tools are already prefixed.
-3. Replace the umbrella bridge with the `~30-line` template (see `cloud.py`).
-4. Restart MCP server, verify with `ToolSearch select:mcp__scitex__<pkg>_*`.
+- [ ] `scitex/_mcp/_notification_tools.py` — five tools around
+      `scitex_notification`. Move them to the server of that package.
 
 ## `audit-mcp-tools` linter — shipped (2026-04-30)
 
 - [x] **`scitex-dev ecosystem audit-mcp-tools`** is live.
 
-  Source: `scitex_dev/_cli_audit/_mcp_audit.py`. Tests: `tests/test_cli_audit_mcp.py`.
+  Source: `scitex_dev/_cli/audit/_summary/_mcp_audit.py`. Tests:
+  `tests/scitex_dev/_cli/audit/_summary/test__mcp_*.py`.
   Reuses every helper from `audit-cli`: registry cascade, severity tiers,
   `_filter_violations`, `_watchdog`, `_isolated_streams`, JSON/human emitters.
   Same flag surface: `--all`, `--json`, `--dry-run`, `--registry`, `--rule §X`,
   `--exclude §X`, `--severity`, `--timeout`, `--behavioral`.
 
-  Iterates the registry; for each package tries
-  `import scitex_<pkg>._mcp_server` and walks `FastMCP.list_tools()`.
-  Packages without `_mcp_server.mcp` are skipped with
-  `info: no _mcp_server.mcp found`.
+  Iterates the registry; for each package imports the server from the modules
+  in [08_audit-mcp-tools.md](08_audit-mcp-tools.md) and walks its tools.
+  Packages without a server are skipped with
+  `no FastMCP instance in supported module exports`.
 
   ### Coverage now
 
   | Rule | Status         | Notes                                                                  |
   |------|----------------|------------------------------------------------------------------------|
-  | §1   | ✅ static      | Hand-wrap detection, double-prefix detection.                          |
+  | §1   | ✅ static      | Hand-wrap and direct-mount detection in the umbrella, server not found by the umbrella (§1u), double prefix. |
   | §2   | ✅ static      | snake_case, banned synonyms (`ls`/`rm`/…), needs-noun verbs.           |
-  | §3   | ✅ behavioral  | `mcp start | doctor | list-tools | show-installation` probed via `--help`. |
+  | §3   | ✅ behavioral  | `mcp start | doctor | list-tools | install` probed via `--help`. |
   | §4   | ✅ behavioral  | `-v|-vv|-vvv` monotonic check + `--json` parseability.                 |
   | §5   | ✅ static      | `<pkg>_skills_list` + `<pkg>_skills_get` (Convention A and B).         |
   | §6   | ✅ static      | Python-function-API ↔ MCP-tool parity (with prefix normalisation, classes filtered out). |
@@ -81,8 +60,9 @@ For each conversion:
 
   - [ ] §6 parity threshold is coarse (>50% missing → flag). A future
         `--strict` mode could flag every individual gap.
-  - [ ] §1 bridge-pattern check doesn't yet detect *mixed* mount conventions
-        in one bridge file (`safe_mount` call + `@mcp.tool()` decorator both present).
+  - [ ] §3 has no static check: without `--behavioral` a package without
+        `mcp start`, `mcp doctor` or `mcp install` passes.
+  - [ ] A standalone tool that already starts with `<pkg>_` is not flagged.
   - [ ] No JSON-schema arg-spec parity check for `-vvv` content yet — we
         only verify the JSON parses, not that arg names/types match the
         Python signature.
@@ -99,5 +79,5 @@ For each conversion:
 ## Design questions
 
 - [ ] Should `mcp doctor` exit 1 on degradation or always 0? Current spec says "0 healthy / 1 degraded / 2 critical" — consistent with `audit-cli` severity tiers.
-- [ ] Should the umbrella `scitex` itself expose `dev_audit-mcp-tools` once the linter ships, or only via `scitex-dev`?
+- [ ] Should the umbrella `scitex` itself expose `dev_audit-mcp-tools`, or only via `scitex-dev`?
 - [ ] Cleanup of vendored `scitex._dev._rename`, `scitex._dev._mcp` modules — they're now unused after the dev.py mount refactor. Delete in a follow-up PR after confirming no callers remain.

@@ -85,7 +85,8 @@ allowed without a `<PKG>_` prefix:
 | `PYPI_API_TOKEN`              | Reserved name for PyPI publish (we use OIDC, but legacy workflows exist).  |
 | `ACTIONS_RUNNER_DEBUG`        | GitHub Actions diagnostic toggle.                                          |
 | `ACTIONS_STEP_DEBUG`          | GitHub Actions diagnostic toggle.                                          |
-| `CLA_PERSONAL_ACCESS_TOKEN`   | contributor-assistant action PAT — per-action convention, same value across repos that opt into the CLA gate. |
+| `GH_PERSONAL_ACCESS_TOKEN`    | PAT for the CLA workflow (`PERSONAL_ACCESS_TOKEN` of the contributor-assistant action). The former name `CLA_PERSONAL_ACCESS_TOKEN` left this list on 2026-08-10: that secret does not exist, so reading it gives an empty token. |
+| `CLA_LEDGER_APP_PRIVATE_KEY`  | Private key of the GitHub App that writes the CLA ledger.                  |
 
 If a future cross-cutting credential joins the rotate-all corpus, add
 its bare name here and update the auditor's exception list in the same

@@ -71,6 +71,7 @@ def get_docs(
         - If package=: the doc result directly (unwrapped).
         - If packages=: dict mapping package name → doc result.
         - If neither: dict of all discovered packages → doc result.
+        With several packages, one whose own import fails has the key "error".
 
     Raises:
         ValueError: If both package= and packages= are given.
@@ -113,6 +114,10 @@ def get_docs(
             )
         except LookupError:
             logger.warning("Package %s not found, skipping", pkg)
+        except ImportError as error:
+            # A defect of that package; the others are still wanted.
+            logger.error("Package %s is broken: %s", pkg, error)
+            results[pkg] = {"package": pkg, "error": f"{type(error).__name__}: {error}"}
 
     return results
 
@@ -233,6 +238,11 @@ def search_docs(
         try:
             manifest = get_one(pkg_name)
         except LookupError:
+            continue
+        except ImportError as error:
+            if package is not None:
+                raise
+            logger.error("Package %s is broken, not searched: %s", pkg_name, error)
             continue
 
         if not isinstance(manifest, dict):
