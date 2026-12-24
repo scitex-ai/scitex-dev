@@ -16,8 +16,10 @@ Design notes
 - ``gh`` is invoked directly via ``subprocess.run`` so we don't pull a
   hard dep on ``scitex-git``. The single-repo sac command can stay on
   scitex-git; this multiplexer is its own concern.
-- The credential body is NEVER logged. Only sha256, byte count, and
-  the secret slot name are surfaced.
+- The credential body is NEVER logged and never an argument of a command:
+  ``gh`` reads it from stdin. Only sha256, byte count, and the secret slot
+  name are surfaced.
+- Without a ``gh`` login the rotation stops before the first repository.
 - Errors are returned per-repo (``status='error'``) rather than raising,
   so one broken remote doesn't abort the rotation across 50+ repos.
 """
@@ -186,9 +188,27 @@ def _gh_get_variable(repo: str, name: str) -> str | None:
     return out or None
 
 
-def _gh_set_secret(repo: str, name: str, body: str) -> None:
+def _require_gh_login() -> None:
+    """Raise when ``gh`` has no login. Asks no server; the token is discarded."""
     r = subprocess.run(
-        ["gh", "secret", "set", name, "--repo", repo, "--body", body],
+        ["gh", "auth", "token"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=30,
+        check=False,
+    )
+    if r.returncode != 0:
+        raise RuntimeError(
+            "'gh' has no login here, so no repository can be updated. "
+            "Run `gh auth login`, or set GH_TOKEN for this job."
+        )
+
+
+def _gh_set_secret(repo: str, name: str, body: str) -> None:
+    # The value goes in on stdin: every process on the host can read arguments.
+    r = subprocess.run(
+        ["gh", "secret", "set", name, "--repo", repo],
+        input=body,
         capture_output=True,
         text=True,
         timeout=60,
@@ -293,6 +313,8 @@ def rotate_all(
     source = validate_source(source_path)
     if source is None:
         return []
+    if not dry_run:
+        _require_gh_login()
 
     eco = ecosystem if ecosystem is not None else ECOSYSTEM
     pkg_list = list(packages) if packages is not None else list(eco.keys())
