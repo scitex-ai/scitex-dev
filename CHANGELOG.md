@@ -14,10 +14,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 - Agent hook rule `dev.package-rules-before-write`. Before an agent writes a Python file of a
   research project, the lint rules of the installed SciTeX packages run on the new text. The
-  write is refused when it adds an error; errors that the file already has are not refused.
+  write is refused when a rule has more errors than before; errors that the file already has
+  are not refused. It covers the file tools of Claude and of Hermes (`write_file`, `patch`).
   It is off until `.scitex/dev/config.yaml` of the project says
   `hooks: {package-rules-before-write: true}`. When the check cannot run, the write passes
-  and one line on stderr says why. See `46_agent-hooks.md` in the scitex-dev skill.
+  and one line says why, on stderr and, for Claude, to the model and the user. See `46_agent-hooks.md` in the scitex-dev skill.
 - `scitex-dev dev hooks install --provider scitex-dev` works. It was refused, because most
   rules of scitex-dev only name the script that enforces them. The installer and the hook
   command now leave such rules (`implemented_in` without `script` and `check`) out.

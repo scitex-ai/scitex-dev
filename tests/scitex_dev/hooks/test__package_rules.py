@@ -63,6 +63,8 @@ def _edit(path, old, new, **extra):
 def _run(payload, **parameters):
     """(findings, reported lines) of one call."""
     lines = []
+    # A busy test host may need longer than the limit of the real hook.
+    parameters.setdefault("time_limit_s", 60)
     return check_payload(payload, report=lines.append, **parameters), lines
 
 
@@ -78,7 +80,7 @@ def test_rule_is_declared_as_a_refusal_before_file_writes():
     assert (rule.event, rule.severity, rule.matches) == (
         "pre-tool-use",
         "deny",
-        ("Write", "Edit", "MultiEdit"),
+        ("Write", "Edit", "MultiEdit", "write_file", "patch"),
     )
 
 
@@ -290,7 +292,42 @@ def test_second_copy_of_a_line_with_an_error_is_refused(project):
     # Act
     findings, _ = _run(_write(path, f"{BAD}\nA = 1\n{BAD}\n"))
     # Assert
-    assert "would add 1 error " in "".join(findings)
+    assert (
+        "would add 1 error " in findings[0],
+        "STX-I008, line 3:" in findings[0],
+    ) == (True, True)
+
+
+def test_edit_of_a_line_that_already_has_the_error_passes(project):
+    # Arrange
+    path = _script(project, f"A = 1\n{BAD}\n")
+    # Act
+    findings, _ = _run(_edit(path, BAD, BAD + ", load"))
+    # Assert
+    assert findings == []
+
+
+def test_net_increase_names_only_the_line_that_is_new(project):
+    # Arrange
+    path = _script(project, f"{BAD}\nA = 1\n")
+    # Act
+    findings, _ = _run(_edit(path, "A = 1", BAD + ", load"))
+    # Assert
+    assert (
+        "(STX-I008: 2 instead of 1)" in findings[0],
+        findings[0].count("STX-I008, line 2:"),
+        findings[0].count(", line "),
+    ) == (True, 1, 1)
+
+
+def test_repair_of_one_rule_does_not_pay_for_an_error_of_another(project):
+    # Arrange
+    outside = project / "analysis.py"
+    outside.write_text(f'{BAD}\nif __name__ == "__main__":\n    pass\n')
+    # Act: the import error goes, the missing main guard (STX-S002) comes.
+    findings, _ = _run(_write(outside, "A = 1\n"))
+    # Assert
+    assert "(STX-S002: 1 instead of 0)" in "".join(findings)
 
 
 def test_warning_alone_is_not_refused(project):
@@ -464,6 +501,94 @@ def test_skipped_rules_are_reported_in_one_line(project):
     assert len(lines) == 1 and "did not run" in lines[0] and "`scitex`" in lines[0]
 
 
+# --- the file tools of Hermes ------------------------------------------------------------
+
+
+def _hermes(tool, **tool_input):
+    return {
+        "hook_event_name": "pre_tool_call",
+        "tool_name": tool,
+        "tool_input": tool_input,
+    }
+
+
+def test_hermes_write_file_with_an_error_is_refused(project):
+    # Arrange
+    payload = _hermes("write_file", path=str(_script(project)), content=BAD + "\n")
+    # Act
+    findings, _ = _run(payload)
+    # Assert
+    assert len(findings) == 1
+
+
+@pytest.mark.parametrize("extra", [{}, {"mode": "replace"}], ids=["default", "replace"])
+def test_hermes_patch_that_adds_an_error_is_refused(project, extra):
+    # Arrange
+    path = _script(project, "A = 1\n")
+    payload = _hermes(
+        "patch", path=str(path), old_string="A = 1", new_string=BAD, **extra
+    )
+    # Act
+    findings, _ = _run(payload)
+    # Assert
+    assert len(findings) == 1
+
+
+def test_hermes_patch_on_a_text_found_twice_is_left_to_the_tool(project):
+    # Arrange
+    path = _script(project, "HERE\nHERE\n")
+    payload = _hermes("patch", path=str(path), old_string="HERE", new_string=BAD)
+    # Act
+    result = _run(payload)
+    # Assert
+    assert result == ([], [])
+
+
+@pytest.mark.parametrize(
+    "tool_input, why",
+    [
+        ({"path": "{path}", "old_string": "A  = 1", "new_string": BAD}, "similar text"),
+        (
+            {"path": "scripts/demo/plot_demo.py", "old_string": "A", "new_string": BAD},
+            "relative path",
+        ),
+        (
+            {"mode": "patch", "patch": "*** Update File: {path}\n-A = 1\n+B = 1\n"},
+            "mode='patch'",
+        ),
+        (
+            {"mode": "patch", "patch": "*** Move File: /x/a.txt -> {path}\n"},
+            "mode='patch'",
+        ),
+    ],
+    ids=["similar-text", "relative-path", "patch-format", "patch-move"],
+)
+def test_hermes_call_with_unknown_result_passes_with_one_line(project, tool_input, why):
+    # Arrange
+    path = str(_script(project, "A = 1\n"))
+    filled = {key: value.replace("{path}", path) for key, value in tool_input.items()}
+    payload = dict(_hermes("patch", **filled), cwd=str(project))
+    # Act
+    findings, lines = _run(payload)
+    # Assert
+    assert (findings, len(lines), "DID NOT RUN" in lines[0], why in lines[0]) == (
+        [],
+        1,
+        True,
+        True,
+    )
+
+
+def test_hermes_patch_format_where_the_rule_is_off_says_nothing(project):
+    # Arrange
+    _configure(project, "project-type: research\n")
+    patch = f"*** Update File: {_script(project)}\n-A = 1\n+B = 1\n"
+    # Act
+    result = _run(_hermes("patch", mode="patch", patch=patch))
+    # Assert
+    assert result == ([], [])
+
+
 # --- the whole way: dispatcher and hook command -------------------------------------------
 
 
@@ -507,7 +632,12 @@ def _python(arguments, payload, extra_path=()):
 
 def _hook_command(payload, **kwargs):
     arguments = ["-m", "scitex_dev.hooks.dispatch", "--provider", "scitex-dev"]
-    return _python(arguments, payload, **kwargs)
+    # The command has the real time limit, which a busy test host can exceed.
+    for _ in range(5):
+        result = _python(arguments, payload, **kwargs)
+        if "it took longer than" not in result.stderr:
+            break
+    return result
 
 
 def test_hook_command_refuses_with_exit_status_two(project):
@@ -517,6 +647,51 @@ def test_hook_command_refuses_with_exit_status_two(project):
     result = _hook_command(payload)
     # Assert
     assert (result.returncode, "STX-I008, line 1:" in result.stderr) == (2, True)
+
+
+def test_hook_command_tells_claude_that_the_check_did_not_run(project):
+    # Arrange
+    payload = _write(_script(project), "def broken(:\n")
+    # Act
+    answer = json.loads(_hook_command(payload).stdout)
+    # Assert
+    assert (
+        "DID NOT RUN" in answer["systemMessage"],
+        answer["hookSpecificOutput"],
+    ) == (
+        True,
+        {
+            "hookEventName": "PreToolUse",
+            "additionalContext": answer["systemMessage"],
+        },
+    )
+
+
+@pytest.mark.parametrize(
+    "event, content",
+    [
+        ("pre_tool_call", "def broken(:\n"),
+        ("PreToolUse", BAD + "\n"),
+        ("pre_tool_call", BAD + "\n"),
+    ],
+    ids=["hermes-not-run", "claude-refused", "hermes-refused"],
+)
+def test_hook_command_keeps_stdout_empty_otherwise(project, event, content):
+    # Arrange
+    payload = _payload("Write", _script(project), event, content=content)
+    # Act
+    result = _hook_command(payload)
+    # Assert
+    assert (result.stdout, result.stderr != "") == ("", True)
+
+
+def test_hook_command_says_nothing_where_the_rule_is_off(project):
+    # Arrange
+    _configure(project, "project-type: research\n")
+    # Act
+    result = _hook_command(_write(_script(project), BAD + "\n"))
+    # Assert
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
 
 
 def test_hook_command_passes_when_an_installed_plugin_is_broken(project, tmp_path):

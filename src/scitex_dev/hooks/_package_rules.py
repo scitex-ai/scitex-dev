@@ -2,7 +2,8 @@
 
 Before a Python file of a research project is written, the installed SciTeX
 packages' own lint rules run on the text as it would be AFTER the write. Only
-errors that the write ADDS are refused. This module holds no rule itself: the
+errors that the write ADDS are refused: more errors of a rule than before. This
+module holds no rule itself: the
 rules, their severity and their exceptions all come from ``scitex_dev.linter``
 and its plugins.
 
@@ -14,8 +15,8 @@ The project switches the rule on in its ``.scitex/dev/config.yaml``::
 
 FAILURE POLICY. The dispatcher turns an exception into a refusal. Here that
 would stop all work in a project because one package is broken, so everything
-is caught: the write passes and one line on stderr says that the check did not
-run and why. The linter is imported only when the rule is on, because this
+is caught: the write passes and one line (``_notices``) says that the check did
+not run and why. The linter is imported only when the rule is on, because this
 check runs before every write in every project.
 """
 
@@ -23,6 +24,7 @@ from __future__ import annotations
 
 import ast
 import os
+import re
 import signal
 import threading
 import warnings
@@ -30,7 +32,7 @@ from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 
-import scitex_logging as slogging
+from ._notices import notify
 
 RULE_ID = "dev.package-rules-before-write"
 CONFIG_KEY = "package-rules-before-write"
@@ -40,6 +42,11 @@ MAX_SUGGESTION_CHARS = 200
 
 _CONFIG_REL = Path(".scitex") / "dev" / "config.yaml"
 _QUIET_ENV = "SCITEX_DEV_LINTER_QUIET"
+
+# Hermes: tools/file_tools.py (names, arguments), tools/patch_parser.py (headers).
+_HERMES_TOOLS = ("write_file", "patch")
+_PATCH_HEADER = re.compile(r"^\*\*\*\s*(?:Update|Add)\s+File:\s*(.+)$", re.MULTILINE)
+_PATCH_MOVE = re.compile(r"^\*\*\*\s*Move\s+File:.+?->\s*(.+)$", re.MULTILINE)
 
 
 class _TimeLimitReached(BaseException):
@@ -52,11 +59,13 @@ def check_payload(payload, *, lint=None, time_limit_s=TIME_LIMIT_S, report=None)
     ``lint(old, new, path)`` returns ``(old issues, new issues, skipped)`` and
     ``report(line)`` writes one line; both are parameters for the tests.
     """
-    report = report or slogging.getLogger(__name__).error
+    report = report or notify
     target = None
     try:
-        target = _target_of(payload)
-        if target is None or not _is_switched_on(target):
+        for target in _targets_of(payload):
+            if _is_switched_on(target):
+                break
+        else:
             return []
         with _time_limit(time_limit_s):
             return _check(payload, target, lint or _lint_both, report)
@@ -70,8 +79,12 @@ def check_payload(payload, *, lint=None, time_limit_s=TIME_LIMIT_S, report=None)
 
 
 def _check(payload, target, lint, report):
+    tool, tool_input = payload["tool_name"], payload["tool_input"]
     old = target.read_text(encoding="utf-8") if target.is_file() else None
-    new = _text_after(payload["tool_name"], payload["tool_input"], old)
+    if tool in _HERMES_TOOLS:
+        new = _text_after_hermes(tool, tool_input, old)
+    else:
+        new = _text_after(tool, tool_input, old)
     if new is None or new == old:
         return []
     for label, text in (("new", new), ("present", old or "")):
@@ -89,21 +102,35 @@ def _check(payload, target, lint, report):
             f"{RULE_ID}: some package rules did not run for {target}: "
             + "; ".join(_one_line(reason) for reason in skipped)
         )
-    added = _added_errors(old_issues, new_issues)
-    return [_refusal(added, target)] if added else []
+    more = _more_errors(old_issues, new_issues)
+    if not more:
+        return []
+    return [_refusal(more, _new_errors(more, new_issues, old or ""), target)]
 
 
 # --- which writes are checked ------------------------------------------------
 
 
-def _target_of(payload) -> Path | None:
-    """The absolute path of the ``.py`` file to be written, else ``None``."""
+def _targets_of(payload) -> list[Path]:
+    """Absolute paths of the ``.py`` files the call will write."""
     tool_input = payload.get("tool_input")
-    name = tool_input.get("file_path") if isinstance(tool_input, dict) else None
-    if not isinstance(name, str) or not name.endswith(".py"):
-        return None
+    if not isinstance(tool_input, dict):
+        return []
+    if payload.get("tool_name") not in _HERMES_TOOLS:
+        names = [tool_input.get("file_path")]
+    elif tool_input.get("mode") == "patch":
+        text = str(tool_input.get("patch") or "")
+        names = _PATCH_HEADER.findall(text) + _PATCH_MOVE.findall(text)
+    else:
+        names = [tool_input.get("path")]
     cwd = payload.get("cwd")
-    return Path(os.path.abspath(Path(cwd if isinstance(cwd, str) else "") / name))
+    folder = Path(cwd if isinstance(cwd, str) else "")
+    names = [name.strip() for name in names if isinstance(name, str)]
+    return [
+        Path(os.path.abspath(folder / os.path.expanduser(name)))
+        for name in names
+        if name.endswith(".py")
+    ]
 
 
 def _is_switched_on(target: Path) -> bool:
@@ -163,6 +190,31 @@ def _apply(edit, text: str | None) -> str | None:
     return text.replace(before, after)
 
 
+def _text_after_hermes(tool: str, tool_input: dict, old: str | None) -> str | None:
+    """Like :func:`_text_after` for the file tools of Hermes.
+
+    Raises where the result cannot be known from the call alone.
+    """
+    mode = tool_input.get("mode", "replace") if tool == "patch" else None
+    if mode == "patch":
+        raise ValueError("a Hermes patch of the kind mode='patch' is not read")
+    if not os.path.isabs(tool_input["path"].strip()):
+        # Hermes starts from the folder of its task, which the call does not name.
+        raise ValueError("Hermes gave a relative path, which can mean another folder")
+    if tool == "write_file":
+        return _text_after("Write", tool_input, old)
+    before, after = tool_input.get("old_string"), tool_input.get("new_string")
+    if mode != "replace" or not isinstance(before, str) or not before.strip():
+        return None
+    if old is not None and before not in old:
+        raise ValueError(
+            "old_string is not in the file; Hermes also takes similar text"
+        )
+    if "\t" in before and isinstance(after, str) and "\\t" in after:
+        raise ValueError("Hermes turns the \\t in new_string into a tab here")
+    return _apply(tool_input, old)
+
+
 # --- lint and compare ------------------------------------------------------------
 
 
@@ -196,42 +248,60 @@ def _lint_both(old: str | None, new: str, target: Path):
     return old_issues, new_issues, skipped
 
 
-def _added_errors(old_issues, new_issues) -> list:
-    """Errors of the new text beyond those of the old one.
+def _more_errors(old_issues, new_issues) -> dict[str, tuple[int, int]]:
+    """``{rule id: (before, after)}`` of the rules with more errors than before.
 
-    Compared by rule id and source line text, COUNTED: a line that moved is
-    not new, a second copy of a bad line is.
+    Numbers, not lines: an edit of a line that already has an error is no new
+    error, and a file can be repaired step by step.
     """
-    from ..linter._new_only import finding_key
-
-    known = Counter(finding_key(i) for i in old_issues if i.rule.severity == "error")
-    added = []
-    for issue in new_issues:
-        if issue.rule.severity != "error":
-            continue
-        key = finding_key(issue)
-        if known[key]:
-            known[key] -= 1
-        else:
-            added.append(issue)
-    return added
+    before = Counter(i.rule.id for i in old_issues if i.rule.severity == "error")
+    after = Counter(i.rule.id for i in new_issues if i.rule.severity == "error")
+    return {rid: (before[rid], n) for rid, n in after.items() if n > before[rid]}
 
 
-def _refusal(added: list, target: Path) -> str:
-    noun = "error" if len(added) == 1 else "errors"
+def _new_errors(more: dict, new_issues: list, old: str) -> list:
+    """The errors to name: those on lines that the old text did not have.
+
+    A second copy of a line is not a new line, so a rule can have fewer such
+    errors than it has more; its last ones fill up the number.
+    """
+    present = {" ".join(line.split()) for line in old.splitlines()}
+    named = []
+    for rule_id, (before, after) in more.items():
+        issues = sorted(
+            (
+                i
+                for i in new_issues
+                if i.rule.id == rule_id and i.rule.severity == "error"
+            ),
+            key=lambda i: i.line,
+        )
+        new = [
+            i for i in issues if " ".join((i.source_line or "").split()) not in present
+        ]
+        rest = [i for i in issues if i not in new]
+        missing = max(0, after - before - len(new))
+        named += new + rest[len(rest) - missing :]
+    return sorted(named, key=lambda i: i.line)
+
+
+def _refusal(more: dict, named: list, target: Path) -> str:
+    count = sum(after - before for before, after in more.values())
+    numbers = ", ".join(f"{rid}: {a} instead of {b}" for rid, (b, a) in more.items())
     lines = [
-        f"{RULE_ID}: not written. The change would add {len(added)} {noun} "
-        f"of the SciTeX package rules to {target}"
+        f"{RULE_ID}: not written. The change would add {count} "
+        f"{'error' if count == 1 else 'errors'} of the SciTeX package rules "
+        f"to {target} ({numbers})"
     ]
-    for issue in added[:MAX_SHOWN]:
+    for issue in named[:MAX_SHOWN]:
         rule = issue.rule
         lines.append(f"  {rule.id}, line {issue.line}: {_one_line(rule.message)}")
         if rule.suggestion:
             lines.append(f"    Fix: {_one_line(rule.suggestion, MAX_SUGGESTION_CHARS)}")
-    if len(added) > MAX_SHOWN:
-        lines.append(f"  and {len(added) - MAX_SHOWN} more")
+    if len(named) > MAX_SHOWN:
+        lines.append(f"  and {len(named) - MAX_SHOWN} more")
     lines.append("  Errors that the file already has are not refused.")
-    lines.extend(_exception_hints(added[:MAX_SHOWN]))
+    lines.extend(_exception_hints(named[:MAX_SHOWN]))
     return "\n".join(lines)
 
 

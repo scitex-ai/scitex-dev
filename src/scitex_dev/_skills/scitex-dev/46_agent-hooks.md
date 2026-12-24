@@ -43,12 +43,15 @@ plugins of the installed packages (scitex-io, figrecipe, scitex-session, ...).
 
 ### What it does
 
-- It looks at `Write`, `Edit` and `MultiEdit` of `.py` files. The nearest
-  `.scitex/dev/config.yaml` above the file decides.
-- It lints the present text and the text after the change, and refuses only
-  findings of severity `error` that the change adds. They are compared by rule
-  and source line, counted. A file with old errors can be repaired step by step.
-  Changing a line that has an error without repairing it counts as adding it.
+- It looks at `.py` files written with `Write`, `Edit` and `MultiEdit` of Claude
+  and `write_file` and `patch` of Hermes. The nearest `.scitex/dev/config.yaml`
+  above the file decides.
+- It lints the present text and the text after the change, and counts the
+  findings of severity `error` per rule. It refuses when a rule has more of them
+  than before, and names those on new or changed lines. So a file with old errors
+  can be repaired step by step, and a line that has an error can be edited.
+- It adds a check and hides nothing: `scitex-dev linter validate-files` still
+  reports every error of the file, old or new (`--new-only` stays forbidden).
 - An edit that does not apply (old text missing or not unique) is left to the
   tool, which reports it.
 
@@ -69,10 +72,16 @@ accept no exception.
 A broken plugin, a text that is not valid Python, an unreadable project config
 or more than 5 seconds: the write passes, and one line with `DID NOT RUN` and
 the cause goes to stderr. Rules skipped because a package is missing are named
-in one line too. Claude Code shows stderr of a passing hook only in its debug
-output, so the agent does not see these lines. Keep
-`scitex-dev linter validate-files` in the tests or in CI: it looks at the whole
-file and at files written in another way, for example by a shell command.
+in one line too. Claude hides the stderr of a passing hook, so the hook command
+also prints the line as JSON (`additionalContext` for the model, `systemMessage`
+for the user). Hermes has no such field: there it is only in the debug log.
+
+For Hermes this also happens when the call does not tell the result: a `patch`
+with `mode: patch`, a relative path, or an `old_string` that is not in the file
+exactly (Hermes also accepts similar text).
+
+Keep `scitex-dev linter validate-files` in the tests or in CI: it looks at the
+whole file and at files written in another way, for example by a shell command.
 
 Source: `hooks/_package_rules.py`, `hooks/_dispatch.py`,
 `hooks/_install_provider.py`.

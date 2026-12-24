@@ -329,15 +329,15 @@ def provide() -> list[HookRule]:
         _rule(
             id="dev.package-rules-before-write",
             rule="In a research project that switches this on, refuse a write "
-            "to a Python file when it adds an error of the lint rules of the "
-            "installed SciTeX packages.",
+            "to a Python file when the file would have more errors of a lint "
+            "rule of the installed SciTeX packages than before.",
             reason="Operator, December 2026: the packages' own rules must bind "
             "agents through hooks, not only advise them after the write. One "
             "rule here runs the existing linter plugins, so that no package "
             "keeps a second copy of a rule. Errors that a file already has "
             "are not refused, so that it can be repaired step by step.",
             severity="deny",
-            matches=("Write", "Edit", "MultiEdit"),
+            matches=("Write", "Edit", "MultiEdit", "write_file", "patch"),
             check="scitex_dev.hooks._package_rules:check_payload",
             bypass="stx-allow: <rule id>",
         ),
