@@ -77,3 +77,13 @@ def test_validate_files_exits_with_the_worst_of_several_paths(two_trees, order):
     result = CliRunner().invoke(main_group, ["validate-files", *paths])
     # Assert
     assert (result.exit_code, "test_x.py" in result.output) == (2, True)
+
+
+def test_the_old_name_of_mcp_install_leads_to_mcp_install():
+    # Arrange
+    from scitex_dev.linter.cli import _rewrite_argv
+
+    # Act
+    words = _rewrite_argv(["mcp", "installation"])
+    # Assert
+    assert words == ["mcp", "install"]

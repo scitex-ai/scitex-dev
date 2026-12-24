@@ -23,6 +23,7 @@ from scitex_dev.host_config._declarations import provide as provide_journald
 from scitex_dev.host_config._apply import (
     AUDIT_LOG_ENV,
     apply_specs,
+    audit_log_problem,
     backup_path_for,
     needs_root,
     write_audit,
@@ -935,3 +936,31 @@ def test_a_real_apply_still_refuses_when_it_cannot_be_recorded(unwritable_audit_
     result = invoke_cli(runner, ["ecosystem", "host-config", "apply", "--yes"])
     # Assert
     assert result.exit_code != 0
+
+
+def test_a_refused_apply_says_that_nothing_was_changed(unwritable_audit_log):
+    """The refusal comes before any write, and says so in one plain line."""
+    # Arrange
+    runner = CliRunner()
+    # Act
+    result = invoke_cli(runner, ["ecosystem", "host-config", "apply", "--yes"])
+    # Assert
+    assert "nothing was changed" in result.output
+
+
+def test_a_writable_audit_log_is_no_problem(tmp_path):
+    # Arrange
+    log = tmp_path / "new" / "host-config.log"
+    # Act
+    problem = audit_log_problem(log)
+    # Assert
+    assert problem is None
+
+
+def test_an_unwritable_audit_log_is_named(unwritable_audit_log):
+    # Arrange
+    path = os.environ[AUDIT_LOG_ENV]
+    # Act
+    problem = audit_log_problem()
+    # Assert
+    assert path in problem

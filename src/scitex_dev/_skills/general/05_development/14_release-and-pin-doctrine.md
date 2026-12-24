@@ -138,7 +138,7 @@ regression by qualifying a new version, never by moving a published tag.
 
 ## 4. Enforcement — scitex-dev is the version overseer
 
-- **PS-237** (`scitex-dev audit project`, every package) flags an exact
+- **PS-237** (`scitex-dev ecosystem audit-project`, every package) flags an exact
   `==`/`===` pin in `[project].dependencies` or any extra. A pin introduced
   by the change under audit blocks (E); one already on the baseline warns.
 - **PS-170** (`scitex-dev ecosystem audit-umbrella-pins`, umbrella only)

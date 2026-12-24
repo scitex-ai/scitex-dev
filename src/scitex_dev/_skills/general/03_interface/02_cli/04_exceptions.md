@@ -32,22 +32,27 @@ tags: [scitex-general-interface-cli-exceptions]
 <cli> completion status
 ```
 
-- `completion install` — writes the cached completion script + rc
-  `source` line (mechanics in §1a
+- `completion install` — writes a drop-in file where the shell looks for
+  completions; never edits an rc file (mechanics in §1a
   [03_required-introspection-commands.md](03_required-introspection-commands.md)).
-- `completion install --dry-run` — prints the target rc file **and**
+- `completion install --dry-run` — prints the target drop-in path **and**
   the completion script without touching the filesystem. This subsumes
   and **RETIRES** `print-shell-completion` (piping:
   `eval "$(<cli> completion install --dry-run ...)"`-style usage moves
   to the printed script).
 - `completion status` — reports whether completion is wired for this
-  binary (cache file present, rc line present, which shell).
+  binary (drop-in file present, which shell).
 
 The former canon — `install-shell-completion` /
 `print-shell-completion` verb-noun compounds — is superseded. Existing
 mounts become Phase W warn-forward aliases (§5
 [11_deprecation.md](11_deprecation.md)) for `completion install` /
 `completion install --dry-run`.
+
+**The code is behind this ruling.** `audit-cli` §1a still requires the two
+old names at top level (and `list-python-apis` at top level, not under
+`dev`), and `attach_shell_completion` adds only the old names. Until both are
+changed, a package needs the old names to pass; the new group is not checked.
 
 The ban above stays for a bare `completion` COMMAND; a `completion`
 GROUP is grammatical (a trailing noun whose subcommands are the verbs).

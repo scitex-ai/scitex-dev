@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import click
 
-from ..._ecosystem.help_spec import CliHelp, SpecGroup
+from ..._ecosystem.help_spec import CliHelp, Example, SpecGroup
 
 
 def register_ci_runner_commands(main_group: click.Group) -> click.Group:
@@ -32,12 +32,14 @@ def register_ci_runner_commands(main_group: click.Group) -> click.Group:
         invoke_without_command=True,
         cls=SpecGroup,
         help_spec=CliHelp(
-            summary="CI infrastructure — runner management and reusable workflows.",
+            summary="CI verdicts and CI plumbing.",
             description=(
                 "\b\n"
-                "Verbs:\n"
-                "  runner   — self-hosted GitHub Actions runner lifecycle"
+                "Commands:\n"
+                "  runner   — self-hosted GitHub Actions runner lifecycle\n"
+                "  verify   — may this pull request be merged?"
             ),
+            examples=(Example("{prog} ci --help", "Inspect CI commands."),),
         ),
     )
     @click.pass_context

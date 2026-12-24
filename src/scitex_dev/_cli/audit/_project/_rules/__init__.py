@@ -299,6 +299,14 @@ from .._check_exact_pins import EXACT_PIN_RULES as _EXACT_PIN_RULES
 for _c, _sec, _msg, _sev, _slug in _EXACT_PIN_RULES:
     RULES[_c] = Rule(_c, _sec, _msg, _sev, _slug)
 
+# PS-238 — a leaf imports `scitex.<x>` lazily or by text (co-located rule).
+from .._check_umbrella_submodules import (
+    UMBRELLA_SUBMODULE_RULES as _UMBRELLA_SUBMODULE_RULES,
+)
+
+for _c, _sec, _msg, _sev, _slug in _UMBRELLA_SUBMODULE_RULES:
+    RULES[_c] = Rule(_c, _sec, _msg, _sev, _slug)
+
 # hook-bypass: line-limit
 # PS-217 — skills CLI federation; PS-218/PS-219 — CLI-normalization
 # doctor/health + version-flag conformance (co-located rules, merged on the

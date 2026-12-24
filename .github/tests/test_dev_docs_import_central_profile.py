@@ -50,7 +50,7 @@ class TestFullCentralProfileCallers(unittest.TestCase):
         expected = []
         for central, _, _, _, _ in SPECS:
             options = {'dev_original_commands': True,
-                       'runs_on': '["self-hosted","Linux","X64","scitex-org-cpu"]'}
+                       'runs_on': "${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '[\"ubuntu-latest\"]' }}"}
             revision = 'main'
             if central == 'rtd-sphinx-build.yml':
                 revision = DOCS_REVISION

@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Ecosystem Quality Checklist
-  [DETAILS] Periodic ecosystem-wide quality checklist, §0-§10 — the observation half: run during `/speak-and-call` passes or manually between release waves. Each section lists what to verify, how to run the check, and the canonical fix — covering the prerequisites/scope gate, repository-level audits (branch hygiene, push state, CI status across all repos), content-level audits (test scope purity, SKILL.md frontmatter completeness, README per-section star ratings, doc-example chain resolution), and automation audits (nightly workflow scheduling, optional-deps hygiene, and the two reporting outputs including the append-only findings log). Acting on the findings — response protocol, do-not-touch guard, and the release-blocking probes §11-§19 — is the sibling `07_release-gate-probes.md`. Use as the strategic runbook when the ecosystem feels off, after a release wave, or on a fixed cadence.
+  [DETAILS] Periodic ecosystem-wide quality checklist, §0-§7 — the observation half: run during `/speak-and-call` passes or manually between release waves. Each section lists what to verify, how to run the check, and the canonical fix — covering the prerequisites/scope gate, repository-level audits (branch hygiene, push state, CI status across all repos), content-level audits (test scope purity, SKILL.md frontmatter completeness, README per-section star ratings, doc-example chain resolution); the automation audits §8-§10 are in `09_checklist-automation-and-reporting.md`. Acting on the findings — response protocol, do-not-touch guard, and the release-blocking probes §11-§19 — is the sibling `07_release-gate-probes.md`. Use as the strategic runbook when the ecosystem feels off, after a release wave, or on a fixed cadence.
 tags: [scitex-general-quality-checklist]
 ---
 
@@ -16,7 +16,8 @@ delegate big ones to subagents.
 - **§0** Prerequisites & scope gate
 - **§1–§3 — Repository-level audits** (branch, push, CI)
 - **§4–§7 — Content-level audits** (test scope, SKILL.md, README callout, doc chains)
-- **§8–§10 — Automation audits** (nightly schedule, deps, reporting)
+- **§8–§10 — Automation audits** (nightly schedule, deps, reporting) —
+  [09_checklist-automation-and-reporting.md](09_checklist-automation-and-reporting.md)
 
 Acting on what a pass finds — response protocol, do-not-touch guard, and the
 release-blocking probes (§11–§19) — is [07_release-gate-probes.md](07_release-gate-probes.md).
@@ -117,7 +118,7 @@ scitex-python. Reports every test-level `import scitex` / bare sibling.
 
 > Canonical: `scitex-dev/scripts/quality/audit_test_scope.py` (mirrored
 > to `scitex-python/scripts/`). Prefer
-> `python -m scitex_dev._cli_quality audit_scope --projects-root $HOME/proj`.
+> `python -m scitex_dev._cli.quality._check audit_scope --projects-root $HOME/proj`.
 
 ## 5. SKILL.md frontmatter completeness
 
@@ -169,55 +170,10 @@ fix the docstring chain.
 
 > Canonical: `scitex-dev/scripts/quality/audit_doc_examples.py` (mirrored
 > to `scitex-python/scripts/`). Prefer
-> `python -m scitex_dev._cli_quality audit_docs --projects-root $HOME/proj`.
+> `python -m scitex_dev._cli.quality._check audit_docs --projects-root $HOME/proj`.
 
 Line-limit auditor: `scitex-dev/scripts/quality/audit_line_limits.py`
 (mirrored), allowlist `line_limits_allowlist.txt` alongside.
 
-## 8. Nightly workflows are scheduled
-
-Every package test workflow should run daily (07:00 UTC) and support
-`workflow_dispatch`:
-
-```yaml
-on:
-  push: {branches: [develop, main]}
-  schedule:
-    - cron: "0 7 * * *"
-  workflow_dispatch:
-```
-
-## 9. Optional-deps hygiene
-
-- Leaf pkgs keep a minimal default install; heavy deps go in
-  `[project.optional-dependencies]`.
-- Every package defines an `[all]` extra (may be empty for utilities).
-- Consumers of scitex pkgs pin min version in their pyproject (see
-  `01_ecosystem/02_dependency-and-version-pinning.md`).
-
-## 10. Reporting back
-
-Two outputs per pass.
-
-### 10a. Current-state table (for the human)
-
-`| package | branch | push | CI | notes |` — anomalies only. Verify
-each finding (no false positives). Mark pre-existing test-debt as such.
-
-### 10b. Append-only audit log (for regression tracking)
-
-Append one entry per pass to `scitex-dev/quality-audits/YYYY-MM-DD.md`
-(top-level, not `logs/` which is gitignored):
-
-```markdown
-## YYYY-MM-DD HH:MM UTC — /speak-and-call pass
-
-- Fixes applied:
-  - <pkg>: <one-line fix> (<commit-sha>)
-- Outstanding (flagged for user):
-  - <pkg>: <one-line blocker>
-- Next scheduled check: <ScheduleWakeup delay / cron>
-```
-
-Makes multi-week trends legible ("audio fails same way 3/7" → systemic).
-
+§8–§10 (nightly schedule, optional deps, reporting) continue in
+[09_checklist-automation-and-reporting.md](09_checklist-automation-and-reporting.md).

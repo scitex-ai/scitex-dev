@@ -19,12 +19,9 @@ re-read-and-retry in ``Store._append`` keyed on ``Dialect.is_unique_violation``
 — with a SAVEPOINT when inside ``batch()``, where a rejected INSERT would
 otherwise abort the caller's transaction.
 
-The database-backed tests need a reachable PostgreSQL and SKIP without one:
-a machine with no reachable cluster cannot exercise them. Point them at a
-cluster with ``SCITEX_TEST_PG_DSN`` (the PRIMARY by default — the per-host
-loopback is a standby and refuses the DDL these tests need)
-plus the usual ``PGUSER`` / ``PGPASSFILE``. Each test creates and drops its
-own schema, so the live fleet store is never touched. The classification
+The database-backed tests use the suite's cluster (``conftest.BASE_DSN``: the
+disposable server ``SCITEX_TEST_PG_DSN`` names, else a throwaway cluster), and
+each test creates and drops its own schema there. The classification
 tests at the bottom need no database and run everywhere.
 
 Both defects were timing races — failure counts varied 4/8 to 7/8 run to run

@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Research Project Tests
-  [DETAILS] `./tests/` for a SciTeX research project — pytest-driven, same convention as for packages but the source tree being mirrored is `./scripts/` (not `./src/`). Mandatory `tests/scripts/` parent. Allowed sibling subdirs (examples/agentic/integration/e2e/github_actions/coverage/results/logs/reports/custom). Public/private filename convention with double-underscore for private. Same `audit-project` rule set (PS-201–PS-206 with `tests/scripts/` substituted for `tests/<pkg>/`, plus PS-302/PS-303).
+  [DETAILS] `./tests/` for a SciTeX research project — pytest-driven, same convention as for packages but the source tree being mirrored is `./scripts/` (not `./src/`). Mandatory `tests/scripts/` parent. Allowed sibling subdirs (examples/agentic/integration/e2e/github_actions/coverage/results/logs/reports/custom). Public/private filename convention with double-underscore for private. Audit rules RP-201, RP-202, RP-204 and RP-205 (warnings).
 tags: [scitex-scientific-research-project-project-structure-tests]
 ---
 
@@ -11,7 +11,7 @@ tags: [scitex-scientific-research-project-project-structure-tests]
 
 ## Mandatory `tests/scripts/` parent
 
-A research project's primary code lives in `./scripts/`, so `./tests/scripts/` is the mandatory mirror parent (analogous to `tests/<pkg>/` for packages). PS-201 fires when it's missing.
+A research project's primary code lives in `./scripts/`, so `./tests/scripts/` is the mandatory mirror parent (analogous to `tests/<pkg>/` for packages). RP-201 fires when it's missing.
 
 ```
 scripts/                            tests/scripts/
@@ -25,7 +25,7 @@ scripts/                            tests/scripts/
 
 ## Public / private filename convention
 
-A leading underscore in the source marks the module **private**. The mirroring test uses **double underscore** between `test` and the basename — same as for packages (PS-205 enforces it):
+A leading underscore in the source marks the module **private**. The mirroring test uses **double underscore** between `test` and the basename — same as for packages (RP-205 enforces it):
 
 | Source | Test |
 | :--- | :--- |
@@ -51,7 +51,7 @@ A leading underscore in the source marks the module **private**. The mirroring t
 
 ## Allowed at `tests/` root
 
-A small set of meta-tests at the top level (anything else triggers PS-203):
+A small set of meta-tests at the top level (anything else belongs in a subdirectory; no rule checks this for research projects):
 
 ```
 tests/
@@ -68,7 +68,16 @@ tests/
 
 ## Auditor coverage
 
-Same `audit-project` rule set as for packages — see [`../general/02_package/06_project-structure-tests.md`](../general/02_package/06_project-structure-tests.md#auditor-coverage). For research projects, "src/<pkg>/" in the rule descriptions is replaced by "scripts/".
+A repository whose only `project-type` is `research` gets no `PS-*` rule. `scitex-dev ecosystem audit-project` checks these four, all as warnings:
+
+| Rule | Checks |
+| :--- | :--- |
+| RP-201 | `tests/scripts/` exists |
+| RP-202 | every `scripts/<sub>/` with `.py` files has `tests/scripts/<sub>/` |
+| RP-204 | every `test_*.py` under `tests/scripts/` has a script |
+| RP-205 | `_foo.py` ↔ `test__foo.py`, `foo.py` ↔ `test_foo.py` |
+
+With `project-type: [pip, research]` the `PS-*` rules for `src/<pkg>/` apply too ([research project type](../general/01_ecosystem/10_research-project-type.md)).
 
 ## Tests against `CONFIG` snapshots
 

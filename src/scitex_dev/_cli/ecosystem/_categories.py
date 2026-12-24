@@ -49,6 +49,8 @@ ECOSYSTEM_COMMAND_CATEGORIES = [
         "Quality",
         [
             "validate-versions",
+            "test-releases",
+            "validate-skills-drift",
             "install-audit-gate",
         ],
     ),

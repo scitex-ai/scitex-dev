@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Github Actions
-  [DETAILS] Canonical GitHub Actions workflows that every SciTeX repo ships — test matrix across supported Python versions, PyPI publish via trusted-publisher OIDC (no API tokens), CLA-bot, reusable workflow patterns, artefact caching, the `pip install -e . --group dev` rule (PEP 735 groups replaced the `[dev]` extra on 2026-08-31 — needs uv or pip >= 25.1), dep-hygiene gotchas (test imports must use the standalone module name not the umbrella shim), and release-gate checks that guard the main branch. Use when creating a new scitex-* repo, auditing CI drift across the ecosystem, or debugging a red workflow.
+  [DETAILS] GitHub Actions workflows that every SciTeX repo ships — test matrix across supported Python versions, PyPI publish via trusted-publisher OIDC (no tokens), CLA-bot, reusable workflow patterns, the `pip install -e . --group dev` rule (PEP 735; needs uv or pip >= 25.1), dep-hygiene gotchas, and release-gate checks. Use when creating a scitex-* repo, auditing CI drift across the ecosystem, or debugging a red workflow.
 tags: [scitex-general-package-github-actions]
 ---
 
@@ -186,7 +186,7 @@ do not create a second legacy `scitex-quality.yml` or add warning-only waivers.
 
 ## Per-package audit: `scitex-dev ecosystem audit-all <pkg>` is mandatory
 
-> Moved to its own leaf: [07c_audit-all-in-ci.md](07c_audit-all-in-ci.md) — the composed audit gate (`audit-cli` / `audit-mcp-tools` / `audit-skills` / `audit-python-apis` / `audit-project`), its `tests/develop/test_audit.py` wiring, the pinned `scitex-dev[cli-audit]` dep, the exit-code failure policy, `write-audit-test` adoption, and the `SCITEX_DEV_SKIP_AUDIT` bypass.
+> Moved to its own leaf: [07c_audit-all-in-ci.md](07c_audit-all-in-ci.md) — the composed audit gate (`audit-cli` / `audit-mcp-tools` / `audit-skills` / `audit-python-apis` / `audit-project`), its `tests/develop/test_audit.py` wiring, the `scitex-dev` dep, the exit-code failure policy, `install-audit-gate` adoption, and the `SCITEX_DEV_SKIP_AUDIT` bypass.
 
 ## Release-gate checklist
 

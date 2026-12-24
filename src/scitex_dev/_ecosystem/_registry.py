@@ -71,6 +71,11 @@ class PackageInfo(TypedDict, total=False):
     CLA / quality / publish auditors short-circuit on archived; the
     entry stays in the registry so historical refs resolve.
 
+    ``superseded_by`` (optional) — the package that took over the content of
+    a retired one and offers it under the same names. Where both are
+    installed, the successor is taken. Independent of ``archived``: the old
+    package may still be installed, audited and on PyPI.
+
     ``umbrella_subcommand`` (optional) — the name this package mounts
     as under the umbrella ``scitex`` CLI / MCP server. For
     ``scitex-<x>`` the default is the part after ``scitex-`` (so
@@ -116,6 +121,7 @@ class PackageInfo(TypedDict, total=False):
     import_name: str
     category: str
     archived: bool
+    superseded_by: str
     umbrella_subcommand: str
     umbrella_lazy_short: str
     umbrella_extra: str

@@ -128,11 +128,11 @@ So the fleet runs **one writable PostgreSQL on nas-03**, and every other host
 carries a read-only replica of that same cluster. Measured 2026-08-30, one
 query against two targets:
 
-    scitex-primary:55432   pg_is_in_recovery()=FALSE   100.64.0.5   sysid 7672112238472680366
-    100.64.0.1:55432       pg_is_in_recovery()=TRUE    100.64.0.1   sysid 7672112238472680366
+    scitex-primary   pg_is_in_recovery()=FALSE   sysid 7672...
+    a replica        pg_is_in_recovery()=TRUE    sysid 7672...
 
 Identical `system_identifier` — one cluster, streaming replication, one primary.
-`scitex-primary` resolves to 100.64.0.5, which is nas-03.
+`scitex-primary` resolves to nas-03.
 
 #### What now answers 2026-08-09, because the incident has not gone away
 

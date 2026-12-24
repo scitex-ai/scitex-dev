@@ -302,6 +302,15 @@ class HookRule:
             )
 
     @property
+    def runs_elsewhere(self) -> bool:
+        """Whether the rule is only DECLARED here (``implemented_in`` alone).
+
+        Its enforcement is not the dispatcher's: a provider may declare such
+        rules beside executable ones without making the latter unusable.
+        """
+        return bool(self.implemented_in) and not (self.script or self.check)
+
+    @property
     def is_blocking(self) -> bool:
         """Whether a match refuses the action outright."""
         return self.severity == "deny"

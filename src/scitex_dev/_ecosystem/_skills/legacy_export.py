@@ -6,7 +6,39 @@ import shutil
 from pathlib import Path
 
 from ._frontmatter import _stamp_frontmatter_field
-from .skills import _generate_root_skill_md, list_skills
+from .skills import _generate_root_skill_md, list_skills, skill_files
+
+
+def exported_page(content: str, rel_path: str, *, version: str, source: str) -> str:
+    """The text an export writes for one page.
+
+    The stamps in the front matter tell `skills get` / `skills list` which
+    package version a copy came from. Applying this to an exported page again
+    changes only the stamps, so two pages have the same content when they are
+    equal after a call with the same ``version`` and ``source``.
+    """
+    if rel_path == "SKILL.md":
+        # Links into a legacy references/ folder; exported pages lie flat.
+        content = content.replace("references/", "")
+    content = _stamp_frontmatter_field(content, "version", version)
+    return _stamp_frontmatter_field(content, "exported_via", source)
+
+
+def _copy_resources(entries: list[dict[str, str]], pkg_dest: Path) -> list[Path]:
+    """Copy the files of a skill that are not pages (scripts, images, data)."""
+    index = next((e for e in entries if e.get("rel_path") == "SKILL.md"), None)
+    if index is None:
+        return []
+    skills_dir = Path(index["path"]).parent
+    copied: list[Path] = []
+    for src in skill_files(skills_dir):
+        if src.suffix == ".md":
+            continue
+        out = pkg_dest / src.relative_to(skills_dir)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(src, out)
+        copied.append(out)
+    return copied
 
 
 def export_unchecked(
@@ -149,24 +181,15 @@ def export_unchecked(
             else:
                 out_file = pkg_dest / ("SKILL.md" if name == "SKILL" else f"{name}.md")
 
-            # Copy and flatten references/ paths in content
-            content = src_path.read_text(encoding="utf-8")
-            if name == "SKILL" and "references/" in content:
-                import re
-
-                content = re.sub(r"references/", "", content)
-
-            # Stamp every leaf's frontmatter with the exporting package's
-            # version + source. The cached copy is the single drift signal:
-            # `skills get` / `skills list` compare these stamps to the
-            # currently installed `importlib.metadata.version()` and warn
-            # when the cache is older than what's installed.
-            #
-            # MANIFEST.md is forbidden by the SK-105 audit rule and is no
-            # longer emitted; the per-leaf stamp replaces it.
-            version = entry.get("version", "unknown")
-            content = _stamp_frontmatter_field(content, "version", version)
-            content = _stamp_frontmatter_field(content, "exported_via", source)
+            # Every page is stamped with the exporting package's version and
+            # source. MANIFEST.md is forbidden by the SK-105 audit rule and is
+            # no longer emitted; the stamp replaces it.
+            content = exported_page(
+                src_path.read_text(encoding="utf-8"),
+                out_file.relative_to(pkg_dest).as_posix(),
+                version=entry.get("version", "unknown"),
+                source=source,
+            )
 
             if out_file.exists() or out_file.is_symlink():
                 if out_file.is_symlink():
@@ -183,6 +206,7 @@ def export_unchecked(
             else:
                 out_file.write_text(content, encoding="utf-8")
             pkg_files.append(out_file)
+        pkg_files.extend(_copy_resources(entries, pkg_dest))
 
         if pkg_files:
             exported[pkg_name] = pkg_files

@@ -22,6 +22,7 @@ home per fact, and the single-source-of-truth rule.
 5. [09_readme-examples-header.md](09_readme-examples-header.md) — README examples: Header, Problem and Solution, Installation
 6. [10_readme-examples-quickstart.md](10_readme-examples-quickstart.md) — README examples: Quick Start and Footer
 7. [01_readme_template.md](01_readme_template.md) — Copy-paste README skeleton
+   - [13_readme-template-rules.md](13_readme-template-rules.md) — Audit rules for the skeleton, badge labels, accepted variants
 8. [02_sphinx.md](02_sphinx.md) — Sphinx docs, conf.py, troubleshooting
 9. [11_sphinx-wheel-bundling.md](11_sphinx-wheel-bundling.md) — Bundling pre-built Sphinx HTML in the wheel (production serving)
 10. [03_env-vars-and-state.md](03_env-vars-and-state.md) — Documenting env vars + local state surfaces

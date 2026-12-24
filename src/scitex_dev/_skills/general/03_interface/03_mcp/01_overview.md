@@ -22,13 +22,13 @@ Do **not** add MCP tools for things that should stay user-only (interactive edit
 
 ## Canonical SDK
 
-- **`fastmcp`** is the only SDK SciTeX packages use. Both 2.x and 3.x are supported via the [`safe_mount` shim](SKILL.md) in `scitex._mcp_tools._compat`.
+- **`fastmcp`** is the only SDK SciTeX packages use. Both 2.x and 3.x are supported via the `safe_mount` shim in `scitex._mcp._compat`.
 - Each package owns a single `FastMCP` instance, exposed at `scitex_<pkg>._mcp_server.mcp` (or equivalent module path).
 
 ## Audience
 
 - Package authors adding or maintaining MCP tools.
-- Auditors verifying ecosystem-wide MCP consistency (`scitex-dev ecosystem audit-mcp-tools`, future).
+- Auditors verifying ecosystem-wide MCP consistency ([`scitex-dev ecosystem audit-mcp-tools`](08_audit-mcp-tools.md)).
 - Anyone debugging why an MCP tool's signature drifted from its handler.
 
 ## Where to go next

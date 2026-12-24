@@ -11,10 +11,13 @@ orchestrator, which must never be mounted as a per-agent tool provider.
 
 from __future__ import annotations
 
+import pytest
+
 from scitex_dev._ecosystem._core import (
     ECOSYSTEM,
     is_mcp_mountable,
     mountable_peers,
+    successor_among,
 )
 
 
@@ -70,6 +73,15 @@ def test_resource_tool_peer_stays_mcp_mountable():
     mountable = is_mcp_mountable(package)
     # Assert
     assert mountable is True
+
+
+def test_the_other_name_of_figrecipe_is_not_mcp_mountable():
+    # Arrange
+    names = ("figrecipe", "scitex-plt")  # one package, one set of tools
+    # Act
+    mountable = [is_mcp_mountable(name) for name in names]
+    # Assert
+    assert mountable == [True, False]
 
 
 def test_ordinary_library_peer_is_mcp_mountable():
@@ -165,3 +177,32 @@ def test_mountable_peers_list_is_non_empty():
     peers = mountable_peers()
     # Assert
     assert peers
+
+
+@pytest.mark.parametrize("retired", ["scitex-app", "scitex-ui"])
+@pytest.mark.parametrize("swap", [False, True])
+def test_the_successor_of_a_retired_package_is_known(retired, swap):
+    # Arrange
+    pair = (retired, "scitex-sdk")
+    # Act
+    found = successor_among(*(reversed(pair) if swap else pair))
+    # Assert
+    assert found == "scitex-sdk"
+
+
+def test_two_packages_with_one_successor_do_not_replace_each_other():
+    # Arrange
+    pair = ("scitex-app", "scitex-ui")
+    # Act
+    found = successor_among(*pair)
+    # Assert
+    assert found is None
+
+
+def test_every_successor_is_registered():
+    # Arrange
+    named = {i["superseded_by"] for i in ECOSYSTEM.values() if "superseded_by" in i}
+    # Act
+    unknown = named - set(ECOSYSTEM)
+    # Assert
+    assert unknown == set()

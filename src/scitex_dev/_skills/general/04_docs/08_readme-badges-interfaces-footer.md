@@ -59,8 +59,8 @@ that carries that role, so every interface block stays collapsed.
 </details>
 ```
 
-Star ratings are **required** on every interface summary (PS-120) —
-they signal which interface is the package's primary user surface.
+Put star ratings on every interface summary (PS-120, which checked
+them, was retired on 2026-05-18) — they signal which interface is the package's primary user surface.
 Drop only the trailing parenthetical tags like
 `— for AI Agents` / `— for AI Agent Discovery` (PS-118); keep the
 stars.
@@ -92,7 +92,7 @@ directly.
 The interface block bodies (code examples + tool tables + skill tables)
 should eventually be auto-generated between markers like
 `<!-- scitex-api:start --> ... <!-- scitex-api:end -->`. The generator
-will call `scitex_dev.introspect.api(<pkg>)`, `<pkg> --help-recursive`,
+will call `<pkg> dev list-python-apis`, `<pkg> --help-recursive`,
 `<pkg> mcp list-tools`, and `ls _skills/<pkg>/` — so the README can't
 drift from reality. Tracked under scitex-dev TODO.
 

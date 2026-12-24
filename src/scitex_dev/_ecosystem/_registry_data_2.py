@@ -76,6 +76,9 @@ ECOSYSTEM_PART_2 = {
         "github_repo": "scitex-ai/scitex-plt",
         "import_name": "scitex_plt",
         "category": "library",
+        # ``scitex_plt`` IS figrecipe (a ``sys.modules`` alias). Mounting it lists
+        # every figure tool a second time, as ``plt_*`` beside ``figrecipe_*``.
+        "mcp_mountable": False,
     },
     "scitex-nn": {
         "local_path": "~/proj/scitex-nn",

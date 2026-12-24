@@ -165,4 +165,28 @@ def test_saved_env_snapshot_covers_every_shielded_var(_shield_live_card_store):
     assert snapshot == expected
 
 
+@pytest.mark.parametrize(
+    "declared", [{}, {"SCITEX_TEST_PG_DSN": "postgresql://ci@127.0.0.1:5432/ci"}]
+)
+def test_a_configured_store_dsn_is_repointed_to_no_server(tmp_path, declared):
+    """An ambient store DSN is replaced, also beside a declared test server."""
+    # Arrange
+    environ = {"SCITEX_STORE_DSN": "postgresql://u@db.example.org/s", **declared}
+    # Act
+    shield._shield_store_dsn(environ, tmp_path)
+    # Assert
+    assert f"host={tmp_path}/no-store" in environ["SCITEX_STORE_DSN"]
+
+
+def test_the_declared_test_server_stays_the_store(tmp_path):
+    """CI passes one disposable cluster in both variables; it is kept."""
+    # Arrange
+    dsn = "postgresql://ci@127.0.0.1:5432/ci"
+    environ = {"SCITEX_STORE_DSN": dsn, "SCITEX_TEST_PG_DSN": dsn}
+    # Act
+    shield._shield_store_dsn(environ, tmp_path)
+    # Assert
+    assert environ["SCITEX_STORE_DSN"] == dsn
+
+
 # EOF
