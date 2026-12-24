@@ -61,6 +61,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `ecosystem host-config apply --yes` checks that the audit log can be written before it changes the host. It used to change the host first and then stop with a traceback that hid what had changed.
 - The skill pages say what the code does. An independent reader compared them with the code
   and found 43 differences; each was checked. A new test reads every page and fails when it
   names a command or option of `scitex-dev` that does not exist.
