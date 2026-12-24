@@ -41,6 +41,7 @@ See [12_config.md](12_config.md) for legacy fallback and [20_env-vars.md](20_env
 
 | Command | Description | Deep dive |
 |---|---|---|
+| `dev skills install` / `dev skills sync` | Show agents the skill pages of the installed packages; `sync --check` exits 1 when a page is outdated | [36_skill-registry.md](36_skill-registry.md) |
 | `show-config` | Print the resolved `DevConfig` | [12_config.md](12_config.md) |
 | `rename-symbols` | Bulk rename with cross-reference updates | [15_rename.md](15_rename.md) |
 | `trace-env-vars` | Trace where env var(s) are defined/injected (static scan + strace) | — |
@@ -127,9 +128,8 @@ Hard safety rules (non-negotiable):
   is reported as `SKIPPED (socket, assumed live — remove manually if
   stale)` regardless of `--yes`. Remove it by hand once you've
   confirmed the owning process is gone.
-- **Exactly one `<pkg>` positional argument.** There is no "normalize
-  everything" bulk mode — this tool acts on one package's state dir per
-  invocation, on purpose.
+- **Exactly one `<pkg>` positional argument.** There is no
+  "normalize everything" mode, on purpose.
 - **Config-naming drift, stray `__pycache__/`, and venv-naming drift
   are reported by `audit-registry-layout` but NOT auto-moved here** —
   renaming a config file or a venv directory isn't a safe mechanical

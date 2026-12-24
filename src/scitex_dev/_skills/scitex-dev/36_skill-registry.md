@@ -79,7 +79,28 @@ cache must not dirty its authority checkout.
 
 Installed copies do not follow package upgrades on their own.
 `scitex-dev dev skills sync` compares each copy under
-`~/.scitex/skills/<pkg>/public/` with the skill files of the package installed
-in this environment and reinstalls stale ones; `--check` only reports and exits
-1 when a copy is stale, and `scitex-dev doctor` lists stale copies. Copies of
-packages not installed here are reported, never changed.
+`~/.scitex/skills/<pkg>/public/`, and the links agents read it through, with
+the packages installed in this environment. It installs what is outdated or
+missing and writes nothing when all is current.
+
+- `--check` changes nothing. It exits 0 when all is current, else 1 with one
+  line per skill: `io/x: installed 1.2.0, shown 1.1.0 (SKILL.md)`. The stamps
+  `version:` and `exported_via:` of a copy are not compared, so a release that
+  changed no page is current. Files that are not `.md` are copied and compared.
+- Every installed package that ships skills is shown, also one installed after
+  the last sync; `--check` lists it with `shown none`. To leave a package out,
+  run `scitex-dev dev skills disable <package>`.
+- Pages and links of a person stay. One page edited by hand holds back the
+  refresh of its whole package; the output names the page and the exit code is
+  1. Move the change into the package, or delete the copy, to continue.
+- When two packages bring the same skill, the output names both. The package
+  with the name of the skill provides it; if there is none, nobody does and the
+  exit code is 1. All other skills are still refreshed.
+- Copies of packages not installed here are listed, never changed.
+- `scitex-dev doctor` lists stale copies.
+
+The job `scitex-dev-skills-sync` runs this command once a day. It is off until
+a host is named in `SKILLS_SYNC_HOSTS`
+(`src/scitex_dev/_ecosystem_jobs/_placement_provider.py`). It upgrades no
+package: agents get the pages of the environment the supervisor runs in. The
+log is `~/.scitex/dev/runtime/logs/cron-skills-sync.log`.

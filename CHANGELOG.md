@@ -10,8 +10,26 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The job `scitex-dev-skills-sync` runs `scitex-dev dev skills sync` once a day, so agents
+  read the skill pages of the installed packages. It is off until a host is named in
+  `SKILLS_SYNC_HOSTS`. It upgrades no package.
+
+### Changed
+
+- `scitex-dev dev skills sync` also installs the skills of installed packages that are not
+  shown yet and repairs the links agents read them through. It writes nothing when all is
+  current. When two packages bring the same skill, it names both and refreshes the rest.
+  It names pages and links of a person and leaves them as they are.
+
 ### Fixed
 
+- `scitex-dev dev skills sync --check` exits 0 when the shown pages are current. It always
+  reported them as stale, because it compared the version stamps that the install writes.
+  Otherwise it lists each skill with the installed and the shown version.
+- `scitex-dev dev skills install` copies the files of a skill that are not `.md`, such as
+  scripts and examples. They were left out. `--source pypi` still copies only pages.
 - The names in `GIT_AUTHOR_NAME` and similar variables stay readable in the report of a
   failing test. They were replaced like a secret, because `AUTHOR` begins with `AUTH`.
 - `scitex-dev creds rotate-all` gives the login to `gh` on standard input. It was an argument

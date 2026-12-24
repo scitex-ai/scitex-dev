@@ -38,6 +38,15 @@ from ..jobs._placement import PlacementRecord
 #: the resolver already supports it.
 _CONTROL_PLANE_HOST = "scitex-compute-04"
 
+#: Hosts that run the nightly ``scitex-dev-skills-sync``. Empty: no host does.
+#:
+#: Unlike an undeclared job, which every host runs, this one is off until a
+#: host is named here. It shows agents the skills of the environment the
+#: supervisor runs in; on a host where that environment is older than the
+#: pages already shown, it would put older pages back. Name a host once its
+#: environment holds the packages, and the versions, its agents should read.
+SKILLS_SYNC_HOSTS: tuple[str, ...] = ()
+
 
 def provide_placement() -> list[PlacementRecord]:
     """Return scitex-dev's placement records for the federation.
@@ -98,6 +107,7 @@ def provide_placement() -> list[PlacementRecord]:
             job="scitex-dev-pypi-publication-audit",
             hosts=(_CONTROL_PLANE_HOST,),
         ),
+        PlacementRecord(job="scitex-dev-skills-sync", hosts=SKILLS_SYNC_HOSTS),
     ]
 
 
