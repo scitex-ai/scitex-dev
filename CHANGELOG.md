@@ -61,6 +61,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **TQ001 / TQ007**: a helper that a test defines itself, for example `def fail()`, is no longer taken for
+  `pytest.fail`. It counted as an assertion: a test with one `assert` was reported to have two, and a
+  test with none passed.
 - The skill pages say what the code does. An independent reader compared them with the code
   and found 43 differences; each was checked. A new test reads every page and fails when it
   names a command or option of `scitex-dev` that does not exist.
