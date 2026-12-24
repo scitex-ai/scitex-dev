@@ -10,6 +10,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.74.0] - 2026-12-24
+
 ### Added
 
 - A failing test no longer prints secrets from the environment. The pytest plugin that
