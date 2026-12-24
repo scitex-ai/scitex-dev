@@ -44,8 +44,8 @@ def compose_alert(
         "title": f"{len(findings)} {org} release(s) tagged but not on PyPI",
         "done": lines,
         "running": [
-            f"daily tag-vs-PyPI (PEP 691) audit of {org} on {host}",
-            "one blocked card per (repo, tag) in scope org-ci; it closes itself once PyPI has the tag",
+            f"tag-vs-PyPI (PEP 691) audit every 15 minutes of {org} on {host}",
+            "one card per (repo, tag) for the owner agent, in scope org-ci; it closes itself once PyPI has the tag",
         ],
         "meta": {"agent": AGENT_NAME, "host": host, "refs": "-"},
     }

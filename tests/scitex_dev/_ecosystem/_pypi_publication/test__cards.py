@@ -51,7 +51,7 @@ def test_card_id_is_stable_and_valid():
     assert card_id == CARD_ID
 
 
-def test_first_run_creates_a_blocked_org_ci_card():
+def test_first_run_creates_a_card_to_work_on_not_a_question():
     # Arrange
     store = MemoryCardStore()
     # Act
@@ -59,8 +59,8 @@ def test_first_run_creates_a_blocked_org_ci_card():
     # Assert
     card = store.cards[CARD_ID]
     assert (card["status"], card["blocker"], card["scope"], card["repo"]) == (
-        "blocked",
-        "operator-decision",
+        "in_progress",
+        "none",
         "org-ci",
         "scitex-plt",
     )
@@ -138,7 +138,7 @@ def test_a_repo_that_errored_never_resolves_its_card():
     # Act
     write_cards([errored], CFG, store, NOW)
     # Assert
-    assert store.cards[CARD_ID]["status"] == "blocked"
+    assert store.cards[CARD_ID]["status"] == "in_progress"
 
 
 def test_dry_run_writes_nothing():

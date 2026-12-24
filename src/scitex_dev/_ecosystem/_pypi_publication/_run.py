@@ -61,7 +61,7 @@ def classify_repo(
             )
         if tag is None:
             return RepoResult(repo=name, klass=NO_TAG, dist=dist)
-        return classify_release(
+        result = classify_release(
             repo=name,
             dist=dist,
             tag=tag,
@@ -70,6 +70,9 @@ def classify_repo(
             now=now,
             threshold_hours=cfg.threshold_hours,
         )
+        if result.is_alert and hasattr(github, "why_unpublished"):
+            result.detail += f"; {github.why_unpublished(cfg.org, name, tag)}"
+        return result
     except Exception as exc:  # noqa: BLE001 -- one bad repo must not hide the others
         return RepoResult(
             repo=name, klass=ERROR, detail=f"{type(exc).__name__}: {exc}"[:300]

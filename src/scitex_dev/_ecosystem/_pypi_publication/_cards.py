@@ -59,7 +59,8 @@ def build_card_fields(result: RepoResult, cfg: CardConfig, now: datetime) -> dic
         task=(
             f"Release {result.dist} {result.tag} (repo {result.repo}) was tagged "
             f"{result.tag_date} and is not on PyPI. Find the failed release run, "
-            "fix it, and publish (or re-release with a new tag)."
+            "fix it, and publish (or re-release with a new tag). "
+            f"{result.detail}"
         ),
         note=f"audit {stamp}: {result.detail}",
         goal=f"{result.dist} {result.tag} (or a newer tag) is on PyPI",

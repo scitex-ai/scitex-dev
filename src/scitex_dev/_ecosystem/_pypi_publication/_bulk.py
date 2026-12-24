@@ -46,6 +46,36 @@ query($org: String!, $after: String) {
 """ % (REPOS, TAGS)
 
 
+def describe_run(run: dict | None, jobs: list[dict]) -> str:
+    """Where a release stopped, in one line, for the agent that repairs it.
+
+    A run can be green and still publish nothing, when the publishing job was
+    skipped. So a skipped job is named too, unless another job failed.
+    """
+    if run is None:
+        return "no workflow ran for this tag"
+    where = run.get("html_url", "")
+    if run["status"] != "completed":
+        return f"the release run is still {run['status']}: {where}"
+    failed = [j["name"] for j in jobs if j["conclusion"] not in ("success", "skipped")]
+    if failed:
+        return f"the last release run failed at {', '.join(failed[:3])}: {where}"
+    skipped = [j["name"] for j in jobs if j["conclusion"] == "skipped" and "publish" in j["name"]]
+    if skipped:
+        return f"the last release run is green but skipped {', '.join(skipped[:3])}: {where}"
+    return f"the last release run ended with {run['conclusion']}: {where}"
+
+
+def get_json(path: str) -> dict:
+    """One REST request through the authenticated ``gh`` CLI."""
+    proc = subprocess.run(
+        ["gh", "api", path], capture_output=True, text=True, timeout=60, check=False
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"gh api {path} failed: {(proc.stderr or proc.stdout).strip()[-300:]}")
+    return json.loads(proc.stdout)
+
+
 def ask_gh(variables: dict) -> dict:
     """One GraphQL request through the authenticated ``gh`` CLI."""
     args = ["gh", "api", "graphql", "-f", f"query={QUERY}"]
@@ -62,8 +92,12 @@ def ask_gh(variables: dict) -> dict:
 class BulkSource:
     """:class:`._fetch.GitHubSource` that asks once and remembers."""
 
-    def __init__(self, ask: Callable[[dict], dict] = ask_gh) -> None:
-        self._ask = ask
+    def __init__(
+        self,
+        ask: Callable[[dict], dict] = ask_gh,
+        get: Callable[[str], dict] = get_json,
+    ) -> None:
+        self._ask, self._get = ask, get
         self._repos: dict[str, dict] = {}
 
     def list_repos(self, org: str) -> list[RepoInfo]:
@@ -105,6 +139,16 @@ class BulkSource:
         if not raw:
             raise ValueError(f"tag {tag} of {repo} has no date")
         return parse_github_datetime(raw)
+
+    def why_unpublished(self, org: str, repo: str, tag: str) -> str:
+        """Two requests, made only for a release that is missing on PyPI."""
+        base = f"repos/{org}/{repo}/actions/runs"
+        runs = self._get(f"{base}?branch={tag}&per_page=20")["workflow_runs"]
+        runs = [r for r in runs if "release" in r["name"].lower() or "publish" in r["name"].lower()] or runs
+        if not runs:
+            return describe_run(None, [])
+        jobs = self._get(f"{base}/{runs[0]['id']}/jobs?per_page=100")["jobs"]
+        return describe_run(runs[0], jobs)
 
 
 # EOF

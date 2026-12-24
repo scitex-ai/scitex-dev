@@ -29,10 +29,11 @@ card:
   id_prefix: pypi-unpublished
   scope: org-ci
   project: scitex-hub
-  status: blocked
-  blocker: operator-decision
+  # Work for the owner agent, not a question to the operator.
+  status: in_progress
+  blocker: none
   created_by: scitex-dev-pypi-publication-audit
-  assignee: scitex-dev-pypi-publication-audit
+  assignee: cc-affairs
   # Repository -> agent whose inbox gets the card; `assignee` takes the rest.
   # Agents change faster than releases: set this in the host override.
   owners: {}

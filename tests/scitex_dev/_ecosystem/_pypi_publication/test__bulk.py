@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import pytest
 
 from scitex_dev._ecosystem._pypi_publication import BulkSource
+from scitex_dev._ecosystem._pypi_publication._bulk import describe_run
 
 
 def node(name, tags=(), pyproject=None, **more):
@@ -109,6 +110,41 @@ def test_an_error_of_github_is_raised_and_not_an_empty_organisation():
     # Assert
     with asked:
         source.list_repos("org")
+
+
+def run(**more):
+    return {"id": 7, "name": "release", "status": "completed", "conclusion": "success", "html_url": "U", **more}
+
+
+@pytest.mark.parametrize(
+    "last, jobs, said",
+    [
+        (None, {}, "no workflow ran for this tag"),
+        (run(status="queued"), {}, "the release run is still queued: U"),
+        (run(conclusion="failure"), {"test": "failure", "publish": "skipped"}, "the last release run failed at test: U"),
+        (run(), {"test": "success", "publish": "skipped"}, "the last release run is green but skipped publish: U"),
+        (run(), {"test": "success", "publish": "success"}, "the last release run ended with success: U"),
+    ],
+)
+def test_the_place_where_a_release_stopped_is_named(last, jobs, said):
+    # Arrange
+    listed = [{"name": name, "conclusion": end} for name, end in jobs.items()]
+    # Act
+    found = describe_run(last, listed)
+    # Assert
+    assert found == said
+
+
+def test_the_release_run_is_chosen_among_the_runs_of_the_tag():
+    # Arrange
+    answers = {
+        "repos/o/a/actions/runs?branch=v1.0.0&per_page=20": {"workflow_runs": [run(id=1, name="docs"), run(id=2)]},
+        "repos/o/a/actions/runs/2/jobs?per_page=100": {"jobs": [{"name": "publish", "conclusion": "failure"}]},
+    }
+    # Act
+    found = BulkSource(get=answers.__getitem__).why_unpublished("o", "a", "v1.0.0")
+    # Assert
+    assert found == "the last release run failed at publish: U"
 
 
 # EOF
