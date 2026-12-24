@@ -3,7 +3,7 @@
 
 For every repository of the organisation, compares the highest PEP 440
 ``v*`` tag with PyPI's PEP 691 simple index and reports a release that
-has been tagged for longer than the threshold (default 24h) without
+has been tagged for longer than the threshold (default 1h) without
 reaching PyPI. Read-only by default. ``--write-cards`` opens/updates one
 blocked card per (repository, tag) and resolves cards whose tag shipped;
 ``--notify`` mails every finding in one ops notice (scitex-notification
@@ -12,7 +12,7 @@ profile ``ops``: From no-reply@ To dev@). ``--dry-run`` previews both.
 Exit: 0 = nothing unpublished, 1 = findings, 2 = a repository could not
 be audited or a card/mail delivery failed (never a quiet pass).
 
-It is the command the daily ``scitex-dev-pypi-publication-audit`` timer
+It is the command the ``scitex-dev-pypi-publication-audit`` timer
 runs (see ``_ecosystem_jobs._provider``). The last line of the text
 output is a greppable ``PYPI-UNPUBLISHED: <N> ...`` summary.
 """
@@ -36,7 +36,7 @@ def register(ecosystem) -> None:
         "audit-pypi-publication",
         cls=SpecCommand,
         help_spec=CliHelp(
-            summary="Report releases tagged (v*) but not on PyPI for more than 24h.",
+            summary="Report releases tagged (v*) but not on PyPI for more than 1h.",
             description=(
                 "Compares each repository's highest PEP 440 v* tag with the "
                 "PEP 691 simple index. Exit 0 = clean, 1 = findings, 2 = a "
@@ -55,7 +55,7 @@ def register(ecosystem) -> None:
                 ),
                 Example(
                     "{prog} ecosystem audit-pypi-publication --write-cards --notify",
-                    "What the daily timer runs.",
+                    "What the timer runs.",
                 ),
             ),
         ),
@@ -76,7 +76,7 @@ def register(ecosystem) -> None:
         "--threshold-hours",
         type=float,
         default=None,
-        help="Age before a missing tag is a finding (default: config, 24).",
+        help="Age before a missing tag is a finding (default: config, 1).",
     )
     @click.option(
         "--write-cards",
@@ -106,7 +106,7 @@ def register(ecosystem) -> None:
         now = datetime.now(timezone.utc)
         results = audit.run_audit(
             cfg,
-            audit.GhCliSource(),
+            audit.BulkSource(),
             audit.fetch_pypi_versions,
             now=now,
             only=tuple(repos),

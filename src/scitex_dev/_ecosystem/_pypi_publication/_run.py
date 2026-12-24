@@ -13,10 +13,12 @@ from ._model import (
     ERROR,
     NO_PYPROJECT,
     NO_TAG,
+    OK,
     SKIPPED,
     RepoInfo,
     RepoResult,
     classify_release,
+    classify_untagged,
     select_latest_tag,
 )
 
@@ -61,7 +63,7 @@ def classify_repo(
             )
         if tag is None:
             return RepoResult(repo=name, klass=NO_TAG, dist=dist)
-        return classify_release(
+        result = classify_release(
             repo=name,
             dist=dist,
             tag=tag,
@@ -70,6 +72,13 @@ def classify_repo(
             now=now,
             threshold_hours=cfg.threshold_hours,
         )
+        if result.is_alert and hasattr(github, "why_unpublished"):
+            result.detail += f"; {github.why_unpublished(cfg.org, name, tag)}"
+        if result.klass == OK and hasattr(github, "read_untagged"):
+            waiting = github.read_untagged(cfg.org, name)
+            if waiting:
+                result = classify_untagged(result, *waiting, now, cfg.threshold_hours)
+        return result
     except Exception as exc:  # noqa: BLE001 -- one bad repo must not hide the others
         return RepoResult(
             repo=name, klass=ERROR, detail=f"{type(exc).__name__}: {exc}"[:300]

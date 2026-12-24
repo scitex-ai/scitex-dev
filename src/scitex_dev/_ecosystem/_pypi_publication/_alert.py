@@ -15,7 +15,7 @@ import hashlib
 import socket
 from collections.abc import Sequence
 
-from ._model import RepoResult
+from ._model import UNTAGGED, RepoResult
 
 AGENT_NAME = "scitex-dev"
 #: Notice bodies are capped at 40 content lines; keep room for the rest.
@@ -30,7 +30,7 @@ def compose_alert(
     ordered = sorted(findings, key=lambda r: -(r.age_hours or 0))
     lines = [
         " ".join(
-            f"{r.repo} {r.tag} (dist {r.dist}): not on PyPI, tagged {r.tag_date[:10]} "
+            f"{r.repo} {r.tag} (dist {r.dist}): {'not tagged, on the branch since' if r.klass == UNTAGGED else 'not on PyPI, tagged'} {r.tag_date[:10]} "
             f"({r.age_hours:g}h ago), PyPI latest {r.pypi_latest or 'none'}".split()
         )[:190]
         for r in ordered[:MAX_LISTED]
@@ -44,8 +44,8 @@ def compose_alert(
         "title": f"{len(findings)} {org} release(s) tagged but not on PyPI",
         "done": lines,
         "running": [
-            f"daily tag-vs-PyPI (PEP 691) audit of {org} on {host}",
-            "one blocked card per (repo, tag) in scope org-ci; it closes itself once PyPI has the tag",
+            f"tag-vs-PyPI (PEP 691) audit every 15 minutes of {org} on {host}",
+            "one card per (repo, tag) for the owner agent, in scope org-ci; it closes itself once PyPI has the tag",
         ],
         "meta": {"agent": AGENT_NAME, "host": host, "refs": "-"},
     }

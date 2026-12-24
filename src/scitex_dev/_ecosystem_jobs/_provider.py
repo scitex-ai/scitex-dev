@@ -421,10 +421,10 @@ def provide_jobs() -> list[JobSpec]:
             schedule="",
             command=_exec_command("scitex-dev-pypi-publication-audit"),
             description=(
-                "Daily tag-vs-PyPI alarm for the scitex-ai organisation. Runs "
+                "Tag-vs-PyPI alarm, every 15 minutes, for the scitex-ai organisation. Runs "
                 "`scitex-dev ecosystem audit-pypi-publication --write-cards "
                 "--notify`: every repository's highest v* tag is compared with "
-                "PyPI's PEP 691 simple index; a tag missing for more than 24h "
+                "PyPI's PEP 691 simple index; a tag missing for more than 1h "
                 "gets one blocked scitex-cards card per (repo, tag) in scope "
                 "org-ci (updated, never duplicated; closed once PyPI has the "
                 "tag) and all findings go out in ONE ops mail (profile `ops`: "
@@ -436,7 +436,7 @@ def provide_jobs() -> list[JobSpec]:
                 "~/.scitex/dev/runtime/logs/timer-pypi-publication-audit.log."
             ),
             on_boot_sec="15min",
-            on_unit_active_sec="1d",
+            on_unit_active_sec="15min",
             timeout_sec=1_800,
             environment_file="%h/.scitex/dev/pypi-publication-audit.env",
         ),

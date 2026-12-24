@@ -52,6 +52,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- `scitex-dev ecosystem audit-pypi-publication` finds a failed release within the hour. Its timer
+  runs every 15 minutes instead of daily, a tag missing from PyPI is a finding after 1 hour
+  instead of 24, and the card goes to the agent that owns the repository (`card.owners` in the
+  configuration). It reads 25 repositories with one GraphQL request; it made 3 to 5 requests for
+  each repository before.
+  The card names the job at which the release stopped. A version that is on the default branch
+  for more than 1 hour without a tag is a finding too: its release never started.
 - `scitex-dev dev skills sync` also installs the skills of installed packages that are not
   shown yet and repairs the links agents read them through. It writes nothing when all is
   current. When two packages bring the same skill, it names both and refreshes the rest.
