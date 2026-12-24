@@ -55,7 +55,7 @@ Audited by **PA-304** (`audit-python-apis`). Triggers as `error` on any
 `src/<pkg>/**/*.py` of a standalone package (i.e. any package whose
 `import_name` in the registry is not `scitex`).
 
-**PS-238** (`scitex-dev audit project`) covers what PA-304 leaves out: a part of
+**PS-238** (`scitex-dev ecosystem audit-project`) covers what PA-304 leaves out: a part of
 the umbrella (`scitex.X`) imported inside a function, or named as text in
 `try_import_optional("scitex.X")`. No test of the package notices when such an
 import stops working. It is a warning since 2026-12-24 and becomes an error one

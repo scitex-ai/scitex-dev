@@ -22,6 +22,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **PS-238**: a package other than `scitex` imports a part of the umbrella (`scitex.<x>`) inside
   a function or by a name given as text. Module-level imports are already PA-304. Warning since
   2026-12-24; it becomes an error one release later.
+- `audit-cli` **§14**: a warning when the `mcp` group of a package has no `install`.
 - `scitex-dev ecosystem test-releases` installs the newest PyPI releases of all SciTeX packages
   together on a compute node and runs the tests that cross package borders, from the versions
   that are installed. It also gives every registered PreToolUse guard, of the agents and of the
@@ -49,7 +50,16 @@ versions follow [Semantic Versioning](https://semver.org/).
   It now reads `scitex/_mcp/`: tools of a package written by hand there, a mount without
   `safe_mount`, and (as a warning) a server that the umbrella does not find. When a part
   cannot look, the output says `not checked:` with the reason, and `--json` has it in
-  `not_checked`. One such case is a server in `_server` or `_mcp._server`, as in scitex-dev.
+  `not_checked`.
+- `ecosystem audit-mcp-tools` also finds a server in `_server` or `_mcp._server`, as in
+  scitex-dev itself. Its errors are warnings there (`§6w` and the like) and say what to do.
+- `skills list` and the other skill readers stopped with "ambiguous skill namespace" where
+  scitex-app or scitex-ui is installed next to scitex-sdk, their successor. The successor is
+  taken now, and a log line says so. The registry names it in `superseded_by`. Two unrelated
+  packages with one name are still an error.
+- `get_docs()` and `search_docs()` answer for all packages when one has a public name that
+  cannot be read, such as a lazy name of `scitex_sdk.app` without Django. The result names it
+  and the reason in `skipped`.
 - `ecosystem audit-mcp-tools --behavioral` asks for `mcp install`. It asked for
   `mcp show-installation`, the old name that ends with code 2. A package that still has only
   the old name gets an error with `--behavioral`.

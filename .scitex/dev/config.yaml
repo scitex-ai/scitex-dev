@@ -44,13 +44,6 @@ audit:
   #   dev-migrate-own-workflows-to-org-callers-and-rename-required-checks-20260815
   # Deleting these four entries is a STEP of that card.
   exemptions:
-    PS-238:
-      - path: src/scitex_dev/_cli/audit/_summary/_mcp_bridge.py
-        line: 149
-        reason: >-
-          This check reads the umbrella's own bridge files, so it must name the
-          umbrella. The umbrella no longer has that folder; what the check should
-          read now is still to be decided.
     PS-231:
       - path: .github/workflows/pytest-matrix-on-ubuntu-py3-11-3-12-3-13.yml
         line: 0

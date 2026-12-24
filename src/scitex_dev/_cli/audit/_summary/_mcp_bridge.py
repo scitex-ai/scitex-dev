@@ -55,10 +55,11 @@ import importlib.util
 
 from ._audit import Violation
 from ._mcp_names import _import_name
+from ._severity import severity_of
 from ._mcp_umbrella import REGISTRATION_DIR, UmbrellaNotReadable, read_umbrella
 
 #: Where the audit looks for the server of a package, in this order.
-_AUDITED_PATHS = (
+_FIRST_PATHS = (
     "_mcp_server",
     "mcp_server",
     "_mcp.server",  # scitex-io shape
@@ -66,11 +67,11 @@ _AUDITED_PATHS = (
     "_mcp",
     "mcp",
 )
+#: Added 2026-12-25; the umbrella looks here too. For a server that is only
+#: here every error is a warning, see ``as_warnings_in_recent_places``.
+_RECENT_PATHS = ("_server", "_mcp._server")
+_AUDITED_PATHS = _FIRST_PATHS + _RECENT_PATHS
 _AUDITED_ATTRIBUTES = ("mcp", "server", "app")
-
-#: Where the umbrella looks too, but this audit does not yet. A server that is
-#: only here is reported as not checked, see ``unaudited_server``.
-_UNAUDITED_PATHS = ("_server", "_mcp._server")
 
 
 def _resolve_mcp_server(
@@ -110,21 +111,41 @@ def _resolve_mcp_server(
     return None
 
 
-def unaudited_server(package: str, *, sdk: str = "fastmcp") -> str | None:
-    """Why the tools of ``package`` were not audited, when it has a server.
-
-    None when there is no server either in the places the audit leaves out.
-    """
+def missing_sdk(sdk: str = "fastmcp") -> str | None:
+    """Why no server can be found here at all, or None when one could be."""
     if importlib.util.find_spec(sdk) is None:
         return f"every MCP rule: the package `{sdk}` is not installed here"
-    for submodule in _UNAUDITED_PATHS:
-        if _resolve_mcp_server(package, (submodule,)) is not None:
-            return (
-                f"every MCP rule: the server is in {_import_name(package)}.{submodule}, "
-                "where this audit does not look. Export it from "
-                f"{_import_name(package)}._mcp_server"
-            )
     return None
+
+
+def as_warnings_in_recent_places(
+    package: str, findings: list[Violation]
+) -> list[Violation]:
+    """Errors of a server that this audit looks at only recently, as warnings.
+
+    Its package passed until now because nobody looked. Each error becomes the
+    warn-tier sibling of its rule (§6 -> §6w), with what to do about it.
+    """
+    if _resolve_mcp_server(package, _FIRST_PATHS) is not None:
+        return findings
+    out: list[Violation] = []
+    for item in findings:
+        if severity_of(item) == "error":
+            text = item.message
+            if item.rule == "§6":
+                text += (
+                    " To do: give each one its partner, or list the tools that are "
+                    "meant in `[tool.scitex_dev] mcp_tools_allowlist`."
+                )
+            text += (
+                f" Done when `scitex-dev ecosystem audit-mcp-tools {package}` no "
+                f"longer shows {item.rule}w. A warning, because the audit looks "
+                f"for a server in {' and '.join(_RECENT_PATHS)} only since "
+                "2026-12-25."
+            )
+            item = Violation(item.command, f"{item.rule}w", text)
+        out.append(item)
+    return out
 
 
 #: The distribution that SHIPS every file of `scitex/_mcp/`.

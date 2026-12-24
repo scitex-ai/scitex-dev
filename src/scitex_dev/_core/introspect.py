@@ -23,7 +23,9 @@ def introspect_package(module_name: str) -> Optional[dict[str, Any]]:
         module_name: Python import name (e.g. "scitex_writer").
 
     Returns:
-        Dict with package docs, or None if module can't be imported.
+        Dict with package docs, or None if module can't be imported. Its
+        ``skipped`` maps each public name that could not be read to the reason,
+        for example a lazy name whose optional dependency is not installed.
     """
     try:
         mod = importlib.import_module(module_name)
@@ -36,6 +38,7 @@ def introspect_package(module_name: str) -> Optional[dict[str, Any]]:
         "version": getattr(mod, "__version__", None),
         "description": _get_module_doc(mod),
         "modules": {},
+        "skipped": {},
     }
 
     # Introspect public members
@@ -46,7 +49,8 @@ def introspect_package(module_name: str) -> Optional[dict[str, Any]]:
     for name in sorted(all_names):
         try:
             obj = getattr(mod, name)
-        except AttributeError:
+        except Exception as error:  # a lazy name can fail in any way
+            result["skipped"][name] = f"{type(error).__name__}: {error}"
             continue
 
         if inspect.ismodule(obj):

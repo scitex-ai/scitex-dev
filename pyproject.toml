@@ -463,9 +463,6 @@ patch = ["subprocess"]
 source = ["scitex_dev"]
 concurrency = ["multiprocessing", "thread"]
 
-[tool.scitex_dev.imports_that_are_gone]
-"scitex._mcp_tools" = "The audit of the umbrella's MCP bridge files imports their folder, which the umbrella no longer has. The audit finds nothing until it is decided what it should read."
-
 [tool.scitex_dev.audit]
 # PS-168 — Per-package secret + env-var prefix in GitHub Actions workflows.
 # `GH_PERSONAL_ACCESS_TOKEN` is the ecosystem-wide cross-cutting PAT used

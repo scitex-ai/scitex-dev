@@ -280,22 +280,12 @@ class TestPartsThatWereNotChecked:
 
     def test_a_missing_sdk_is_named(self):
         # Arrange
-        from scitex_dev._cli.audit._summary._mcp_bridge import unaudited_server
+        from scitex_dev._cli.audit._summary._mcp_bridge import missing_sdk
 
         # Act
-        reason = unaudited_server("scitex-dev", sdk="an_sdk_that_is_not_installed")
+        reason = missing_sdk("an_sdk_that_is_not_installed")
         # Assert
         assert "`an_sdk_that_is_not_installed` is not installed here" in reason
-
-    def test_a_server_where_the_audit_does_not_look_is_named(self):
-        # Arrange
-        from scitex_dev._cli.audit._summary._mcp_audit import _audit_one_mcp
-
-        not_checked: list[str] = []
-        # Act
-        _audit_one_mcp("scitex-dev", not_checked=not_checked)
-        # Assert
-        assert "the server is in scitex_dev._mcp._server" in not_checked[0]
 
     def test_the_json_record_has_the_parts_not_checked(self, capfd):
         # Arrange
@@ -306,7 +296,95 @@ class TestPartsThatWereNotChecked:
         # Act
         run_audit_mcp("scitex-dev", output_json=True)
         # Assert
-        assert len(json.loads(capfd.readouterr().out)["results"][0]["not_checked"]) == 1
+        assert "not_checked" in json.loads(capfd.readouterr().out)["results"][0]
+
+
+@pytest.fixture(scope="module")
+def audited():
+    from scitex_dev._cli.audit._summary._mcp_audit import _audit_one_mcp
+
+    return _audit_one_mcp("scitex-dev")
+
+
+class TestTheServerOfScitexDevItself:
+    """It is in `_mcp._server`, where the audit looks since 2026-12-25."""
+
+    def test_the_server_is_found(self, audited):
+        # Arrange
+        # Act
+        status, _ = audited
+        # Assert
+        assert status != "no-mcp-server"
+
+    def test_no_finding_is_an_error(self, audited):
+        # Arrange
+        from scitex_dev._cli.audit._summary._severity import severity_of
+
+        # Act
+        errors = [v for v in audited[1] if severity_of(v) == "error"]
+        # Assert
+        assert errors == []
+
+    def test_a_parity_finding_says_what_to_do_and_when_it_is_done(self, audited):
+        # Arrange
+        parity = [v.message for v in audited[1] if v.rule == "§6w"]
+        # Act
+        complete = [
+            "To do: " in text and "Done when `scitex-dev ecosystem" in text
+            for text in parity
+        ]
+        # Assert
+        assert complete == [True, True]
+
+
+class TestAServerInARecentPlace:
+    """Errors become warnings there, and only there."""
+
+    @pytest.fixture
+    def run(self, tmp_path):
+        import subprocess
+        import sys
+
+        def audit(module: str) -> str:
+            package = tmp_path / "scitex_recent_fixture"
+            package.mkdir()
+            (package / "__init__.py").write_text("")
+            (package / f"{module}.py").write_text(
+                "from fastmcp import FastMCP\nmcp = FastMCP('fixture')\n"
+            )
+            done = subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    "from scitex_dev._cli.audit._summary._mcp_audit import "
+                    "_audit_one_mcp as audit\n"
+                    "found = audit('scitex-recent-fixture')[1]\n"
+                    "print(sorted({v.rule for v in found} - {'§1u'}))\n",
+                ],
+                cwd=tmp_path,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            return done.stdout.strip() or done.stderr
+
+        return audit
+
+    def test_missing_skill_tools_are_a_warning(self, run):
+        # Arrange
+        module = "_server"
+        # Act
+        rules = run(module)
+        # Assert
+        assert rules == "['§5w']"
+
+    def test_missing_skill_tools_stay_an_error_in_the_first_places(self, run):
+        # Arrange
+        module = "_mcp_server"
+        # Act
+        rules = run(module)
+        # Assert
+        assert rules == "['§5']"
 
 
 class TestRequiredMcpSubcommands:

@@ -58,3 +58,4 @@ Auditor coverage of each rule (`yes` = enforced statically; `partial` = best-eff
 | §8   | stdout/stderr discipline                     | partial   | `list-python-apis --json` parsed as JSON (behavioral; `--behavioral`). |
 | §10  | CLI startup speed (`import <pkg>` < 500ms)   | yes       | Cold-start measurement in fresh subprocess. Threshold: 500ms (Click runs program once per Tab press). Remediation: PEP 562 lazy `__getattr__` in `__init__.py`. |
 | §11  | CLI framework conformance (Click canonical)  | yes       | Static scan of entry-point module + sibling `_cli/` dir for `import argparse` / `from argparse`. Click is canonical for every scitex-* CLI; argparse causes drift (doubled subparser metavar, manual `--json` wiring per parser, no shared CategorizedGroup). |
+| §14  | `mcp install` exists                         | yes (warn) | A visible top-level `mcp` group without a visible `install`. See [required subcommands](../03_mcp/04_required-subcommands.md). |

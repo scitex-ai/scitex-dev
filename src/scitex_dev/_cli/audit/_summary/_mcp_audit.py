@@ -106,7 +106,8 @@ from ._mcp_tool_naming import (  # noqa: E402
 from ._mcp_bridge import (  # noqa: E402
     _check_bridge_pattern,
     _resolve_mcp_server,
-    unaudited_server,
+    as_warnings_in_recent_places,
+    missing_sdk,
     BRIDGE_OWNER,  # noqa: F401  -- re-export for test importers
     BRIDGE_RULE_OWNED,  # noqa: F401  -- re-export for test importers
     BRIDGE_RULE_THIRD_PARTY,  # noqa: F401  -- re-export for test importers
@@ -169,8 +170,7 @@ def _audit_one_mcp(
 
     # Without a server there is nothing that the umbrella could mount.
     if mcp_instance is None:
-        with _isolated_streams():
-            reason = unaudited_server(package)
+        reason = missing_sdk()
         if reason is not None and not_checked is not None:
             not_checked.append(reason)
         return "no-mcp-server", []
@@ -199,6 +199,8 @@ def _audit_one_mcp(
     if behavioral:
         _check_behavioral_mcp(package, tool_set, out, timeout=timeout)
 
+    with _isolated_streams():
+        out = as_warnings_in_recent_places(package, out)
     return ("ok" if not out else "warn"), out
 
 
