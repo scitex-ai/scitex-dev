@@ -47,14 +47,14 @@ def test_gui_list_json_exit_code_zero():
     assert result.exit_code == 0
 
 
-def test_gui_list_json_returns_all_six_packages():
+def test_gui_list_json_returns_all_seven_packages():
     # Arrange
     main = _build_cli()
     # Act
     result = CliRunner().invoke(main, ["ecosystem", "gui", "list", "--json"])
     payload = json.loads(result.output)
     # Assert
-    assert len(payload["surfaces"]) == 6
+    assert len(payload["surfaces"]) == 7
 
 
 def test_gui_open_dry_run_prints_actual_port_url():

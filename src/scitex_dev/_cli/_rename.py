@@ -20,10 +20,27 @@ Two ergonomic flags worth knowing:
 from __future__ import annotations
 
 import sys
+from functools import partial
 
 import click
 
 from .._ecosystem.help_spec import CliHelp, Example, SpecCommand
+
+
+def _checked_rename(fn, *, as_json, **kwargs):
+    """Call ``fn`` and end with an error code when it returns a refusal.
+
+    The rename functions report a refusal in ``RenameResult.error``, not as
+    an exception, and ``wrap_as_cli`` only looks at exceptions.
+    """
+    data = fn(**kwargs)
+    if data.error:
+        from .._core.types import Result
+        from ._utils import handle_result
+
+        refusal = Result(success=False, data=data, error=data.error)
+        sys.exit(handle_result(refusal, as_json=as_json))
+    return data
 
 
 def register(main: click.Group) -> None:
@@ -178,7 +195,7 @@ def register(main: click.Group) -> None:
             from .. import preview_rename
 
             wrap_as_cli(
-                preview_rename,
+                partial(_checked_rename, preview_rename, as_json=as_json),
                 as_json=as_json,
                 pattern=old_name,
                 replacement=new_name,
@@ -190,7 +207,7 @@ def register(main: click.Group) -> None:
             from .. import execute_rename
 
             wrap_as_cli(
-                execute_rename,
+                partial(_checked_rename, execute_rename, as_json=as_json),
                 as_json=as_json,
                 pattern=old_name,
                 replacement=new_name,

@@ -66,6 +66,15 @@ _HEADLINE = "ERRO: scitex-dev: 2 error(s)"
 _BANNER_WARN = "WARN: Judge by CONTENTS, never by directory SIZE."
 # A line the classifier CAN read and CAN attribute.
 _REAL_FINDING = "ERRO:   [PA-306 §3 no-mocks] scitex-dev: tests/x.py:43: monkeypatch"
+# Notices of audit-mcp-tools and audit-project: a rule does not apply because the
+# package declares a capability, or a recorded backlog. Bracketed, not findings.
+_NOTICES = (
+    "  [capability] scitex-plt: §6 skipped (declared capability: no-mcp)"
+    " — alias/no first-party MCP surface; parity does not apply to this package type",
+    "  [capability] scitex-plt: PS-139 skipped (declared capability: no-mcp)",
+    "  [ratchet] scitex-plt: §6 parity backlog 3/9 Python APIs without an MCP tool,"
+    " recorded in .scitex/dev/mcp-parity-baseline.yaml (may only shrink)",
+)
 # Framing that never claimed to be a finding.
 _FRAMING = "=== audit-cli ==="
 # Finding-SHAPED but unattributable: the legacy severity marker survived and
@@ -94,6 +103,16 @@ def test_an_auditor_headline_is_framing_not_an_unreadable_finding():
     report = classify_output(text, [])
     # Assert
     assert report.unreadable == []
+
+
+@pytest.mark.parametrize("line", _NOTICES)
+def test_a_bracketed_notice_is_framing(line):
+    # Arrange
+    text = line
+    # Act
+    report = classify_output(text, [])
+    # Assert
+    assert (report.unreadable, report.unmasked, report.inspected) == ([], [], 1)
 
 
 def test_a_readable_finding_is_not_counted_as_unreadable():

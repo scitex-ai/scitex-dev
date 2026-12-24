@@ -208,3 +208,50 @@ def test_install_preserves_configuration_symlink(provider, tmp_path):
     )
     # Assert
     assert link.is_symlink() and "PreToolUse" in json.loads(target.read_text())["hooks"]
+
+
+@pytest.mark.parametrize(
+    "payload", [[], "Write", {}, {"tool_name": None}, {"tool_name": ""}]
+)
+def test_payload_without_a_tool_name_is_refused(provider, payload):
+    # Arrange
+    command = [
+        sys.executable,
+        "-m",
+        "scitex_dev.hooks.dispatch",
+        "--provider",
+        "fixture-hooks",
+    ]
+    # Act
+    result = subprocess.run(
+        command,
+        input=json.dumps(payload),
+        env=provider,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    # Assert
+    assert result.returncode == 2, result.stderr
+
+
+def test_install_refuses_a_client_that_runs_no_hooks(provider, tmp_path):
+    # Arrange
+    settings = tmp_path / "settings.json"
+    original = json.dumps({"disableAllHooks": True})
+    settings.write_text(original)
+    code = "from scitex_dev.hooks._install_provider import install_provider; import sys; install_provider(sys.argv[1], provider='fixture-hooks')"
+    # Act
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(settings)],
+        env=provider,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    # Assert
+    assert (
+        result.returncode,
+        "disableAllHooks" in result.stderr,
+        settings.read_text(),
+    ) == (1, True, original)

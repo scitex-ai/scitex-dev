@@ -36,7 +36,7 @@ from scitex_dev._cli.audit._project._check_runner_destinations import (
 from scitex_dev._cli.audit._project._violation import Violation
 
 #: A user-state registry naming ONE machine that has nothing to do with the
-#: shipped seed's `spartan`. This is the realistic shape: a host registers
+#: shipped seed. This is the realistic shape: a host registers
 #: its own local runner. Under the old FALLBACK it erased the seed.
 _REGISTRY_UNRELATED_ONLY = """\
 hosts:
@@ -48,32 +48,31 @@ hosts:
       - [self-hosted, Linux, X64, ci-box-local]
 """
 
-#: A user-state registry that DUPLICATES the shipped seed's spartan entries
+#: A user-state registry that DUPLICATES an entry of the shipped seed
 #: verbatim — the common case, since the on-disk file starts life as a copy
-#: of the seed. The union must not list those destinations twice.
+#: of the seed. The union must not list that destination twice.
 _REGISTRY_DUPLICATES_SEED = """\
 hosts:
-  spartan:
-    kind: hpc-login
-    ssh_alias: spartan
-    scitex_root: "/data/gpfs/projects/punim0264/ywatanabe/.scitex"
+  scitex-compute-03:
+    kind: compute
+    ssh_alias: scitex-compute-03
+    scitex_root: "~/.scitex"
     runner_labels:
-      - [self-hosted, Linux, X64, spartan-cpu]
-      - [self-hosted, Linux, X64, spartan-cpu, scitex-ci]
+      - [self-hosted, Linux, X64, scitex-docker]
 """
 
 #: A destination the SHIPPED seed serves and the user registries above do
 #: NOT — so a green verdict here can only come from the floor.
-_FLOOR_ONLY = "[self-hosted, Linux, X64, spartan-cpu]"
+_FLOOR_ONLY = "[self-hosted, Linux, X64, scitex-docker]"
 
 #: A destination only the USER registry serves — the extend direction.
 _USER_ONLY = "[self-hosted, Linux, X64, ci-box-local]"
 
 #: `describe_destinations` sorts labels, so this is the exact rendering of
-#: the seed's first spartan runner in the "Registered destinations:" line.
-#: The second one carries `scitex-ci` between `X64` and `self-hosted`, so
-#: this substring cannot accidentally match it.
-_RENDERED_SPARTAN = "spartan: [Linux, X64, self-hosted, spartan-cpu]"
+#: the seed's scitex-docker-03 runner in the "Registered destinations:" line.
+#: The other set of that host has more labels in between, so this substring
+#: cannot accidentally match it.
+_RENDERED_DOCKER = "scitex-compute-03: [Linux, X64, scitex-docker, self-hosted]"
 
 
 @pytest.fixture
@@ -110,7 +109,7 @@ def test_unrelated_machine_in_user_registry_does_not_hide_the_floor(
     tmp_path, unrelated_registry
 ):
     # Arrange — the user registry is NON-EMPTY but knows nothing about
-    # spartan. Under the old fallback it replaced the shipped seed and this
+    # scitex-docker. Under the old fallback it replaced the shipped seed and this
     # correctly-migrated job went red for a reason unrelated to the repo.
     repo = _repo_with_workflow(tmp_path, _workflow(_FLOOR_ONLY))
     # Act
@@ -128,7 +127,7 @@ def test_floor_destination_is_listed_even_when_user_state_is_populated(
     # Act
     found = _run(repo, unrelated_registry)
     # Assert
-    assert _RENDERED_SPARTAN in found[0].detail
+    assert _RENDERED_DOCKER in found[0].detail
 
 
 # -------- per-host state still EXTENDS the floor ---------------------------
@@ -179,11 +178,11 @@ def test_destination_served_by_neither_side_is_severity_error(
 def test_partial_match_across_the_two_sides_still_errors(
     tmp_path, unrelated_registry
 ):
-    # Arrange — `spartan-cpu` (floor) and `ci-box-local` (user state) are
+    # Arrange — `scitex-docker` (floor) and `ci-box-local` (user state) are
     # each served, but by DIFFERENT runners. A flattened union would wrongly
     # pass this; GitHub would queue it forever.
     repo = _repo_with_workflow(
-        tmp_path, _workflow("[self-hosted, spartan-cpu, ci-box-local]")
+        tmp_path, _workflow("[self-hosted, scitex-docker, ci-box-local]")
     )
     # Act
     found = _run(repo, unrelated_registry)
@@ -203,7 +202,7 @@ def test_destination_in_both_floor_and_user_state_is_listed_once(tmp_path):
     # Act
     found = _run(repo, registry_path)
     # Assert
-    assert found[0].detail.count(_RENDERED_SPARTAN) == 1
+    assert found[0].detail.count(_RENDERED_DOCKER) == 1
 
 
 # EOF

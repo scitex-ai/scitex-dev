@@ -176,7 +176,8 @@ class SciTeXChecker(
     visit_AsyncFunctionDef = visit_FunctionDef
 
     def _has_session_deco(self, node: ast.FunctionDef) -> bool:
-        """Check if function has @stx.session or @session decorator."""
+        """Check if function has @stx.session, @session, or the decorator of a
+        directly imported scitex_session."""
         for deco in node.decorator_list:
             # @stx.session
             if isinstance(deco, ast.Attribute):
@@ -186,8 +187,18 @@ class SciTeXChecker(
                     and deco.attr == "session"
                 ):
                     return True
-            # @session (bare)
-            if isinstance(deco, ast.Name) and deco.id == "session":
+                # @sess.session after `import scitex_session as sess`
+                if (
+                    isinstance(deco.value, ast.Name)
+                    and self._imports.get(deco.value.id) == "scitex_session"
+                    and deco.attr == "session"
+                ):
+                    return True
+            # @session (bare), or `from scitex_session import session as x`
+            if isinstance(deco, ast.Name) and (
+                deco.id == "session"
+                or self._imports.get(deco.id) == "scitex_session.session"
+            ):
                 return True
         return False
 
@@ -359,7 +370,11 @@ class SciTeXChecker(
         ):
             self._add(_lk("STX-S001"), 1, 0, "")
 
-        if self._has_main_guard and not self._has_stx_import:
+        # A script on the standalone scitex_session does not need the umbrella.
+        standalone = any(
+            path.split(".")[0] == "scitex_session" for path in self._imports.values()
+        )
+        if self._has_main_guard and not self._has_stx_import and not standalone:
             self._add(_lk("STX-S005"), 1, 0, "")
 
         # STX-P010 — top-level figrecipe used inside an @stx.session module.

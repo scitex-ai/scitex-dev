@@ -165,8 +165,8 @@ visible; follow the owning release procedure before merging or publishing.
 
 For a `release-command-timeout:` note from Dev's own release-identity tests,
 read the original error, command, observation time and bounded Git trace first.
-`tests/integration/_release_command.py` preserves the original five-second
-command timeout and error/output behavior. Revisions with
+`tests/integration/_release_command.py` stops a command after 60 seconds and
+keeps its error and output. Revisions with
 `_release_child_observation.py` also include `owned_child_observation`: bounded
 live candidate samples collected before the timed-out child is killed.
 
@@ -178,7 +178,7 @@ only the syscall number or `running` marker. It does not inspect environment,
 command lines, descriptor contents or locals, or signal the target.
 Observation adds metadata-read overhead; reader shutdown waits at most a
 quarter-second after the underlying call returns. This does not extend the
-child's five-second timeout. `collector_stopped` reports whether shutdown
+child's timeout. `collector_stopped` reports whether shutdown
 completed, rather than assuming the reader has stopped.
 
 These are candidate observations, not a complete child inventory, an execution

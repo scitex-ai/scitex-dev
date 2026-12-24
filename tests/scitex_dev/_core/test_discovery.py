@@ -2,6 +2,8 @@
 # -*- coding: utf-8 -*-
 """Tests for _discovery module."""
 
+import json
+import sys
 from dataclasses import dataclass
 
 import pytest
@@ -28,6 +30,30 @@ def clear_cache():
     invalidate_cache()
     yield
     invalidate_cache()
+
+
+@pytest.fixture
+def editable_install(tmp_path):
+    """Write the files that ``pip install -e`` leaves, without the import hook."""
+    site = tmp_path / "site"
+    info = site / "editable_probe_pkg-1.0.dist-info"
+    info.mkdir(parents=True)
+    (info / "METADATA").write_text(
+        "Metadata-Version: 2.1\nName: editable-probe-pkg\nVersion: 1.0\n"
+    )
+
+    def install(folder):
+        project = tmp_path / folder
+        source = project / "src" / "editable_probe_pkg"
+        source.mkdir(parents=True)
+        (info / "direct_url.json").write_text(
+            json.dumps({"url": project.as_uri(), "dir_info": {"editable": True}})
+        )
+        return source
+
+    sys.path.insert(0, str(site))
+    yield install
+    sys.path.remove(str(site))
 
 
 class TestDiscoverPackages:
@@ -103,6 +129,15 @@ class TestGetPackageRoot:
         # Assert
         root = get_package_root("json")
         assert root is not None
+
+    @pytest.mark.parametrize("folder", ["plain", "with space", "caf\u00e9 100%25"])
+    def test_editable_source_is_found_whatever_its_path(self, editable_install, folder):
+        # Arrange
+        source = editable_install(folder)
+        # Act
+        root = get_package_root("editable_probe_pkg")
+        # Assert
+        assert root == source
 
 
 class TestGetSphinxSource:

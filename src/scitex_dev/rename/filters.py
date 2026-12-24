@@ -213,8 +213,9 @@ def _rg_find_content_matches(directory: str, config: RenameConfig) -> set[Path] 
     pinned: ``--no-config`` (a user ``RIPGREP_CONFIG_PATH`` must not change
     what a rename sees), ``--hidden --no-ignore`` (dot-dirs are searched;
     ignore rules are applied once, by walk_files), ``--text`` (binary and
-    non-UTF-8 hits are returned so they can be reported, not dropped) and
-    ``-e`` (a pattern starting with ``-`` is not an option).
+    non-UTF-8 hits are returned so they can be reported, not dropped),
+    ``--null`` (a file name may hold a line break) and ``-e`` (a pattern
+    starting with ``-`` is not an option).
     """
     if not _RG_PATH:
         return None
@@ -223,6 +224,7 @@ def _rg_find_content_matches(directory: str, config: RenameConfig) -> set[Path] 
         _RG_PATH,
         "--no-config",
         "--files-with-matches",
+        "--null",
         "--no-messages",
         "--hidden",
         "--no-ignore",
@@ -243,14 +245,12 @@ def _rg_find_content_matches(directory: str, config: RenameConfig) -> set[Path] 
     cmd += ["-e", config.pattern, "--", directory]
 
     try:
-        proc = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=300, check=False
-        )
+        proc = subprocess.run(cmd, capture_output=True, timeout=300, check=False)
     except (subprocess.TimeoutExpired, OSError):
         return None
     if proc.returncode > 1:  # 1 = no matches (ok), >1 = error
         return None
-    return {Path(line) for line in proc.stdout.splitlines() if line}
+    return {Path(os.fsdecode(name)) for name in proc.stdout.split(b"\0") if name}
 
 
 def _text_contains(text: str, config: RenameConfig) -> bool:

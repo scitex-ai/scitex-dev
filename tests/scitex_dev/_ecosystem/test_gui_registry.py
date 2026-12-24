@@ -12,12 +12,12 @@ from scitex_dev._ecosystem.gui_registry import (
 )
 
 
-def test_gui_surfaces_has_six_entries():
+def test_gui_surfaces_has_seven_entries():
     # Arrange
     # Act
     surfaces = gui_surfaces()
     # Assert
-    assert len(surfaces) == 6
+    assert len(surfaces) == 7
 
 
 def test_gui_surfaces_returns_list_of_gui_surface():
@@ -71,6 +71,15 @@ def test_live_paper_target_port_is_31300_overflow():
     target = live_paper.target_port
     # Assert
     assert target == 31300
+
+
+def test_audio_gui_target_port_is_31302_not_its_relay():
+    # Arrange
+    audio = next(s for s in GUI_SURFACES if s.package == "scitex-audio")
+    # Act
+    target = audio.target_port
+    # Assert
+    assert target == 31302
 
 
 def test_live_paper_actual_port_stays_8765():

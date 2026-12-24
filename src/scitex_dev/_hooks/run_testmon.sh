@@ -159,13 +159,23 @@ set +e
 HOOK_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 bash "$HOOK_DIR/_git_local_env.sh" "$PY" -m pytest --testmon "$@"
 rc=$?
+# Code 3 is a crash inside pytest or a plugin, not a failed test (seen with
+# pytest-testmon 2.2.0 on pytest 9). Run the same tests once without testmon
+# and use that result, so a broken tool neither blocks nor passes a push.
+plain_run=0
+if [[ "$rc" -eq 3 ]]; then
+    echo "run_testmon.sh: pytest crashed with --testmon; running the tests without it." >&2
+    plain_run=1
+    bash "$HOOK_DIR/_git_local_env.sh" "$PY" -m pytest "$@"
+    rc=$?
+fi
 set -e
 
 # WRITE-BACK: persist the freshly-updated DB only when tests actually ran
 # (rc 0 = all pass, rc 1 = test failures — both yield a valid DB). rc>=2
 # means interrupted / usage / internal error, so we skip to never cache a
-# broken state.
-if [[ -f "$LOCAL_FILE" && "$rc" -lt 2 ]]; then
+# broken state. A run without testmon wrote no DB either.
+if [[ -f "$LOCAL_FILE" && "$rc" -lt 2 && "$plain_run" -eq 0 ]]; then
     mkdir -p "$CACHE_DIR" 2>/dev/null || true
     cp -f "$LOCAL_FILE" "$CACHE_FILE" 2>/dev/null || true
 fi

@@ -17,6 +17,63 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `scitex-dev creds rotate-all` gives the login to `gh` on standard input. It was an argument
   of the command, which every process on the host can read. Without a `gh` login the command
   stops before the first repository instead of failing once for each.
+- Running the tests of `scitex-dev` left a start file (`_scitex_dev_subprocess_coverage.pth`)
+  in the Python environment, and that file measured nothing. Coverage of child processes now
+  uses coverage's own setting, `patch = ["subprocess"]`; the tests write nothing there.
+- `scitex-dev ci mergeable` no longer says READY while a workflow of the commit still waits
+  and has not created its jobs. It names the waiting workflow. A commit with more than one
+  page of checks gets an answer too; it always ended in "cannot determine".
+- The pre-push gate tests the tree that is pushed. The import check used `python3` from the
+  PATH without the `src/` of this tree: it failed where the package is only in `.venv`, and
+  it passed on another checkout. It now takes `SCITEX_DEV_PYTHON`, else `.venv/bin/python`,
+  else `python3`, and `src/` comes first. The test step has its own limit of 600 seconds
+  (`SCITEX_DEV_PREPUSH_SCOPE_TIMEOUT`); 60 seconds blocked pushes without a failed test.
+  When pytest crashes with testmon, the same tests run once without it.
+- `skills list`, `skills get` and `skills export` print their result at every log level,
+  without `INFO:` in front. At log level WARNING they printed nothing and ended with 0.
+- The hook bridge refuses a call whose payload is not an object or names no tool. It let the
+  call pass. `hooks install` for a provider stops when `disableAllHooks` is set; it reported
+  success although the client runs no hook then.
+- The MCP tools `linter_skills_list` and `linter_skills_get` work. They always answered
+  "scitex-dev not installed", because they imported a module that does not exist. The linter
+  pages are now registered and part of the package, as `scitex-dev-linter`.
+- `audit-all` no longer counts the notices `[capability]` and `[ratchet]` as unreadable
+  findings. A package with such a notice could never be reported as clean.
+- The audit against a base version deletes its temporary directory (`audit-base-*`) also when
+  git cannot create or remove the worktree.
+- The linter knows scripts written for `scitex_session` without the `scitex` package:
+  `import scitex_session as sess` with `@sess.session` counts as a session, the rules S001,
+  S003, S004 and S006 accept either package, and S005 does not ask for `import scitex`.
+  `linter validate-files` takes several paths. S010 accepts numbered names (`01_plot.py`).
+  Where scitex-session itself brings these rules, that package needs the same change.
+- Tests: git commands in the release tests may take 60 seconds, not 5. They failed when the
+  disk of the host was busy.
+- `scitex-dev rename-symbols` ends with code 1 and reports an error when it refuses to rename
+  (uncommitted changes, a name that is already taken, no write permission). It changed nothing,
+  but printed `"success": true` and ended with code 0. A script that ignored this now stops.
+- `scitex-dev rename-symbols` no longer deletes a symbolic link that points to nowhere when a
+  file gets the name of that link. The rename is refused before anything changes. The same holds
+  for a directory that would get the name of such a link or of a file.
+- `scitex-dev rename-symbols` handles every file name. A file with a line break in its name was
+  left out without a message, and a name that is not UTF-8 stopped the command.
+- The preview of `scitex-dev rename-symbols --regex` is right for a pattern that looks at the
+  text around the match, such as `(?<=foo)bar`. It showed `bar -> bar`; only the preview was wrong.
+- The linter reads code blocks in Markdown files like a Markdown viewer does. It also checks
+  `~~~python` blocks and a block without an end, and no longer checks a Python example that is
+  only text inside a longer fence.
+- `scitex_dev.hosts.find_runner_host([])` returns `None`. It named the first compute host.
+- An error in `hosts.yaml` is reported when the DHCP address requests are made. They were left
+  out without a message.
+- An editable package is found when its path has a space or a letter such as `é`.
+- `scitex-dev linter format-files --json` prints JSON: each file with `changed` and `written`,
+  the `diff` with `--diff`, and an `error`. It printed plain text.
+- The shipped list of CI runners has the labels of 2026-12-24 for compute-01 to compute-04. The
+  check of `runs-on` (PS-224) refused valid combinations such as `scitex-ci` with `scitex-docker`.
+- The shipped list no longer names Spartan as a CI runner. Its CI was stopped on 2026-08-05, and a
+  job for `spartan-cpu` waited forever while PS-224 accepted it. PS-224 now reports such a job as
+  an error. The two workflows that asked for it, one in scitex-hpc and one in
+  scitex-agent-container, are removed. Spartan
+  stays in the list of hosts. A `hosts.yaml` on a machine that still has these labels keeps them.
 
 ## [0.74.0] - 2026-12-24
 
