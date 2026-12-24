@@ -20,12 +20,13 @@ reported green while running nothing. Measured 2026-08-29 — the loopback
 answers ``pg_is_in_recovery() = true`` on every host.
 
 Both halves are now fixed by the same move. The DSN comes from
-``host_store()``, the single resolver the product itself uses, so there is
-nothing here to drift. And a standby is a FAILURE rather than a skip, because
-"no writable cluster" is a broken environment and a suite that hides that is
-worse than one that stops.
+``writable_dsn()``, so there is nothing here to drift. And a standby is a
+FAILURE rather than a skip, because "no writable cluster" is a broken
+environment and a suite that hides that is worse than one that stops.
 
-Point elsewhere with ``SCITEX_STORE_DSN`` -- the single switch.
+``SCITEX_STORE_DSN`` is NOT used: on a host of a deployment it names the
+store with the real records. The suite starts a throwaway cluster; to choose
+a disposable server on this machine, set ``SCITEX_TEST_PG_DSN``.
 """
 
 from __future__ import annotations
@@ -52,8 +53,8 @@ from scitex_dev.store.testing import writable_dsn
 
 #: The cluster the suite builds its throwaway schemas on.
 #:
-#: THIS NAMES NO SERVER, AND THAT IS THE POINT. ``writable_dsn()`` tries the
-#: configured store, then this host's, then starts a throwaway cluster — and
+#: THIS NAMES NO SERVER, AND THAT IS THE POINT. ``writable_dsn()`` takes the
+#: declared test server, else starts a throwaway cluster — and
 #: it VERIFIES writability rather than assuming it, so a standby is never
 #: mistaken for a usable target. An earlier revision of this file hardcoded a
 #: DSN literal and two sibling modules hardcoded their own: three copies of
@@ -72,8 +73,7 @@ def scoped_dsn(schema_name: str) -> str:
     The throwaway cluster's DSN already carries a query
     (``postgresql://postgres@/postgres?host=<socket>``), so a second ``?``
     made libpq read ``host=<socket>?options=...`` as one value and every
-    store fixture errored with "extra key/value separator" whenever no
-    ``SCITEX_STORE_DSN`` was configured. Same joiner rule as
+    store fixture errored with "extra key/value separator". Same joiner rule as
     ``scitex_dev.store.testing.ephemeral_schema``.
     """
     joiner = "&" if "?" in BASE_DSN else "?"
@@ -128,8 +128,8 @@ def pg_schemas() -> Iterator:
             raise AssertionError(
                 f"{BASE_DSN} is a READ-ONLY STANDBY, so no test schema can "
                 "be created and this suite would silently test nothing. Set "
-                "SCITEX_STORE_DSN to a writable cluster: it is the one switch, "
-                "and host_store() is the only thing that reads it."
+                "SCITEX_TEST_PG_DSN to a disposable writable server, or unset "
+                "it to start a throwaway cluster."
             )
 
     def _make(node: str) -> str:

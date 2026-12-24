@@ -49,7 +49,7 @@ from scitex_dev.store._target import Backend, StoreTarget
 #: 2026-11-26 (scitex-dev#1111): that resolution, with the DSN unset, named
 #: the fleet's central primary — so collecting this file connected a test to
 #: the live store. It now uses the suite's verified-writable cluster
-#: (``conftest.BASE_DSN``: the configured DSN, else a throwaway cluster),
+#: (``conftest.BASE_DSN``: the declared test server, else a throwaway cluster),
 #: which is what every other database-backed test here already does.
 _dsn = BASE_DSN
 
