@@ -165,12 +165,13 @@ class Environment:
                 complaints.append({"text": line.strip()})
         return complaints
 
-    def import_all(self, home, wrap=lambda command, env, cwd: command):
+    def import_all(self, home, wrap=None):
         """From which file each package is imported. ``wrap`` runs it somewhere else, such as in an image."""
         names = json.dumps(sorted(self.modules.values()))
         env = clean_environment(HOME=str(home))
         command = [self.python, "-I", "-c", IMPORT_ALL, names]
-        command = wrap(command, env, self.work)
+        if wrap:  # apptainer itself needs the real HOME, where it keeps its instances
+            command, env = wrap(command, env, self.work), clean_environment()
         done = run(command, cwd=self.work, check=False, env=env)
         lines = [x for x in done.stdout.splitlines() if x.startswith("RESULT ")]
         if not lines:
