@@ -10,6 +10,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- Error messages, logs and `repr()` of the store code no longer show the password of a database
+  address. They show host, port and database of a well-formed address, and nothing of an address
+  that is damaged. This also covers the text of the database driver. `scitex-dev store migrate`
+  names a wrong `--dsn` as a usage error.
+
 ## [0.75.0] - 2026-12-25
 
 ### Added

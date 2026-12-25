@@ -53,6 +53,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from ._host import STORE_DSN_ENV
+from ._mask import driver_message
 from ._testing_process import _run_bootstrap
 from ._testing_target import TEST_PG_DSN_ENV, refusal_reason
 
@@ -93,7 +94,7 @@ def _writability(dsn: str) -> tuple[bool, str]:
         with psycopg.connect(dsn, connect_timeout=5, autocommit=True) as conn:
             in_recovery = conn.execute("SELECT pg_is_in_recovery()").fetchone()[0]
     except Exception as exc:  # noqa: BLE001 - report it, do not guess at it
-        return False, f"unreachable: {str(exc).splitlines()[0][:120]}"
+        return False, f"unreachable: {driver_message(exc, dsn).splitlines()[0][:120]}"
     if in_recovery:
         return False, "reachable but READ-ONLY (pg_is_in_recovery() is true)"
     return True, "writable"

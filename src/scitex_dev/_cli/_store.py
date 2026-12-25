@@ -147,8 +147,11 @@ def register_store_commands(main_group):
 
         if all_namespaces and namespaces:
             raise click.UsageError("Pass --namespace or --all-namespaces, not both.")
+        try:
+            target = StoreTarget.postgres(dsn, pkg="scitex_dev", name="migration")
+        except ValueError as exc:
+            raise click.BadParameter(str(exc), param_hint="--dsn") from exc
         schemas = [schema for spec in schema_specs for schema in load_schemas(spec)]
-        target = StoreTarget.postgres(dsn, pkg="scitex_dev", name="migration")
         try:
             results = migrate_stores(
                 target,

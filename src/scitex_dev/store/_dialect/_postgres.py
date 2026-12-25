@@ -22,6 +22,7 @@ from contextlib import contextmanager
 from typing import Any, Final
 
 from .._errors import DialectUnavailableError, StoreTargetError
+from .._mask import driver_message
 from .._policy import FieldKind, Schema
 from .._target import Backend, StoreTarget
 from . import Dialect
@@ -124,7 +125,7 @@ class PostgresDialect(Dialect):
         except Exception as exc:
             raise StoreTargetError(
                 f"Cannot connect to Postgres store {target.name!r} at "
-                f"{target.locator}: {exc}. "
+                f"{target.locator}: {driver_message(exc, target.dsn)}. "
                 "Check the DSN host/port/database and that the role has "
                 "CREATE rights — the store creates its tables on first use."
             ) from None
