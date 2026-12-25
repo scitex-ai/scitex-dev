@@ -162,7 +162,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - The linter knows scripts written for `scitex_session` without the `scitex` package:
   `import scitex_session as sess` with `@sess.session` counts as a session, the rules S001,
   S003, S004 and S006 accept either package, and S005 does not ask for `import scitex`.
-  `linter validate-files` takes several paths. S010 accepts numbered names (`01_plot.py`).
+  `linter validate-files` takes several paths; a file under more than one of them is
+  checked with the settings of the deepest one, in any order of the paths. S010 accepts numbered names (`01_plot.py`).
   Where scitex-session itself brings these rules, that package needs the same change.
 - Tests: git commands in the release tests may take 60 seconds, not 5. They failed when the
   disk of the host was busy.
