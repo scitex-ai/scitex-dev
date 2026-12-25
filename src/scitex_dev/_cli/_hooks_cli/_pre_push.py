@@ -40,6 +40,7 @@ from ._hookspath import (
     WIRED,
     plan_hookspath,
     read_hookspath,
+    stop_if_hooks_go_silent,
     wire_hookspath,
 )
 from ._registry import KNOWN_HOOKS, _install_one, install_symbol
@@ -127,6 +128,7 @@ def register_pre_push(hooks_group) -> None:
         del yes  # reserved for audit-cli §2 conformance; no prompts today.
         project = Path(target)
         source, deploy_rel = KNOWN_HOOKS["pre_push"]
+        stop_if_hooks_go_silent(project, force=force, dry_run=dry_run)
 
         if dry_run:
             click.echo(f"would install   pre_push  →  {project / deploy_rel}")

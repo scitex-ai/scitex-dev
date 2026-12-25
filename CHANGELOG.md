@@ -22,6 +22,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   - A git that fails, or needs more than 60 seconds, stops the rename. It used to count as
     "no uncommitted changes".
   - The MCP tool reports a refused rename as a failure, not as a success.
+- The scheduled job `worktree-gc` keeps an agent's worktree if anything in it, at any depth, changed
+  within the last three days. Until now only the time of the top folder counted. It also keeps one
+  that holds ignored files other than caches, another worktree, or a commit on no branch, tag or
+  remote: git deletes these without a word. The dry run gives the same answer.
+- `hooks enable-pre-commit` and `hooks enable-pre-push` no longer switch off hooks that already run
+  from `.git/hooks`. They name them and change nothing; `--force` goes on and says which ones stop.
 
 ## [0.76.0] - 2026-12-25
 
