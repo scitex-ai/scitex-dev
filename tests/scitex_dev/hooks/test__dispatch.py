@@ -208,3 +208,105 @@ def test_install_preserves_configuration_symlink(provider, tmp_path):
     )
     # Assert
     assert link.is_symlink() and "PreToolUse" in json.loads(target.read_text())["hooks"]
+
+
+@pytest.mark.parametrize(
+    "payload", [[], "Write", {}, {"tool_name": None}, {"tool_name": ""}]
+)
+def test_payload_without_a_tool_name_is_refused(provider, payload):
+    # Arrange
+    command = [
+        sys.executable,
+        "-m",
+        "scitex_dev.hooks.dispatch",
+        "--provider",
+        "fixture-hooks",
+    ]
+    # Act
+    result = subprocess.run(
+        command,
+        input=json.dumps(payload),
+        env=provider,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    # Assert
+    assert result.returncode == 2, result.stderr
+
+
+def test_install_refuses_a_client_that_runs_no_hooks(provider, tmp_path):
+    # Arrange
+    settings = tmp_path / "settings.json"
+    original = json.dumps({"disableAllHooks": True})
+    settings.write_text(original)
+    code = "from scitex_dev.hooks._install_provider import install_provider; import sys; install_provider(sys.argv[1], provider='fixture-hooks')"
+    # Act
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(settings)],
+        env=provider,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    # Assert
+    assert (
+        result.returncode,
+        "disableAllHooks" in result.stderr,
+        settings.read_text(),
+    ) == (1, True, original)
+
+
+@pytest.fixture
+def mixed_provider(provider, tmp_path):
+    """The fixture provider plus one rule that is enforced elsewhere."""
+    module = tmp_path / "fixture_hooks.py"
+    module.write_text(
+        module.read_text().replace(
+            "check='fixture_hooks:check')]",
+            "check='fixture_hooks:check'), HookRule(id='fixture.elsewhere', "
+            "rule='Declared only', reason='Integration test', "
+            "event='pre-tool-use', severity='deny', matches=('Write', 'Bash'), "
+            "provider='fixture-hooks', implemented_in='elsewhere:hook.sh')]",
+        )
+    )
+    return provider
+
+
+@pytest.mark.parametrize("content,expected", [("allow", 0), ("deny", 2)])
+def test_rule_enforced_elsewhere_does_not_decide_the_call(
+    mixed_provider, content, expected
+):
+    # Arrange
+    payload = {"tool_name": "Write", "tool_input": {"content": content}}
+    command = [sys.executable, "-m", "scitex_dev.hooks.dispatch"]
+    # Act
+    result = subprocess.run(
+        [*command, "--provider", "fixture-hooks"],
+        input=json.dumps(payload),
+        env=mixed_provider,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    # Assert
+    assert result.returncode == expected, result.stderr
+
+
+def test_install_binds_only_the_rules_with_a_check(mixed_provider, tmp_path):
+    # Arrange
+    path = tmp_path / "settings.json"
+    code = "from scitex_dev.hooks._install_provider import install_provider; import sys; install_provider(sys.argv[1], provider='fixture-hooks')"
+    # Act
+    subprocess.run(
+        [sys.executable, "-c", code, str(path)],
+        env=mixed_provider,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    # Assert
+    assert [
+        entry["matcher"]
+        for entry in json.loads(path.read_text())["hooks"]["PreToolUse"]
+    ] == ["^(?:Write)$"]

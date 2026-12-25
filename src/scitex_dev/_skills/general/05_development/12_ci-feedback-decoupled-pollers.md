@@ -48,7 +48,7 @@ the wrong shape there.
 |--------|------|-----|--------------|
 | **todo** | RECORD | Update CI pills on the board + record a DONE-entry when merge completes. Default-branch HEAD only. | `~/.scitex/todo/ci-state.json`, outer-keyed by `repo`, inner `(head_sha, overall)`. |
 | **sac** | DELIVER | Resolve owner + a2a-push verdict to owner + walk `state.db:lineage` up to lead. Open PRs scope (per-PR fan-out). | `state.db:ci_delivered` table, key = `(repo, pr_number, head_sha, conclusion)`. |
-| **dev** | CONVENTION + OBSERVABILITY | Maintains this skill leaf + a read-only `scitex-dev ci feedback dry-run --pr=N` CLI that reads sac's state.db + todo's ci-state.json. NO runtime handler. | — |
+| **dev** | CONVENTION + OBSERVABILITY | Maintains this skill leaf; a read-only `scitex-dev ci feedback dry-run --pr=N` is planned and would read sac's state.db + todo's ci-state.json. NO runtime handler. | — |
 
 scitex-dev has no listen server — it cannot own a runtime handler
 without standing up one (which the operator explicitly avoided).

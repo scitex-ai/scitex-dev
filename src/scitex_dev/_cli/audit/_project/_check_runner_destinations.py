@@ -349,7 +349,7 @@ def check_ps224_runner_destinations(
     # registry and SHIPS the canonical seed in its own code, so the seed is
     # always in play: per-host `hosts.yaml` is mutable and edited live, and
     # if it REPLACED the seed (the old fallback) then registering one
-    # unrelated machine would hide `spartan` and turn every migrated job
+    # unrelated machine would hide the shipped runners and turn every job
     # red — the gate's verdict would move under repos that changed nothing.
     # Per-host state may EXTEND the floor, never subtract from it. This is
     # not a blanket pass: both sides are REAL measured destinations, and a
@@ -381,9 +381,9 @@ def check_ps224_runner_destinations(
                 "self-hosted runner, listing the EFFECTIVE label set of each "
                 "runner (as `gh api .../actions/runners` reports it, "
                 "auto-assigned `self-hosted`/OS/arch labels included), e.g.\n"
-                "  spartan:\n"
+                "  scitex-compute-01:\n"
                 "    runner_labels:\n"
-                "      - [self-hosted, Linux, X64, spartan-cpu, scitex-ci]",
+                "      - [self-hosted, Linux, X64, scitex-ci, scitex-org-cpu]",
             )
         )
         return

@@ -26,7 +26,7 @@ from collections.abc import Mapping
 #: ``<value of X>`` costs little and a missed one is a leak.
 _NAME = re.compile(
     r"API_?KEY|_KEY$|^KEY$|KEY_ID$|SECRET|TOKEN|BEARER|PASSWORD|PASSWD|PASSPHRASE"
-    r"|_PASS$|_PAT$|CREDENTIAL|PRIVATE_?KEY|AUTH|COOKIE",
+    r"|_PASS$|_PAT$|CREDENTIAL|PRIVATE_?KEY|AUTH(?!ORS?(?:_|$))|COOKIE",
     re.IGNORECASE,
 )
 _URL_PASSWORD = re.compile(r"://[^/\s:@]*:([^/\s@]+)@")

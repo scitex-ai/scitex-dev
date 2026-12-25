@@ -339,6 +339,21 @@ def needs_root(records: list[dict], specs: list[HostConfigSpec]) -> bool:
     )
 
 
+def audit_log_problem(log_path: Path | None = None) -> str | None:
+    """Why this run could not be recorded, or None when it can.
+
+    Asked BEFORE a real apply: finding out afterwards means the host has
+    changed and nobody can read what changed.
+    """
+    path = log_path or audit_log_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.open("a", encoding="utf-8").close()
+    except OSError as exc:
+        return str(exc)
+    return None
+
+
 def write_audit(records: list[dict], *, mode: str, log_path: Path | None = None) -> Path:
     """Append this run to the audit log and return the log's path.
 
@@ -364,6 +379,7 @@ __all__ = [
     "AUDIT_LOG",
     "BACKUP_SUFFIX",
     "apply_specs",
+    "audit_log_problem",
     "observe_specs",
     "backup_path_for",
     "needs_root",

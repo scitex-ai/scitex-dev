@@ -9,7 +9,9 @@ from scitex_dev._ecosystem._pypi_publication._model import (
     OK,
     PENDING,
     UNPUBLISHED,
+    RepoResult,
     classify_release,
+    classify_untagged,
     select_latest_tag,
 )
 
@@ -90,3 +92,25 @@ def test_missing_pypi_project_is_info_never_alert():
     result = _classify(versions=versions, age_h=500)
     # Assert
     assert (result.klass, result.is_alert) == (NO_PYPI, False)
+
+
+@pytest.mark.parametrize(
+    "version, hours, klass",
+    [
+        ("1.1.0", 5, "version-not-tagged"),
+        ("1.1.0", 0.5, "ok"),
+        ("1.0.0", 5, "ok"),
+        ("0.9.0", 5, "ok"),
+        ("not a version", 5, "ok"),
+    ],
+)
+def test_a_version_that_waits_without_a_tag_is_a_finding(version, hours, klass):
+    # Arrange
+    published = RepoResult(repo="a", klass="ok", dist="a", tag="v1.0.0", pypi_latest="1.0.0")
+    # Act
+    found = classify_untagged(published, version, NOW - timedelta(hours=hours), NOW, 1)
+    # Assert
+    assert found.klass == klass
+
+
+# EOF

@@ -4,21 +4,12 @@ An empty conftest.py at tests/ is the canonical SciTeX
 convention (audit-project PS-208) — it pins the pytest
 rootdir and gives downstream fixtures a home.
 
-Also wires subprocess coverage at module import time so child Python
-interpreters (subprocess.run([sys.executable, ...]), demo smoke tests,
-etc.) write their coverage data into the same shard pool as the parent.
-See ``src/scitex_dev/_skills/general/05_development/06_subprocess-coverage.md``.
-
-Critical: we force-set (not setdefault) ``COVERAGE_PROCESS_START`` and
-``COVERAGE_FILE`` because pytest-cov has already set ``COVERAGE_FILE`` to
-a per-test tmp dir by the time conftest loads — ``setdefault`` would be a
-silent no-op and the fix would appear to "do nothing".
+Subprocess coverage is configured in pyproject.toml via coverage.py's subprocess patch; test collection must not install .pth files or overwrite caller-owned coverage environment variables.
 """
 
 from __future__ import annotations
 
 import os
-import sysconfig
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Mapping, MutableMapping
@@ -26,11 +17,6 @@ from typing import Mapping, MutableMapping
 import pytest
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-# Pin coverage's data file at the repo root and point process_startup at
-# our pyproject so child interpreters configure themselves correctly.
-os.environ["COVERAGE_PROCESS_START"] = str(_PROJECT_ROOT / "pyproject.toml")
-os.environ["COVERAGE_FILE"] = str(_PROJECT_ROOT / ".coverage")
 
 
 # ---------------------------------------------------------------------- #
@@ -98,51 +84,14 @@ except ImportError as exc:  # too old, or a different tree entirely
 
 pytest_configure = make_pytest_configure("scitex_dev", _PROJECT_ROOT)
 
+# At import, because tests/scitex_dev/store/conftest.py opens its cluster at
+# import and is loaded after this file. An explicit declaration wins.
+from tests._launcher_cluster import launcher_cluster_dsn  # noqa: E402
 
-def _ensure_subprocess_coverage_shim() -> None:
-    """Drop an idempotent ``.pth`` file in site-packages that auto-starts
-    coverage in every child Python interpreter via
-    ``coverage.process_startup()``.
-    """
-    purelib = Path(sysconfig.get_paths()["purelib"])
-    pth = purelib / "_scitex_dev_subprocess_coverage.pth"
-    # ORDER MATTERS, AND SO DOES THE GUARD. The previous shim read
-    # `import os, coverage` on its FIRST line, so every Python process in the
-    # environment imported coverage at interpreter startup — and where
-    # coverage was absent, `site` printed a ModuleNotFoundError traceback to
-    # stderr and carried on. Measured across the fleet 2026-08-12: four
-    # tracebacks before any real output, on every interpreter start, because
-    # scitex-container ships an identical file.
-    #
-    # The cost is not the noise. It is that a channel RESERVED FOR PROBLEMS
-    # was filled with a permanent non-problem, so everyone learned to skim
-    # stderr — which is where the next real error appears. Fail-loud inverted
-    # by accident.
-    #
-    # Checking the env var FIRST also means a non-test process imports
-    # nothing at all, rather than paying for a coverage import it will never
-    # use. A `.pth` runs before anything can catch it, so it must be the
-    # cheapest and quietest thing in the process.
-    shim = (
-        "import os\n"
-        "if os.environ.get('COVERAGE_PROCESS_START'):\n"
-        "    try:\n"
-        "        import coverage\n"
-        "    except ImportError:\n"
-        "        pass\n"
-        "    else:\n"
-        "        coverage.process_startup()\n"
-    )
-    try:
-        if not pth.exists() or pth.read_text() != shim:
-            pth.write_text(shim)
-    except OSError:
-        # site-packages may be read-only (e.g. system Python); silently
-        # skip — local dev venvs are writable and that's where it matters.
-        pass
-
-
-_ensure_subprocess_coverage_shim()
+if not os.environ.get("SCITEX_TEST_PG_DSN"):
+    _launcher_dsn = launcher_cluster_dsn(os.environ)
+    if _launcher_dsn:
+        os.environ["SCITEX_TEST_PG_DSN"] = _launcher_dsn
 
 
 # --------------------------------------------------------------------------- #
@@ -217,6 +166,7 @@ _STORE_UNSET_ENV: tuple[str, ...] = tuple(
 #: user root, covering resolvers that build store paths from it).
 _SHIELDED_ENV_VARS: tuple[str, ...] = (
     "SCITEX_DIR",
+    "SCITEX_STORE_DSN",
     *_STORE_PATH_ENV,
     *_STORE_VALUE_ENV,
     *_STORE_UNSET_ENV,
@@ -249,11 +199,35 @@ def _live_store_paths(
     return frozenset(path.resolve() for path in candidates)
 
 
+def _shield_store_dsn(environ: MutableMapping[str, str], tmp_dir: Path) -> None:
+    """Replace a ``SCITEX_STORE_DSN`` that does not name a disposable server.
+
+    On a host of a deployment the variable names the store with the real
+    records. Like the paths below it is repointed, not unset: unset means the
+    user's own local store. The new target is a socket that nobody listens on,
+    so a test that opens a store without asking for one fails at connect.
+    """
+    dsn = environ.get("SCITEX_STORE_DSN")
+    if not dsn:
+        return
+    try:
+        from scitex_dev.store._testing_target import refusal_reason
+
+        disposable = refusal_reason(dsn, environ) is None
+    except ImportError:  # no driver: nothing can connect, nor can it be judged
+        disposable = False
+    if not (disposable and environ.get("SCITEX_TEST_PG_DSN") == dsn):
+        environ["SCITEX_STORE_DSN"] = (
+            f"postgresql://refused@/refused?host={tmp_dir}/no-store&port=1"
+        )
+
+
 def _apply_shield(environ: MutableMapping[str, str], tmp_dir: Path) -> None:
     """FORCE-SET every store var to a path/value inside ``tmp_dir``."""
     user_root = tmp_dir / "scitex-user-root"
     user_root.mkdir(parents=True, exist_ok=True)
     environ["SCITEX_DIR"] = str(user_root)
+    _shield_store_dsn(environ, tmp_dir)
     for var, filename in _STORE_PATH_ENV.items():
         environ[var] = str(tmp_dir / filename)
     tasks_yaml = tmp_dir / "tasks.yaml"

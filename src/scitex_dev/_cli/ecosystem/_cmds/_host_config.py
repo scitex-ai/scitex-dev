@@ -289,7 +289,12 @@ def register(ecosystem):
         import json as _json
         import os
 
-        from ....host_config._apply import apply_specs, needs_root, write_audit
+        from ....host_config._apply import (
+            apply_specs,
+            audit_log_problem,
+            needs_root,
+            write_audit,
+        )
 
         specs = _select(provider)
         # Default is already preview; --dry-run additionally OVERRIDES --yes.
@@ -297,6 +302,17 @@ def register(ecosystem):
         # caller who said both asked for a rehearsal and a commit in the same
         # breath, and only one of those is safe to guess at.
         dry_run = dry_run or not yes
+
+        problem = None if dry_run else audit_log_problem()
+        if problem:
+            click.echo(
+                f"ERROR: nothing was changed. The audit log could not be "
+                f"written, and an apply that cannot be recorded is refused: "
+                f"{problem}. Fix that path, or name another one in "
+                f"$SCITEX_DEV_HOST_CONFIG_LOG.",
+                err=True,
+            )
+            ctx.exit(1)
 
         if not dry_run and hasattr(os, "geteuid") and os.geteuid() != 0:
             preview = apply_specs(
@@ -322,31 +338,40 @@ def register(ecosystem):
         # the preview is the result.
         #
         # The split is by RISK, not by convenience. A dry run changed nothing,
-        # so an unrecorded dry run costs a log line: warn loudly and carry on.
-        # A REAL apply changed the host, and an unrecorded change is exactly
-        # the "converged or never ran?" ambiguity this log exists to prevent —
-        # so that one is still allowed to fail loudly.
+        # so an unrecorded dry run costs a log line. A REAL apply was refused
+        # above when the log is not writable; if writing fails all the same
+        # (the disk filled up meanwhile), the host HAS changed: the records
+        # are printed as always and the command ends with an error.
+        unrecorded = None
         try:
             write_audit(records, mode="apply-dry-run" if dry_run else "apply")
         except OSError as exc:
-            if not dry_run:
-                raise
+            unrecorded = exc
+        if unrecorded and dry_run:
             click.echo(
                 f"WARN: the host changed nothing (preview) but the audit log "
-                f"could not be written: {exc}. The preview below is complete "
-                f"and unaffected; fix the log path before running --yes, "
-                f"because a REAL apply that cannot be recorded is refused.",
+                f"could not be written: {unrecorded}. The preview below is "
+                f"complete and unaffected; fix the log path before running "
+                f"--yes, because a REAL apply that cannot be recorded is "
+                f"refused.",
                 err=True,
             )
+        elif unrecorded:
+            click.echo(
+                f"ERROR: the changes below were made but could not be "
+                f"recorded in the audit log: {unrecorded}. Keep this output.",
+                err=True,
+            )
+        exit_code = 1 if unrecorded and not dry_run else 0
 
         if as_json:
             click.echo(_json.dumps(records, indent=2))
-            ctx.exit(0)
+            ctx.exit(exit_code)
 
         _render_records(records)
         if dry_run:
             click.echo("(preview -- pass --yes to execute; needs root)")
-        ctx.exit(0)
+        ctx.exit(exit_code)
 
     def _list_impl(provider, as_json):
         import json as _json

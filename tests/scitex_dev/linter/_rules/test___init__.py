@@ -26,11 +26,7 @@ SCITEX_GATED = {
     "STX-I003",
     "STX-I006",
     "STX-I007",
-    "STX-S001",
-    "STX-S003",
-    "STX-S004",
     "STX-S005",
-    "STX-S006",
 }
 
 

@@ -9,6 +9,7 @@ ergonomic flags landed alongside the extraction into _cli/_rename.py.
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -379,6 +380,59 @@ def test_quiet_reports_zero_matches_cleanly_would_rename_0_files_0_matches_0_col
         ],
     )
     assert "would rename: 0 files / 0 matches / 0 collisions" in result.output
+
+
+def _refused_rename(repo: Path, *flags: str):
+    """Run a rename that the uncommitted-changes guard must refuse."""
+    (repo / "a.py").write_text("old_func()\nold_func()\n")
+    argv = ["rename-symbols", "old_func", "new_func", "--root", str(repo), "-y"]
+    return CliRunner().invoke(main, [*argv, *flags])
+
+
+@pytest.mark.parametrize("flags", [(), ("--json",)])
+def test_refused_rename_ends_with_an_error_code(repo, flags):
+    # Arrange
+    expected = 1
+    # Act
+    result = _refused_rename(repo, *flags)
+    # Assert
+    assert result.exit_code == expected, result.output
+
+
+def test_refused_rename_reports_no_success_in_json(repo):
+    # Arrange
+    flags = ("--json",)
+    # Act
+    payload = json.loads(_refused_rename(repo, *flags).stdout)
+    # Assert
+    assert payload["success"] is False
+
+
+def test_refused_rename_gives_the_reason_at_the_top_of_the_json(repo):
+    # Arrange
+    flags = ("--json",)
+    # Act
+    payload = json.loads(_refused_rename(repo, *flags).stdout)
+    # Assert
+    assert payload.get("error", "").startswith("Uncommitted changes")
+
+
+def test_refused_rename_prints_the_reason_on_stderr(repo):
+    # Arrange
+    expected = "Error: Uncommitted changes"
+    # Act
+    result = _refused_rename(repo)
+    # Assert
+    assert result.stderr.startswith(expected)
+
+
+def test_accepted_rename_still_reports_success_in_json(repo):
+    # Arrange
+    argv = ["rename-symbols", "old_func", "new_func", "--root", str(repo), "--json"]
+    # Act
+    payload = json.loads(CliRunner().invoke(main, argv).stdout)
+    # Assert
+    assert payload["success"] is True
 
 
 # EOF

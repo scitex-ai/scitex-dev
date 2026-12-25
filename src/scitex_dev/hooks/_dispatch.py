@@ -12,6 +12,11 @@ from ._discover import discover_hooks
 
 def dispatch(payload, *, provider):
     """Return failures for matching executable rules of one required provider."""
+    # A payload that names no tool matches no rule. Refuse it: "no rule
+    # matched" would let the call through without any check.
+    tool = payload.get("tool_name") if isinstance(payload, dict) else None
+    if not isinstance(tool, str) or not tool:
+        return ["Cannot verify malformed native tool payload"]
     event = payload.get("hook_event_name", "pre_tool_call")
     event = {
         "PreToolUse": "pre-tool-use",
@@ -19,7 +24,6 @@ def dispatch(payload, *, provider):
         "pre_tool_call": "pre-tool-use",
         "post_tool_call": "post-tool-use",
     }.get(event, event)
-    tool = payload.get("tool_name", "")
     rules = [r for r in discover_hooks() if r.provider == provider]
     if not rules:
         return [
@@ -32,6 +36,8 @@ def dispatch(payload, *, provider):
         if rule.event != event or not any(
             fnmatch.fnmatchcase(tool, pattern) for pattern in rule.matches
         ):
+            continue
+        if rule.runs_elsewhere:
             continue
         if not rule.check:
             findings.append(f"Hook {rule.id!r} has no in-process check binding")

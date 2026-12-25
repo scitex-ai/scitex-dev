@@ -10,11 +10,12 @@ index; a tag missing for longer than ``threshold_hours`` is a finding.
 
 Findings become one blocked scitex-cards card per (repository, tag) and
 one batched ops mail per run. The CLI is
-``scitex-dev ecosystem audit-pypi-publication``; the daily timer is the
+``scitex-dev ecosystem audit-pypi-publication``; the timer (15 min) is the
 federated job ``scitex-dev-pypi-publication-audit``.
 """
 
 from ._alert import build_dedupe_key, compose_alert, send_alert
+from ._bulk import BulkSource
 from ._cards import ScitexCardsStore, build_card_id, write_cards
 from ._config import AuditConfig, load_config
 from ._fetch import GhCliSource, fetch_pypi_versions
@@ -23,6 +24,7 @@ from ._run import classify_repo, run_audit, summarize_results
 
 __all__ = [
     "AuditConfig",
+    "BulkSource",
     "GhCliSource",
     "RepoInfo",
     "RepoResult",

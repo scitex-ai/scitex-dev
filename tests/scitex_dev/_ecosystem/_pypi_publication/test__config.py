@@ -7,7 +7,7 @@ from scitex_dev._ecosystem._pypi_publication._config import load_config, merge_c
 
 def test_default_config_carries_the_exceptions_not_code():
     # Arrange
-    expected = (True, 24.0, "ops", "org-ci")
+    expected = (True, 1.0, "ops", "org-ci")
     # Act
     cfg = load_config()
     # Assert
@@ -30,6 +30,16 @@ def test_host_override_merges_over_the_default(tmp_path):
         48.0,
         True,
     )
+
+
+def test_owners_of_the_host_file_are_read(tmp_path):
+    # Arrange
+    override = tmp_path / "o.yaml"
+    override.write_text("card:\n  owners:\n    scitex-io: cc-io\n")
+    # Act
+    card = load_config(override).card
+    # Assert
+    assert (card.owner_of("scitex-io"), card.scope) == ("cc-io", "org-ci")
 
 
 def test_explicit_missing_config_is_an_error(tmp_path):

@@ -51,8 +51,8 @@ RULE_SEVERITY: dict[str, str] = {
     # migrates via the deprecation ladder; the baseline ratchet keeps
     # the drift from growing.
     "§1f": "warn",
-    # §1u — a §1 umbrella-bridge defect surfaced during SOMEONE ELSE'S
-    # audit. The file (`scitex/_mcp_tools/<pkg>.py`) ships in the umbrella;
+    # §1u — a §1 finding that depends on the installed umbrella, from
+    # SOMEONE ELSE'S audit. The code (`scitex/_mcp/`) ships in the umbrella;
     # the audited package neither contains it nor depends on it, so it
     # cannot fix it and must not be gated on it. WARN is not leniency
     # about the defect — the owner is still named and the finding is still
@@ -62,6 +62,15 @@ RULE_SEVERITY: dict[str, str] = {
     # (scitex-io PR #167) that showed the §1 verdict flipping purely on
     # whether the umbrella happened to be installed in the job.
     "§1u": "warn",
+    # A finding about an MCP server in a place where audit-mcp-tools looks only
+    # since 2026-12-25 (`_server`, `_mcp._server`): the package passed until then
+    # because nobody looked. See `_mcp_bridge.as_warnings_in_recent_places`.
+    "§1w": "warn",
+    "§2w": "warn",
+    "§3w": "warn",
+    "§4w": "warn",
+    "§5w": "warn",
+    "§6w": "warn",
     "§2": "error",
     "§3": "error",
     "§4": "error",
@@ -101,6 +110,9 @@ RULE_SEVERITY: dict[str, str] = {
     # contains the existing drift so only NEW top-level self-maintenance
     # commands break CI.
     "§13": "warn",
+    # §14 — the `mcp` group has `install`, the name that replaced
+    # `show-installation`. WARN while packages rename it.
+    "§14": "warn",
     # PA-304: umbrella imports (scitex.X / import scitex) inside standalone
     # source. Drags umbrella __init__ + lazy re-export setup into every call
     # — measurable on NFS-mounted homes (HPC). Codified 2026-05-06 after the

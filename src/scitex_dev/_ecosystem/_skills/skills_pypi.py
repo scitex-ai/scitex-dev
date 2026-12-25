@@ -95,10 +95,10 @@ def export_from_pypi(
                     content = zf.read(name)
                     # Stamp exported_via into MANIFEST.md
                     if rel_path.endswith("MANIFEST.md"):
-                        from .skills import _stamp_manifest_field
+                        from ._frontmatter import _stamp_frontmatter_field
 
                         text = content.decode("utf-8")
-                        text = _stamp_manifest_field(text, "exported_via", "pypi")
+                        text = _stamp_frontmatter_field(text, "exported_via", "pypi")
                         content = text.encode("utf-8")
                     out_path.write_bytes(content)
                     pkg_files.append(out_path)

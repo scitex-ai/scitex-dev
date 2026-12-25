@@ -25,13 +25,13 @@ from scitex_dev._cli.audit._project._violation import Violation
 
 _REGISTRY = """\
 hosts:
-  spartan:
-    kind: hpc-login
-    ssh_alias: spartan
-    scitex_root: "/data/gpfs/projects/punim0264/ywatanabe/.scitex"
+  ci-box:
+    kind: workstation
+    ssh_alias: ci-box
+    scitex_root: "~/.scitex"
     runner_labels:
-      - [self-hosted, Linux, X64, spartan-cpu]
-      - [self-hosted, Linux, X64, spartan-cpu, scitex-ci]
+      - [self-hosted, Linux, X64, ci-box-cpu]
+      - [self-hosted, Linux, X64, ci-box-cpu, scitex-ci]
 """
 
 _REGISTRY_NO_RUNNERS = """\
@@ -50,7 +50,7 @@ _FLEET_IDIOM = (
 
 @pytest.fixture
 def registry(tmp_path) -> Path:
-    """A real hosts.yaml recording spartan's two live runner label sets."""
+    """A real hosts.yaml recording the two runner label sets."""
     path = tmp_path / "hosts.yaml"
     path.write_text(_REGISTRY)
     return path
@@ -88,7 +88,7 @@ def _run(
 def test_registered_list_destination_is_clean(tmp_path, registry):
     # Arrange
     repo = _repo_with_workflow(
-        tmp_path, _workflow("[self-hosted, Linux, X64, spartan-cpu]")
+        tmp_path, _workflow("[self-hosted, Linux, X64, ci-box-cpu]")
     )
     # Act
     found = _run(repo, registry)
@@ -244,7 +244,7 @@ def test_labels_split_across_two_runners_is_flagged(tmp_path, registry):
     # Arrange — `sapphire` is on neither runner; a flat per-machine union
     # would wrongly pass this.
     repo = _repo_with_workflow(
-        tmp_path, _workflow("[self-hosted, spartan-cpu, sapphire]")
+        tmp_path, _workflow("[self-hosted, ci-box-cpu, sapphire]")
     )
     # Act
     found = _run(repo, registry)
@@ -372,7 +372,7 @@ def test_unparseable_workflow_is_flagged(tmp_path, registry):
 
 def test_empty_user_registry_falls_back_to_shipped_seed_floor(tmp_path):
     # Arrange — user registry records a host but no runners; the fleet
-    # idiom's destination is served by the SHIPPED seed's spartan runner.
+    # idiom's destination is served by the SHIPPED seed.
     registry_path = tmp_path / "hosts.yaml"
     registry_path.write_text(_REGISTRY_NO_RUNNERS)
     repo = _repo_with_workflow(

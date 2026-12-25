@@ -25,6 +25,11 @@ class CardConfig:
     blocker: str
     created_by: str
     assignee: str
+    #: Repository -> agent that owns it. ``assignee`` takes the rest.
+    owners: Mapping[str, str] = field(default_factory=dict)
+
+    def owner_of(self, repo: str) -> str:
+        return self.owners.get(repo, self.assignee)
 
 
 @dataclass(frozen=True)
@@ -60,7 +65,10 @@ def build_config(data: Mapping[str, Any]) -> AuditConfig:
     return AuditConfig(
         org=str(data["org"]),
         threshold_hours=float(data["threshold_hours"]),
-        card=CardConfig(**{k: str(v) for k, v in data["card"].items()}),
+        card=CardConfig(
+            **{k: str(v) for k, v in data["card"].items() if k != "owners"},
+            owners={k: str(v) for k, v in (data["card"].get("owners") or {}).items()},
+        ),
         notify=NotifyConfig(
             profile=str(data["notify"]["profile"]),
             dedupe_window_hours=float(data["notify"]["dedupe_window_hours"]),

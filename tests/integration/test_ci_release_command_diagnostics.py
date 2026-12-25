@@ -23,7 +23,7 @@ def test_real_timeout_keeps_deadline_and_actual_git_trace(tmp_path):
     observed = None
     # Act
     try:
-        run_release_command(command, root, environment, check=True)
+        run_release_command(command, root, environment, check=True, timeout=5)
     except subprocess.TimeoutExpired as error:
         note = next(note for note in error.__notes__ if note.startswith(_NOTE_PREFIX))
         evidence = json.loads(note[len(_NOTE_PREFIX):])
@@ -40,6 +40,15 @@ def test_real_timeout_keeps_deadline_and_actual_git_trace(tmp_path):
                         for row in evidence["owned_child_observation"]["samples"]))
     # Assert
     assert observed == (5, command, 5, True, True, True, True)
+
+
+def test_default_limit_outlasts_a_short_stall_of_the_host(tmp_path):
+    # Arrange
+    command = [sys.executable, "-I", "-S", "-B", "-c", "import time; time.sleep(6)"]
+    # Act
+    result = run_release_command(command, tmp_path, {}, check=False)
+    # Assert
+    assert result.returncode == 0
 
 
 def test_diagnostic_reads_are_bounded_and_missing_data_is_explicit(tmp_path):
@@ -88,7 +97,9 @@ def test_live_timeout_evidence_excludes_existing_child_and_private_inputs(tmp_pa
     # Act
     try:
         try:
-            run_release_command(command, tmp_path, environment, check=True)
+            run_release_command(
+                command, tmp_path, environment, check=True, timeout=5
+            )
         except subprocess.TimeoutExpired as error:
             note = next(n for n in error.__notes__ if n.startswith(_NOTE_PREFIX))
             evidence = json.loads(note[len(_NOTE_PREFIX):])

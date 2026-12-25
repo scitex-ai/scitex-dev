@@ -19,7 +19,9 @@ def install_provider(
 ):
     """Merge one provider's bindings; preserve unrelated settings and hooks."""
     path = Path(config_path).expanduser().resolve()
-    rules = [r for r in discover_hooks() if r.provider == provider]
+    rules = [
+        r for r in discover_hooks() if r.provider == provider and not r.runs_elsewhere
+    ]
     if not rules or any(not r.check for r in rules):
         raise ValueError(f"Provider {provider!r} must expose executable check bindings")
     command = shlex.join(
@@ -42,6 +44,11 @@ def install_provider(
         raise ValueError("harness must be claude or hermes")
     if not isinstance(config, dict):
         raise ValueError("Native hook configuration must be a mapping")
+    if config.get("disableAllHooks"):
+        raise ValueError(
+            "disableAllHooks is set, so the client runs no hook; "
+            "nothing was installed. Remove that setting first."
+        )
     hooks = config.setdefault("hooks", {})
     if not isinstance(hooks, dict):
         raise ValueError("Native hooks must be a mapping")

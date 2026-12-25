@@ -138,6 +138,7 @@ def _audit_one(
     )
     from ._dev_group import check_dev_command_group
     from ._gui_group import check_gui_command_group
+    from ._mcp_group import check_mcp_command_group
     from ._std_rules import (
         check_deprecated_alias_metadata,
         check_verb_exception_comments,
@@ -210,6 +211,8 @@ def _audit_one(
     check_gui_command_group(cmd, package, out)
     # §13 — self-maintenance commands must nest under a `dev` group.
     check_dev_command_group(cmd, package, out)
+    # §14 — the `mcp` group has `install`.
+    check_mcp_command_group(cmd, package, out)
     if snapshot.issues:
         return (
             "not-auditable: public command discovery incomplete "

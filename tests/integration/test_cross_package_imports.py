@@ -43,7 +43,6 @@ import pytest
 # ===== AUTO-GENERATED: cross-package imports =====
 CROSS_PACKAGE_IMPORTS = [
     'scitex',
-    'scitex._mcp_tools',
     'scitex_cards',
     'scitex_cards._paths',
     'scitex_cards._store',

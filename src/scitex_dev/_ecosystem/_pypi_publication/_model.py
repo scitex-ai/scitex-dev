@@ -10,7 +10,7 @@ exhaustively without fakes for anything but data.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 
 from packaging.version import InvalidVersion, Version
@@ -19,6 +19,8 @@ from packaging.version import InvalidVersion, Version
 UNPUBLISHED = "tagged-not-published"
 #: Tagged, absent from PyPI, but younger than the threshold (release in flight).
 PENDING = "tagged-pending"
+#: The default branch carries a newer version than any tag, for longer than the threshold.
+UNTAGGED = "version-not-tagged"
 OK = "ok"
 #: pyproject present, but PyPI has no such project (info, never an alert).
 NO_PYPI = "no-pypi"
@@ -27,7 +29,7 @@ NO_PYPROJECT = "no-pyproject"
 SKIPPED = "skipped"
 ERROR = "error"
 
-CLASSES = (UNPUBLISHED, PENDING, OK, NO_PYPI, NO_TAG, NO_PYPROJECT, SKIPPED, ERROR)
+CLASSES = (UNPUBLISHED, UNTAGGED, PENDING, OK, NO_PYPI, NO_TAG, NO_PYPROJECT, SKIPPED, ERROR)
 
 
 @dataclass(frozen=True)
@@ -55,7 +57,7 @@ class RepoResult:
 
     @property
     def is_alert(self) -> bool:
-        return self.klass == UNPUBLISHED
+        return self.klass in (UNPUBLISHED, UNTAGGED)
 
     def to_dict(self) -> dict:
         out = asdict(self)
@@ -94,6 +96,28 @@ def select_latest_version(versions: Iterable[str]) -> str | None:
         except InvalidVersion:
             continue
     return max(parsed)[1] if parsed else None
+
+
+def classify_untagged(
+    result: RepoResult, version: str, since: datetime, now: datetime, threshold_hours: float
+) -> RepoResult:
+    """Turn a published repository into a finding when its next release never started."""
+    tag = f"v{version}"
+    newest, waiting = parse_tag_version(result.tag or ""), parse_tag_version(tag)
+    age_hours = round((now - since).total_seconds() / 3600.0, 1)
+    if waiting is None or (newest and waiting <= newest) or age_hours <= threshold_hours:
+        return result
+    return replace(
+        result,
+        klass=UNTAGGED,
+        tag=tag,
+        tag_date=since.isoformat(),
+        age_hours=age_hours,
+        detail=(
+            f"version {version} is on the default branch for {age_hours:g}h without a tag "
+            f"(newest tag {result.tag}): the release never started"
+        ),
+    )
 
 
 def classify_release(

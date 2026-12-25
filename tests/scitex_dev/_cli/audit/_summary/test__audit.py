@@ -1629,3 +1629,44 @@ def test_line_or_above_interactive_ok_rejects_non_comment_above():
     result = _line_or_above_has_interactive_ok(lines, 3)
     # Assert
     assert result is False
+
+
+# --------------------------------------------------------------------------- #
+# §6b — configuration files in the root help                                   #
+# --------------------------------------------------------------------------- #
+
+
+def _rules_of_config_help(help_text):
+    import click
+
+    from scitex_dev._cli.audit._summary._audit import _check_config_help
+
+    found = []
+    _check_config_help(click.Group("scitex-demo", help=help_text), "scitex-demo", found)
+    return [violation.rule for violation in found]
+
+
+@pytest.mark.parametrize(
+    "help_text",
+    [
+        "Demo. It reads no configuration file.",
+        "Demo. It Reads no\nconfiguration file.",
+        "Demo. Settings: ~/.scitex/demo/config.yaml",
+        "Demo. Settings: $SCITEX_DEMO_CONFIG",
+    ],
+)
+def test_config_help_accepts_a_path_or_the_statement_that_there_is_none(help_text):
+    # Arrange
+    # Act
+    rules = _rules_of_config_help(help_text)
+    # Assert
+    assert rules == []
+
+
+@pytest.mark.parametrize("help_text", ["Demo.", "Demo. It reads a configuration file."])
+def test_config_help_reports_help_that_leaves_the_question_open(help_text):
+    # Arrange
+    # Act
+    rules = _rules_of_config_help(help_text)
+    # Assert
+    assert rules == ["§6b"]

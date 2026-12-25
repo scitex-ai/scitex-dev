@@ -4,6 +4,9 @@ Public re-exports:
 
 - `audit_all_for_package` — assert `audit-all <pkg>` exits 0.
 - `classify_audit_outcome` — grade a run PASS / FAIL / UNKNOWN.
+- `imports_that_are_gone` — list imports of sister packages and of the
+  package's own modules that no longer resolve, also those inside a
+  function or a `try`.
 
 `classify_audit_outcome` is public because "the audit could not run" is a
 verdict other tooling needs to be able to ASK FOR, not a private detail of
@@ -37,6 +40,7 @@ from ._import_vantage import (
     make_pytest_configure,
     resolve_package_path,
 )
+from ._imports_that_are_gone import GoneImportsReport, imports_that_are_gone
 
 __all__ = [
     "DEFAULT_ENV_VAR",
@@ -44,12 +48,14 @@ __all__ = [
     "VERDICT_PASS",
     "VERDICT_UNKNOWN",
     "ForeignImportError",
+    "GoneImportsReport",
     "PackageNotImportableError",
     "assert_imports_tree_under_test",
     "assert_path_inside_tree",
     "audit_all_for_package",
     "classify_audit_outcome",
     "could_not_run_evidence",
+    "imports_that_are_gone",
     "make_pytest_configure",
     "resolve_package_path",
 ]

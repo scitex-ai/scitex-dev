@@ -12,32 +12,34 @@ and learn the surface.
 
 ## 1. `scitex-dev doctor`
 
-Diagnose the local environment — Python version, installed scitex packages,
-relevant environment variables, optional services (orochi/MCP).
+Diagnose the local environment — Python version, virtual environment, installed
+scitex packages and their PyPI versions, environment variables, the MCP server
+and the agent container.
 
 ```bash
 scitex-dev doctor
 ```
 
 Use this as the first thing you run on a new machine, after a `pip` upgrade,
-or when something behaves oddly. The output flags `ok` / `warn` / `fail`
+or when something behaves oddly. The output flags `ok` / `fail` / `skip`
 per probe and is safe to share when reporting issues.
 
 ## 2. `scitex-dev ecosystem list`
 
-List every scitex package the ecosystem registry knows about, with installed
-version, latest published version on PyPI, and a green/red drift indicator.
+List every scitex package the ecosystem registry knows about, with its GitHub
+repository. `--versions` adds the versions.
 
 ```bash
 scitex-dev ecosystem list
-scitex-dev ecosystem list --json   # machine-readable
+scitex-dev ecosystem list --versions   # with versions
+scitex-dev ecosystem list --json       # machine-readable
 ```
 
 This is the entry point for ecosystem-wide work. From here you can:
 
 - `scitex-dev ecosystem validate-versions --dry-run` — preview version drift fixes
 - `scitex-dev ecosystem audit-skills` — audit `_skills/` directories across packages
-- `scitex-dev ecosystem sync-local` — refresh editable installs
+- `scitex-dev ecosystem install` — preview editable installs (`--yes` installs)
 
 ## Next steps
 

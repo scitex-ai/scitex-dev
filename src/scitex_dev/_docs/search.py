@@ -289,6 +289,9 @@ def _search_docs(
             manifest = get_docs(package=pkg_name)
         except LookupError:
             continue
+        except ImportError as error:
+            logger.error("Docs of %s not searched, it is broken: %s", pkg_name, error)
+            continue
         if not isinstance(manifest, dict):
             continue
 
@@ -333,7 +336,10 @@ def _search_api(
             continue
         try:
             info = introspect_package(module_name)
-        except Exception:
+        except Exception as error:
+            logger.error(
+                "API of %s not searched: %s: %s", pkg_name, type(error).__name__, error
+            )
             continue
         if info is None:
             continue

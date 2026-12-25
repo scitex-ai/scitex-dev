@@ -9,6 +9,7 @@ the state machine deterministically without spawning real processes.
 from __future__ import annotations
 
 import dataclasses
+import os
 from pathlib import Path
 
 import pytest
@@ -203,7 +204,18 @@ def test_child_start_without_venv_keeps_cwd_none(tmp_path):
     assert c._proc.kwargs["cwd"] is None  # type: ignore[union-attr]
 
 
-def test_child_start_without_venv_omits_virtual_env(tmp_path):
+@pytest.fixture
+def no_ambient_virtual_env():
+    """The shell that runs the tests may itself have an active venv."""
+    saved = os.environ.pop("VIRTUAL_ENV", None)
+    try:
+        yield
+    finally:
+        if saved is not None:
+            os.environ["VIRTUAL_ENV"] = saved
+
+
+def test_child_start_without_venv_omits_virtual_env(tmp_path, no_ambient_virtual_env):
     # Arrange — regression: a JobSpec with no venv gets no VIRTUAL_ENV
     # overlay (historical behavior: plain os.environ.copy()).
     c = _make_child(log_dir=tmp_path)

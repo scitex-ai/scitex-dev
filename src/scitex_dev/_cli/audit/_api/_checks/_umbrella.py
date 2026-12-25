@@ -14,6 +14,34 @@ from pathlib import Path
 from ._model import Violation
 
 
+_NOT_PACKAGE_CODE = frozenset(
+    {
+        "__pycache__",
+        "build",
+        "dist",
+        ".tox",
+        "site-packages",
+        # Tutorial/demo subpackages — `import scitex` is the canonical
+        # end-user idiom, not a library-cost concern.
+        "examples",
+        "docs",
+    }
+)
+
+
+def is_user_code_or_build(path: Path) -> bool:
+    """Whether ``path`` is an example, a demo or a build product.
+
+    Filename pattern for in-tree demos: e.g. scitex-stats's
+    tests/categorical/_demo_chi2.py. Same exemption as `examples/` — these
+    are runnable demonstrations of the API surface, not library code that
+    consumers import.
+    """
+    return not _NOT_PACKAGE_CODE.isdisjoint(path.parts) or path.name.startswith(
+        ("_demo_", "demo_")
+    )
+
+
 def _audit_umbrella_imports(
     init_path: Path, distribution: str, import_name: str
 ) -> list[Violation]:
@@ -115,27 +143,7 @@ def _audit_umbrella_imports(
                 _scan_module_level(children, py_file)
 
     for py_file in sorted(pkg_root.rglob("*.py")):
-        parts = py_file.parts
-        if any(
-            seg in parts
-            for seg in (
-                "__pycache__",
-                "build",
-                "dist",
-                ".tox",
-                "site-packages",
-                # Tutorial/demo subpackages — `import scitex` is the
-                # canonical end-user idiom, not a library-cost concern.
-                "examples",
-                "docs",
-            )
-        ):
-            continue
-        # Filename pattern for in-tree demos (e.g. scitex-stats's
-        # tests/categorical/_demo_chi2.py). Same exemption as `examples/`
-        # — these are runnable demonstrations of the API surface, not
-        # library code that consumers import.
-        if py_file.name.startswith("_demo_") or py_file.name.startswith("demo_"):
+        if is_user_code_or_build(py_file):
             continue
         try:
             text = py_file.read_text(encoding="utf-8")
@@ -150,4 +158,4 @@ def _audit_umbrella_imports(
     return out
 
 
-__all__ = ["_audit_umbrella_imports"]
+__all__ = ["_audit_umbrella_imports", "is_user_code_or_build"]

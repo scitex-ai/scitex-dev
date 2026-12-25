@@ -143,6 +143,7 @@ ECOSYSTEM_PART_1 = {
         "github_repo": "scitex-ai/scitex-ui",
         "import_name": "scitex_ui",
         "category": "library",
+        "superseded_by": "scitex-sdk",
     },
     "scitex-app": {
         "local_path": "~/proj/scitex-app",
@@ -150,6 +151,7 @@ ECOSYSTEM_PART_1 = {
         "github_repo": "scitex-ai/scitex-app",
         "import_name": "scitex_app",
         "category": "library",
+        "superseded_by": "scitex-sdk",
     },
     "scitex-audio": {
         "local_path": "~/proj/scitex-audio",

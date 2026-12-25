@@ -154,14 +154,13 @@ scitex-dev ecosystem list --versions
 scitex-dev ecosystem list --json
 
 # Sync
-scitex-dev ecosystem sync              # dry-run (preview)
-scitex-dev ecosystem sync --confirm   # execute (not available via click; use Python API)
-scitex-dev ecosystem sync-local       # pip install -e . locally
+scitex-dev ecosystem sync              # preview: fast-forward develop everywhere
+scitex-dev ecosystem sync --yes        # execute
+scitex-dev ecosystem install           # preview: pip install -e every package
+scitex-dev ecosystem install --yes     # execute; Python: sync_local()
 
-# Pull and commit
-scitex-dev ecosystem pull             # git pull locally
-scitex-dev ecosystem commit           # commit on remote hosts
-scitex-dev ecosystem diff             # show remote diffs
+# Pull (work on remote hosts is Python only: sync_host, remote_diff, remote_commit)
+scitex-dev ecosystem pull              # preview; --yes runs git pull --rebase
 
 # Fix mismatches
 scitex-dev ecosystem validate-versions --dry-run

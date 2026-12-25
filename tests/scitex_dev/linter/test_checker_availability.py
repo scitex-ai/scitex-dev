@@ -14,7 +14,7 @@ def checker(tmp_path):
     )
 
 
-@pytest.mark.parametrize("owner", ["scitex", "figrecipe"])
+@pytest.mark.parametrize("owner", ["scitex", "scitex_session", "figrecipe"])
 def test_required_rule_emission_agrees_with_detected_package_value(checker, owner):
     # Arrange: use the detector's real snapshot, without changing it.
     rule = Rule(id="STX-GATE-PROBE", severity="warning", category="test",
@@ -24,6 +24,17 @@ def test_required_rule_emission_agrees_with_detected_package_value(checker, owne
     checker._add(rule, 1, 0, "pass")
     # Assert
     assert tuple(issue.rule.id for issue in checker.issues) == expected
+
+
+def test_session_rules_are_available_with_either_package(checker):
+    # Arrange
+    from importlib.util import find_spec
+
+    installed = any(find_spec(name) for name in ("scitex", "scitex_session"))
+    # Act
+    available = checker._available["scitex_session"]
+    # Assert
+    assert available is installed
 
 
 def test_unknown_required_package_does_not_emit_a_rule(checker):
@@ -74,19 +85,18 @@ def test_observer_preserves_public_issues_and_profiler(observe_lint):
             "PS-220" in {issue.rule.id for issue in observed}) == (True, True, True)
 
 
-def test_real_session_request_is_filtered_by_real_availability(observe_lint):
+def test_real_session_request_is_filtered_by_real_availability(observe_lint, is_emitted):
     # Arrange
-    from scitex_dev.linter._packages import detect
-
     source = chr(10).join([
         "import scitex as stx", "@stx.session", "def main():", "    return 0", ""
     ])
     # Act
     requests, emitted = observe_lint(source, config=LinterConfig())
-    requested = tuple(rule.id for rule in requests if rule.id == "STX-S006")
+    s006 = [rule for rule in requests if rule.id == "STX-S006"]
+    requested = tuple(rule.id for rule in s006)
     reported = tuple(issue.rule.id for issue in emitted
                      if issue.rule.id == "STX-S006")
     # Assert
     assert (requested, reported) == (
-        ("STX-S006",), ("STX-S006",) * int(detect()["scitex"])
+        ("STX-S006",), ("STX-S006",) * is_emitted(s006[0])
     )

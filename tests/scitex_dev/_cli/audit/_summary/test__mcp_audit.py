@@ -7,7 +7,6 @@ import pytest
 
 from scitex_dev._cli.audit._summary._audit import Violation
 from scitex_dev._cli.audit._summary._mcp_audit import (
-    _check_bridge_pattern,
     _check_skills_pair,
     _check_tool_naming,
     _import_name,
@@ -239,132 +238,178 @@ class TestSkillsPair:
         assert "skills_get" in out[0].message
 
 
-class TestBridgePattern:
-    def test_no_bridge_no_violation(self):
-        # Arrange
-        # Act
-        # Assert
-        out: list[Violation] = []
-        _check_bridge_pattern("scitex-bogus", out, read_bridge_source=lambda pkg: None)
-        assert out == []
+#: Audit an installed package next to an umbrella that registers nothing.
+AUDIT_IN_A_PROCESS = (
+    "from scitex_dev._cli.audit._summary._mcp_audit import _audit_one_mcp\n"
+    "found = []\n"
+    "_audit_one_mcp('scitex-discovery-fixture', not_checked=found)\n"
+    "print(found)\n"
+)
 
-    def test_safe_mount_bridge_clean(self):
-        # Arrange
-        # Act
-        # Assert
-        src = (
-            "from ._compat import safe_mount\n"
-            "def register_cloud_tools(mcp):\n"
-            "    safe_mount(mcp, sub_mcp, namespace='cloud')\n"
-        )
-        out: list[Violation] = []
-        _check_bridge_pattern("scitex-cloud", out, read_bridge_source=lambda pkg: src)
-        assert out == []
 
-    def test_hand_wrap_flagged_len_out_1(self):
-        # Arrange
-        # Act
-        # Assert
-        src = "@mcp.tool()\nasync def audio_speak(text: str) -> str:\n    pass\n"
-        # `resolve_mcp_server` injection: force a non-None so §1 enforcement
-        # is active regardless of which peer standalones are installed.
-        out: list[Violation] = []
-        _check_bridge_pattern(
-            "scitex-audio",
-            out,
-            read_bridge_source=lambda pkg: src,
-            resolve_mcp_server=lambda pkg: object(),
-        )
-        assert len(out) == 1
+class TestPartsThatWereNotChecked:
+    """The audit says so when it could not look."""
 
-    def test_hand_wrap_flagged_out_0_rule_1u_for_a_non_owner(self):
-        """`scitex-audio` does not ship the bridge, so it gets the §1u sibling."""
+    def test_an_umbrella_that_cannot_be_read_is_named(self, tmp_path):
         # Arrange
-        src = "@mcp.tool()\nasync def audio_speak(text: str) -> str:\n    pass\n"
-        # `resolve_mcp_server` injection: force a non-None so §1 enforcement
-        # is active regardless of which peer standalones are installed.
-        out: list[Violation] = []
+        import subprocess
+        import sys
+
+        files = {
+            "scitex/__init__.py": "",
+            "scitex_discovery_fixture/__init__.py": "",
+            "scitex_discovery_fixture/_mcp_server.py": (
+                "from fastmcp import FastMCP\nmcp = FastMCP('fixture')\n"
+            ),
+        }
+        for name, content in files.items():
+            (tmp_path / name).parent.mkdir(exist_ok=True)
+            (tmp_path / name).write_text(content)
         # Act
-        _check_bridge_pattern(
-            "scitex-audio",
-            out,
-            read_bridge_source=lambda pkg: src,
-            resolve_mcp_server=lambda pkg: object(),
+        result = subprocess.run(
+            [sys.executable, "-c", AUDIT_IN_A_PROCESS],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=60,
         )
         # Assert
-        assert out[0].rule == "§1u"
+        assert "§1 mount by the umbrella: the installed `scitex` has no" in (
+            result.stdout
+        ), result.stderr
 
-    def test_hand_wrap_flagged_hand_wrap_in_out_0_message(self):
+    def test_a_missing_sdk_is_named(self):
+        # Arrange
+        from scitex_dev._cli.audit._summary._mcp_bridge import missing_sdk
+
+        # Act
+        reason = missing_sdk("an_sdk_that_is_not_installed")
+        # Assert
+        assert "`an_sdk_that_is_not_installed` is not installed here" in reason
+
+    def test_the_json_record_has_the_parts_not_checked(self, capfd):
+        # Arrange
+        import json
+
+        from scitex_dev._cli.audit._summary._mcp_audit import run_audit_mcp
+
+        # Act
+        run_audit_mcp("scitex-dev", output_json=True)
+        # Assert
+        assert "not_checked" in json.loads(capfd.readouterr().out)["results"][0]
+
+
+@pytest.fixture(scope="module")
+def audited():
+    from scitex_dev._cli.audit._summary._mcp_audit import _audit_one_mcp
+
+    return _audit_one_mcp("scitex-dev")
+
+
+class TestTheServerOfScitexDevItself:
+    """It is in `_mcp._server`, where the audit looks since 2026-12-25."""
+
+    def test_the_server_is_found(self, audited):
         # Arrange
         # Act
+        status, _ = audited
         # Assert
-        src = "@mcp.tool()\nasync def audio_speak(text: str) -> str:\n    pass\n"
-        # `resolve_mcp_server` injection: force a non-None so §1 enforcement
-        # is active regardless of which peer standalones are installed.
-        out: list[Violation] = []
-        _check_bridge_pattern(
-            "scitex-audio",
-            out,
-            read_bridge_source=lambda pkg: src,
-            resolve_mcp_server=lambda pkg: object(),
-        )
-        assert "hand-wrap" in out[0].message
+        assert status != "no-mcp-server"
 
-    def test_direct_mount_flagged_len_out_1(self):
-        """`mcp.mount(...)` without `safe_mount` is now drift (§1)."""
+    def test_no_finding_is_an_error(self, audited):
         # Arrange
-        # Act
-        # Assert
-        src = (
-            "def register_io_tools(mcp):\n"
-            "    from scitex_io._mcp.server import mcp as io_mcp\n"
-            "    mcp.mount(io_mcp)\n"
-        )
-        out: list[Violation] = []
-        _check_bridge_pattern("scitex-io", out, read_bridge_source=lambda pkg: src)
-        assert len(out) == 1
+        from scitex_dev._cli.audit._summary._severity import severity_of
 
-    def test_direct_mount_flagged_out_0_rule_1u_for_a_non_owner(self):
-        """The io bridge ships in the umbrella, so io's run gets §1u, not §1."""
-        # Arrange
-        src = (
-            "def register_io_tools(mcp):\n"
-            "    from scitex_io._mcp.server import mcp as io_mcp\n"
-            "    mcp.mount(io_mcp)\n"
-        )
-        out: list[Violation] = []
         # Act
-        _check_bridge_pattern("scitex-io", out, read_bridge_source=lambda pkg: src)
+        errors = [v for v in audited[1] if severity_of(v) == "error"]
         # Assert
-        assert out[0].rule == "§1u"
+        assert errors == []
 
-    def test_direct_mount_flagged_direct_mcp_mount_in_out_0_message(self):
-        """`mcp.mount(...)` without `safe_mount` is now drift (§1)."""
+    def test_a_parity_finding_says_what_to_do_and_when_it_is_done(self, audited):
         # Arrange
+        parity = [v.message for v in audited[1] if v.rule == "§6w"]
         # Act
+        complete = [
+            "To do: " in text and "Done when `scitex-dev ecosystem" in text
+            for text in parity
+        ]
         # Assert
-        src = (
-            "def register_io_tools(mcp):\n"
-            "    from scitex_io._mcp.server import mcp as io_mcp\n"
-            "    mcp.mount(io_mcp)\n"
-        )
-        out: list[Violation] = []
-        _check_bridge_pattern("scitex-io", out, read_bridge_source=lambda pkg: src)
-        assert "direct `mcp.mount" in out[0].message
+        assert complete == [True, True]
 
-    def test_direct_mount_flagged_safe_mount_in_out_0_message(self):
-        """`mcp.mount(...)` without `safe_mount` is now drift (§1)."""
+
+class TestAServerInARecentPlace:
+    """Errors become warnings there, and only there."""
+
+    @pytest.fixture
+    def run(self, tmp_path):
+        import subprocess
+        import sys
+
+        def audit(module: str) -> str:
+            package = tmp_path / "scitex_recent_fixture"
+            package.mkdir()
+            (package / "__init__.py").write_text("")
+            (package / f"{module}.py").write_text(
+                "from fastmcp import FastMCP\nmcp = FastMCP('fixture')\n"
+            )
+            done = subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    "from scitex_dev._cli.audit._summary._mcp_audit import "
+                    "_audit_one_mcp as audit\n"
+                    "found = audit('scitex-recent-fixture')[1]\n"
+                    "print(sorted({v.rule for v in found} - {'§1u'}))\n",
+                ],
+                cwd=tmp_path,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            return done.stdout.strip() or done.stderr
+
+        return audit
+
+    def test_missing_skill_tools_are_a_warning(self, run):
         # Arrange
+        module = "_server"
         # Act
+        rules = run(module)
         # Assert
-        src = (
-            "def register_io_tools(mcp):\n"
-            "    from scitex_io._mcp.server import mcp as io_mcp\n"
-            "    mcp.mount(io_mcp)\n"
+        assert rules == "['§5w']"
+
+    def test_missing_skill_tools_stay_an_error_in_the_first_places(self, run):
+        # Arrange
+        module = "_mcp_server"
+        # Act
+        rules = run(module)
+        # Assert
+        assert rules == "['§5']"
+
+
+class TestRequiredMcpSubcommands:
+    def test_the_audit_asks_for_install_not_for_its_retired_name(self):
+        # Arrange
+        from scitex_dev._cli.audit._summary._mcp_audit import (
+            REQUIRED_MCP_SUBCOMMANDS as names,
         )
-        out: list[Violation] = []
-        _check_bridge_pattern("scitex-io", out, read_bridge_source=lambda pkg: src)
-        assert "safe_mount" in out[0].message
+
+        # Act
+        found = ("install" in names, "show-installation" in names)
+        # Assert
+        assert found == (True, False)
+
+    def test_scitex_dev_itself_has_every_required_subcommand(self):
+        # Arrange
+        from scitex_dev._cli import main
+        from scitex_dev._cli.audit._summary._mcp_audit import REQUIRED_MCP_SUBCOMMANDS
+
+        # Act
+        commands = main.commands["mcp"].commands
+        # Assert
+        assert [
+            n for n in REQUIRED_MCP_SUBCOMMANDS if n not in commands or commands[n].hidden
+        ] == []
 
 
 class TestListTools:
@@ -404,96 +449,3 @@ class TestListTools:
         names = [getattr(t, "name", "") for t in _list_tools(self._server())]
         # Assert
         assert "cloud_repo_clone" in names
-
-
-class TestReadBridgeSourceNamespacePackage:
-    """Regression for the namespace-package `__file__=None` TypeError that
-    used to crash `test_audit_all_clean` ecosystem-wide and force admin-merge
-    on every scitex-* PR.
-
-    Previously: `Path(getattr(bridge_pkg, "__file__", "")).parent`. When
-    the attribute *exists* and is None (namespace package), `getattr`'s
-    default `""` does NOT fire, so `Path(None)` raised TypeError instead
-    of "no concrete bridge file". No-mock regression — uses a real
-    SimpleNamespace as the injected bridge package.
-    """
-
-    def test_namespace_pkg_with_none_file_returns_none_not_raises(self):
-        # Arrange
-        import types
-        from scitex_dev._cli.audit._summary._mcp_audit import _read_bridge_source
-
-        fake_namespace_pkg = types.SimpleNamespace(__file__=None)
-
-        # Act
-        result = _read_bridge_source(
-            "scitex-anything", import_bridge_pkg=lambda: fake_namespace_pkg
-        )
-
-        # Assert
-        assert result is None  # MUST NOT raise TypeError
-
-    def test_missing_file_attr_also_returns_none(self):
-        # Arrange — also defensively covers the "attribute absent" case
-        # (which the original getattr default would have handled).
-        import types
-        from scitex_dev._cli.audit._summary._mcp_audit import _read_bridge_source
-
-        fake_pkg_no_file = types.SimpleNamespace()  # no __file__ attr at all
-
-        # Act
-        result = _read_bridge_source(
-            "scitex-anything", import_bridge_pkg=lambda: fake_pkg_no_file
-        )
-
-        # Assert
-        assert result is None
-
-    def test_import_failure_returns_none(self):
-        # Arrange — the existing "bridge pkg can't be imported" path
-        # still returns None (not crash) when the importer raises.
-        from scitex_dev._cli.audit._summary._mcp_audit import _read_bridge_source
-
-        def _raises_on_import():
-            raise ImportError("synthetic — bridge unavailable")
-
-        # Act
-        result = _read_bridge_source(
-            "scitex-anything", import_bridge_pkg=_raises_on_import
-        )
-
-        # Assert
-        assert result is None
-
-    def test_check_bridge_pattern_swallows_namespace_pkg_via_default_reader(self):
-        # Arrange — end-to-end: with the *real* default reader, when the
-        # umbrella resolves as a namespace pkg the orchestrator must not
-        # crash. We can't easily install a namespace umbrella in CI, but
-        # we can prove the contract: `_check_bridge_pattern` reads via
-        # `_read_bridge_source` and treats None as "no bridge → no violation".
-        import types
-        from scitex_dev._cli.audit._summary._audit import Violation
-        from scitex_dev._cli.audit._summary._mcp_audit import (
-            _check_bridge_pattern,
-            _read_bridge_source,
-        )
-
-        fake_namespace_pkg = types.SimpleNamespace(__file__=None)
-
-        def _reader(package: str):
-            return _read_bridge_source(
-                package, import_bridge_pkg=lambda: fake_namespace_pkg
-            )
-
-        out: list[Violation] = []
-
-        # Act — must not raise TypeError
-        _check_bridge_pattern(
-            "scitex-anything",
-            out,
-            read_bridge_source=_reader,
-            resolve_mcp_server=lambda pkg: object(),
-        )
-
-        # Assert
-        assert out == []

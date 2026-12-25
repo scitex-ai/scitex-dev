@@ -356,13 +356,13 @@ def _spec():
     return next(j for j in provide_jobs() if j.name == JOB)
 
 
-def test_job_is_a_daily_timer():
+def test_job_is_a_timer_that_runs_every_quarter_of_an_hour():
     # Arrange
     spec = _spec()
     # Act
     cadence = (spec.kind, spec.on_unit_active_sec)
     # Assert
-    assert cadence == ("timer", "1d")
+    assert cadence == ("timer", "15min")
 
 
 def test_job_reads_its_host_environment_file():

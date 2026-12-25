@@ -65,6 +65,13 @@ def read_dist_name(pyproject_text: str) -> str | None:
     return str(name) if name else None
 
 
+def read_version(pyproject_text: str) -> str | None:
+    """``[project].version``, or None when it is absent or computed at build time."""
+    data = tomllib.loads(pyproject_text)
+    version = (data.get("project") or {}).get("version")
+    return str(version) if version else None
+
+
 class GhCliSource:
     """:class:`GitHubSource` over the authenticated ``gh`` CLI."""
 
