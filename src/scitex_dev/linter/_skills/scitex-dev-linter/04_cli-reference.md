@@ -68,4 +68,10 @@ scitex-dev linter format-files path/to/file.py
 scitex-dev linter mcp list-tools
 ```
 
+`format-files` writes a change only when the result compiles, differs in nothing but
+that change, and keeps every comment. It leaves a call with options alone
+(`pd.read_csv(path, sep=";")`, `fig.savefig(path, dpi=600)`), and one that does not
+show its file type. Each such place is printed as `Not fixed FILE:LINE: reason`, and
+listed as `not_fixed` with `--json`.
+
 See `10_cli-reference.md` for prior detailed reference.

@@ -6,7 +6,8 @@ from pathlib import Path
 
 import scitex_logging as slogging
 
-from .fixer import fix_source
+from ._safe_edit import read_source
+from .fixer import fix_file
 
 log = slogging.getLogger(__name__)
 
@@ -46,11 +47,16 @@ def cmd_format(args) -> int:
 
     changed_count = 0
     for f in files:
-        original = f.read_text(encoding="utf-8")
-        fixed = fix_source(original, filepath=str(f), config=config)
-        if fixed != original:
+        notes: list = []
+        original = read_source(f)[0]
+        fixed, changed = fix_file(
+            str(f), write=not args.check, config=config, not_fixed=notes
+        )
+        for line, reason in notes:
+            log.warning(f"Not fixed {f}:{line}: {reason}")
+        if changed:
             changed_count += 1
-            if args.diff:
+            if args.diff and f.suffix != ".ipynb":
                 diff = difflib.unified_diff(
                     original.splitlines(keepends=True),
                     fixed.splitlines(keepends=True),
@@ -59,7 +65,6 @@ def cmd_format(args) -> int:
                 )
                 sys.stdout.writelines(diff)
             if not args.check:
-                f.write_text(fixed, encoding="utf-8")
                 console.info(f"Fixed {f}")
             else:
                 console.info(f"Would fix {f}")

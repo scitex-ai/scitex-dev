@@ -51,7 +51,9 @@ sync_local(packages=["scitex-io", "scitex-stats"], confirm=True)
 
 ## sync_host
 
-Sync packages to a remote SSH host (git stash, git pull, pip install -e .).
+Sync packages to a remote SSH host: set uncommitted edits aside, `git pull`,
+put exactly those edits back, `pip install -e .`. Other stash entries are never
+touched. A failed pull or a conflict is an `error` that says where the edits are.
 
 ```python
 from scitex_dev import sync_host
@@ -105,7 +107,8 @@ sync_tags(packages: 'list[str] | None' = None, confirm: 'bool' = False, config: 
 
 ## pull_local
 
-Pull latest from origin to local repos.
+Pull latest from origin to local repos. Uncommitted edits are set aside and put
+back; after a conflict the status is `stash_conflict` and `error` names the entry.
 
 ```python
 from scitex_dev import pull_local

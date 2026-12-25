@@ -80,7 +80,11 @@ def retire_cron_block(
         echo("cron: no managed block present (correct — cron is retired)")
         return 0
 
-    stripped = cb.strip_block(current)
+    try:
+        stripped = cb.strip_block(current)
+    except cb.DamagedBlockError as exc:
+        echo(f"cron: ERROR {exc}")
+        return 0
 
     removed = len(current.splitlines()) - len(stripped.splitlines())
     if not yes:

@@ -29,7 +29,9 @@ Files that already live OUTSIDE ``<pkg>/runtime/`` but belong there (known
 runtime filenames such as ``session.jsonl``, ``*.log``, ``*.pid``) are
 MOVED under ``<pkg>/runtime/`` with a symlink left at the old path, so
 running processes and tools keep working while history stays clean. The
-move set is reported, never silent.
+move set is reported, never silent. The journal files of a database
+(``*.db-wal``, ``*.db-shm``) stay beside their ``.db``; they are reported
+as ``database_journals_kept``.
 
 Fail-loud: missing ``git``, unresolvable home, or any git error raises.
 This function never falls back to "unmanaged but pretending".
@@ -39,7 +41,7 @@ from __future__ import annotations
 
 import os
 import subprocess
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from fnmatch import fnmatchcase
 from pathlib import Path
 
@@ -63,7 +65,12 @@ _RUNTIME_FILENAMES = frozenset(
 )
 
 #: Suffixes treated as runtime/large artefacts wherever they appear.
-_RUNTIME_SUFFIXES = (".log", ".pid", ".sock", ".sif", ".tar.gz", ".db-wal", ".db-shm")
+_RUNTIME_SUFFIXES = (".log", ".pid", ".sock", ".sif", ".tar.gz")
+
+#: Journal files of an SQLite database. The journal holds saved rows that are
+#: not in the ``.db`` yet, and SQLite looks for it only beside the ``.db``. So
+#: these are ignored by git and reported, but never moved.
+_DATABASE_JOURNAL_SUFFIXES = (".db-wal", ".db-shm")
 
 #: Marker lines delimiting the block this module owns inside .gitignore.
 _BLOCK_BEGIN = "# >>> scitex-dev: managed block (dotscitex_git) >>>"
@@ -180,6 +187,7 @@ def _migrate_runtime_files(
     *,
     extra_ignore: Iterable[str] = (),
     packages: Iterable[str] | None = None,
+    journals_kept: list[str] | None = None,
 ) -> list[str]:
     """Move stray runtime files under ``<pkg>/runtime/``, leaving symlinks.
 
@@ -190,6 +198,7 @@ def _migrate_runtime_files(
     ``.git``, or that are dirs/symlinks are never touched. An existing
     target is never clobbered. Returns the moved paths (``old -> new``).
     ``packages`` limits the moves to those package dirs; ``None`` means all.
+    ``journals_kept`` collects the database journals that were left in place.
 
     Fleet symlink migration (2026-10-06): the tree may contain symlinks to
     per-host live state outside the repo. A candidate reached through such
@@ -240,6 +249,10 @@ def _migrate_runtime_files(
             if "runtime" in child.relative_to(pkg).parts:
                 continue
             name = child.name
+            if name.endswith(_DATABASE_JOURNAL_SUFFIXES):
+                if journals_kept is not None:
+                    journals_kept.append(child.relative_to(root).as_posix())
+                continue
             is_runtime = name in _RUNTIME_FILENAMES or name.endswith(_RUNTIME_SUFFIXES)
             if not is_runtime:
                 continue
@@ -307,8 +320,12 @@ def ensure_dotscitex_managed_by_git(
         gitignore_changed = _merge_gitignore(
             root / ".gitignore", _managed_block(track_list, extra_ignore)
         )
+        journals_kept: list[str] = []
         moved = _migrate_runtime_files(
-            root, extra_ignore=extra_ignore, packages=migrate_packages
+            root,
+            extra_ignore=extra_ignore,
+            packages=migrate_packages,
+            journals_kept=journals_kept,
         )
 
         _run_git(root, "add", "-A")
@@ -335,6 +352,7 @@ def ensure_dotscitex_managed_by_git(
             "initialized": initialized,
             "gitignore_changed": gitignore_changed,
             "runtime_migrated": moved,
+            "database_journals_kept": journals_kept,
             "committed": committed,
             "head": head,
             "clean": not bool(_run_git(root, "status", "--porcelain")),

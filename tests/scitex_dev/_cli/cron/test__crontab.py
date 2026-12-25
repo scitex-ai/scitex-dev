@@ -44,15 +44,15 @@ def test_build_line_contains_schedule_command_and_marker():
     )
 
 
-def test_read_crontab_returns_empty_when_binary_missing():
-    # Arrange
+def test_read_crontab_raises_when_binary_missing():
+    # Arrange — its callers write afterwards; "" would mean "nothing to keep".
     def missing_binary(*args, **kwargs):
         raise FileNotFoundError("crontab")
 
     # Act
-    out = _crontab.read_crontab(runner=missing_binary)
     # Assert
-    assert out == ""
+    with pytest.raises(RuntimeError, match="not found on PATH"):
+        _crontab.read_crontab(runner=missing_binary)
 
 
 def test_build_line_rejects_newline_in_command():
@@ -319,7 +319,7 @@ def test_write_crontab_passes_dash_argv_to_runner():
     # Arrange
     captured: dict = {}
 
-    def fake_runner(args, *, input, **kwargs):
+    def fake_runner(args, *, input=None, **kwargs):
         captured["args"] = args
         captured["input"] = input
         return _FakeCompletedProcess(returncode=0)
@@ -334,7 +334,7 @@ def test_write_crontab_passes_content_via_input():
     # Arrange
     captured: dict = {}
 
-    def fake_runner(args, *, input, **kwargs):
+    def fake_runner(args, *, input=None, **kwargs):
         captured["args"] = args
         captured["input"] = input
         return _FakeCompletedProcess(returncode=0)

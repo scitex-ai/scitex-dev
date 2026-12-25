@@ -25,6 +25,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ._sync._hpc import rsync_command
+
 try:
     from scitex_config import PriorityConfig
 except ImportError:
@@ -45,23 +47,6 @@ except ImportError:
                 return type(env_val)
             return default
 
-
-_RSYNC_EXCLUDES = [
-    ".git",
-    "__pycache__",
-    "*.pyc",
-    ".eggs",
-    "*.egg-info",
-    "dist",
-    "build",
-    "docs/sphinx/_build",
-    ".tox",
-    ".mypy_cache",
-    ".pytest_cache",
-    "*_out",
-    "GITIGNORED",
-    ".pytest-hpc-output",
-]
 
 # HPC defaults (match figrecipe production settings)
 _HPC_DEFAULTS = {
@@ -240,7 +225,12 @@ def _check_ssh(host: str) -> bool:
 
 
 def sync_to_hpc(config: TestConfig) -> bool:
-    """Rsync project to HPC host.
+    """Rsync project to HPC host. Nothing on the host is lost.
+
+    The destination is usually the checkout people work in there. Files that
+    exist only on the host stay. A file of the host that differs from the one
+    here is kept below ``.pytest-hpc-output/replaced/<time>/`` before it is
+    replaced.
 
     Parameters
     ----------
@@ -255,12 +245,7 @@ def sync_to_hpc(config: TestConfig) -> bool:
     git_root, project = _get_project_info()
     hpc = _get_hpc_config(config)
 
-    cmd = ["rsync", "-az", "--delete"]
-    for exc in _RSYNC_EXCLUDES:
-        cmd.extend(["--exclude", exc])
-    cmd.append(f"{git_root}/")
-    cmd.append(f"{hpc['host']}:{hpc['remote_base']}/{project}/")
-
+    cmd = rsync_command(git_root, f"{hpc['host']}:{hpc['remote_base']}/{project}")
     result = subprocess.run(cmd)
     return result.returncode == 0
 

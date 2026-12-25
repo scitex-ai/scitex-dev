@@ -42,14 +42,14 @@ _PUBLIC_API = [
         "scitex_linter.fixer",
         "F",
         "fix_source",
-        "(source, filepath, config=None) -> str",
+        "(source, filepath, config=None, not_fixed=None) -> str",
         "Auto-fix lint issues in source string.",
     ),
     (
         "scitex_linter.fixer",
         "F",
         "fix_file",
-        "(filepath, write=True, config=None) -> tuple",
+        "(filepath, write=True, config=None, not_fixed=None) -> tuple",
         "Auto-fix lint issues in file.",
     ),
     (
