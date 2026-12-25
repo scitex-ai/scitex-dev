@@ -10,6 +10,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.76.0] - 2026-12-25
+
 ### Fixed
 
 - `ecosystem branch-hygiene --execute` and `ecosystem prune-merged --apply` no longer delete work
