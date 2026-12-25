@@ -40,12 +40,18 @@ import socket
 import subprocess
 from pathlib import Path
 
-from ._model import DEFAULT_MAX_AGE_HOURS, PROTECTED_EXACT, RepoResult, SweepOutcome
+from ._model import (
+    DEFAULT_MAX_AGE_HOURS,
+    PROTECTED_EXACT,
+    BranchVerdict,
+    RepoResult,
+    SweepOutcome,
+)
 from ._repo import sweep_repo
 
 #: How long one host's whole pass may take before the fan-out gives up.
 #: Generous because the biggest measured checkout set is 80 repositories
-#: and each one fetches; a timeout is reported as a skip, never retried.
+#: and each one fetches; a timeout is reported as an error, never retried.
 REMOTE_TIMEOUT_SEC = 1_800
 
 
@@ -171,13 +177,57 @@ def _host_results(alias: str, stdout: str, stderr: str) -> list[RepoResult]:
                 error=f"unreadable reply: {detail[-1] if detail else 'empty'}",
             )
         ]
+    if not isinstance(payload, dict) or "results" not in payload:
+        return [
+            RepoResult(
+                package=f"@{alias}", repo=alias, error="unreadable reply: no results"
+            )
+        ]
     rows: list[RepoResult] = []
-    for raw in payload.get("results", []):
+    for raw in payload["results"]:
         rows.append(
             RepoResult(
                 package=raw.get("package", ""),
                 repo=f"{alias}:{raw.get('repo', '')}",
                 error=raw.get("error", ""),
+                local=_failed(raw.get("local", [])),
+                remote=_failed(raw.get("remote", [])),
+                backup_restore=raw.get("backup_restore", ""),
+            )
+        )
+    return rows
+
+
+def _failed(verdicts: list[dict]) -> tuple[BranchVerdict, ...]:
+    """The deletions of a remote report that did not work."""
+    return tuple(
+        BranchVerdict(
+            name=raw.get("name", ""),
+            sha=raw.get("sha", ""),
+            drop=bool(raw.get("drop")),
+            reason=raw.get("reason", ""),
+            executed=bool(raw.get("executed")),
+            error=raw["error"],
+        )
+        for raw in verdicts
+        if raw.get("error")
+    )
+
+
+def host_rows(alias: str, code: int, stdout: str, stderr: str) -> list[RepoResult]:
+    """What one host's pass has to report: its errors and failed deletions.
+
+    A host that did not answer is an ERROR and not a skip. Nobody knows
+    what it did or did not delete, and a skip leaves the exit code at 0.
+    """
+    if code in (124, 127) or (code and not stdout.strip()):
+        why = (stderr or "").strip() or f"exit {code}"
+        return [RepoResult(package=f"@{alias}", repo=alias, error=f"not swept: {why}")]
+    rows = [r for r in _host_results(alias, stdout, stderr) if r.error or r.failures]
+    if code and not rows:
+        rows.append(
+            RepoResult(
+                package=f"@{alias}", repo=alias, error=f"exit {code}, no reason given"
             )
         )
     return rows
@@ -223,8 +273,8 @@ def fan_out(
 ) -> tuple[list[RepoResult], list[tuple[str, str]]]:
     """Run the local leg of this verb on every reachable registered host.
 
-    Returns ``(rows, skips)``. Only per-repository ERRORS survive the
-    round trip as rows: the full per-branch detail belongs in the remote
+    Returns ``(rows, skips)``. Only per-repository ERRORS and FAILED
+    DELETIONS survive the round trip as rows: the full per-branch detail belongs in the remote
     host's own log, and folding several thousand verdicts from seven
     hosts into one report makes the one line that matters unreadable.
     """
@@ -235,10 +285,7 @@ def fan_out(
     rows: list[RepoResult] = []
     for alias in aliases:
         code, stdout, stderr = run_on_host(alias, argv)
-        if code in (124, 127) or (code and not stdout.strip()):
-            skipped.append((alias, (stderr or f"exit {code}").strip()))
-            continue
-        rows.extend(row for row in _host_results(alias, stdout, stderr) if row.error)
+        rows.extend(host_rows(alias, code, stdout, stderr))
     return rows, skipped
 
 

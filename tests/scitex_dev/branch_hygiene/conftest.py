@@ -30,8 +30,17 @@ ANCIENT_EPOCH = 1_000_000_000
 FUTURE_NOW = float(ANCIENT_EPOCH + 400 * 86_400)
 
 
+def at(epoch: float) -> dict[str, str]:
+    """The environment that makes git write ``epoch`` into commit and reflog."""
+    stamp = f"{int(epoch)} +0000"
+    return {"GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp}
+
+
 def run_git(repo: Path, *args: str, env: dict | None = None) -> str:
+    """Runs at ``ANCIENT_EPOCH`` unless ``env`` says otherwise, so that a
+    branch made here is as old as its commits claim."""
     merged = dict(os.environ)
+    merged.update(at(ANCIENT_EPOCH))
     merged.update(
         {
             "GIT_CONFIG_GLOBAL": str(repo / ".gitconfig-none"),
@@ -51,16 +60,8 @@ def run_git(repo: Path, *args: str, env: dict | None = None) -> str:
 
 
 def commit(repo: Path, message: str, *, epoch: int = ANCIENT_EPOCH) -> None:
-    stamp = f"{epoch} +0000"
     run_git(repo, "add", "-A")
-    run_git(
-        repo,
-        "commit",
-        "-q",
-        "-m",
-        message,
-        env={"GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp},
-    )
+    run_git(repo, "commit", "-q", "-m", message, env=at(epoch))
 
 
 def touch_tree(path: Path, epoch: float) -> None:
@@ -83,7 +84,11 @@ def build_repo(repo: Path) -> Path:
     run_git(repo, "branch", "main")
     run_git(repo, "branch", "cla")
     run_git(repo, "branch", "cla-signatures")
-    run_git(repo, "branch", "claude/sweep-1")
+
+    run_git(repo, "checkout", "-q", "-b", "claude/sweep-1")
+    (repo / "sweep.txt").write_text("sweep\n")
+    commit(repo, "sweep", epoch=ANCIENT_EPOCH + 5)
+    run_git(repo, "checkout", "-q", "develop")
 
     run_git(repo, "checkout", "-q", "-b", "feat/landed")
     (repo / "landed.txt").write_text("landed\n")
@@ -131,6 +136,29 @@ def repo_with_abandoned_worktree(repo: Path) -> tuple[Path, Path]:
     (worktree / "abandoned.txt").write_text("forgotten\n")
     touch_tree(worktree, float(ANCIENT_EPOCH))
     return repo, worktree
+
+
+@pytest.fixture
+def repo_with_origin(repo: Path) -> tuple[Path, Path]:
+    """``(repo, origin)``; origin is a real bare repository with every branch."""
+    origin = repo.parent / "origin.git"
+    origin.mkdir()
+    run_git(origin, "init", "-q", "--bare", "-b", "develop")
+    run_git(repo, "remote", "add", "origin", str(origin))
+    run_git(repo, "push", "-q", "origin", "--all")
+    return repo, origin
+
+
+def push_from_another_machine(origin: Path, branch: str) -> str:
+    """A second clone commits to ``branch`` and pushes. Returns the commit."""
+    clone = origin.parent / "other-machine"
+    run_git(origin.parent, "clone", "-q", "-b", branch, str(origin), str(clone))
+    run_git(clone, "config", "user.email", "other@example.com")
+    run_git(clone, "config", "user.name", "Other")
+    (clone / "elsewhere.txt").write_text("work of another machine\n")
+    commit(clone, "work of another machine", epoch=ANCIENT_EPOCH + 30)
+    run_git(clone, "push", "-q", "origin", branch)
+    return run_git(clone, "rev-parse", "HEAD")
 
 
 # EOF

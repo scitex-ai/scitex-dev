@@ -70,10 +70,13 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Callable, Iterable
 
 from ..._core.streams import write_stream
+from ...hygiene._worktree_reach import (
+    gitdir_targets_container as _gitdir_targets_container,  # noqa: F401
+)
+from ...hygiene._worktree_reach import has_container_worktree as _has_container_worktree
 
 
 # The mtime gate. Worktrees idle longer than this are candidates for
@@ -96,21 +99,6 @@ MANAGED_SEGMENT: str = "/.claude/worktrees/"
 # :func:`_is_managed_path` which rejects anything not under
 # ``MANAGED_SEGMENT``.
 PROTECTED_SEGMENT: str = "/.worktrees/"
-
-# Path prefixes that are container-local and must NEVER be interpreted by
-# a host-side ``git worktree prune``. When a worktree is created from
-# inside the agent container (``apptainer exec ... git worktree add ...``)
-# its ``.git/worktrees/<name>/gitdir`` file records a container-rooted
-# path like ``/work/<branch>/.git``. Running ``git worktree prune`` from
-# the HOST checkout fails to resolve that path — the host has no
-# ``/work`` — and git's "directory missing → dangling worktree" heuristic
-# treats the LIVE container worktree as defunct and prunes it. The fleet
-# lost integration-test worktrees twice today to this exact bug class
-# (lead-learnings/19, 2026-06-13). Host scripts cannot judge container
-# worktree liveness from outside the container; the only safe action is
-# to SKIP the prune entirely when any registered worktree's recorded
-# gitdir points at a container-only prefix.
-CONTAINER_GITDIR_PREFIXES: tuple[str, ...] = ("/work/",)
 
 
 @dataclass(frozen=True)
@@ -331,53 +319,6 @@ def _gc_one_worktree(
         action="skipped-refused",
         detail=f"git refused: {stderr[:200]}",
     )
-
-
-def _gitdir_targets_container(gitdir_file: Path) -> bool:
-    """True iff the worktree's recorded gitdir points at a container-only
-    prefix (e.g. ``/work/<branch>/.git``).
-
-    Git stores the back-link from a registered worktree to the main repo
-    in ``<main_repo>/.git/worktrees/<name>/gitdir``. The file contains
-    the absolute path of the WORKTREE's ``.git`` (one line, trailing
-    newline). When that path lives under a container bind-mount root
-    (``/work/`` is the agent-container convention), the host cannot
-    resolve the directory — but the worktree is alive in the container.
-    Treat the gitdir as a container target so the caller skips the prune
-    rather than destroying the live worktree.
-
-    Defensive: any OSError reading the file → False (caller behaves as
-    pre-fix; we only ADD a skip, never remove one).
-    """
-    try:
-        recorded = gitdir_file.read_text(encoding="utf-8").strip()
-    except OSError:
-        return False
-    return any(recorded.startswith(p) for p in CONTAINER_GITDIR_PREFIXES)
-
-
-def _has_container_worktree(repo: str) -> bool:
-    """True iff ``<repo>/.git/worktrees/*/gitdir`` lists a container path.
-
-    Walks the main repo's worktree-registry directory and checks each
-    entry's recorded gitdir. Existing host-only worktrees still let the
-    prune through; one container entry is enough to disable the prune
-    for the whole repo (defensive — a single false positive matters far
-    more than a missed cleanup).
-    """
-    registry = Path(repo) / ".git" / "worktrees"
-    if not registry.is_dir():
-        return False
-    try:
-        entries = list(registry.iterdir())
-    except OSError:
-        return False
-    for entry in entries:
-        if not entry.is_dir():
-            continue
-        if _gitdir_targets_container(entry / "gitdir"):
-            return True
-    return False
 
 
 def _safe_prune(

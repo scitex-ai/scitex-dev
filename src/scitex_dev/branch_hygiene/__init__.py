@@ -12,7 +12,9 @@ the ECOSYSTEM registry, on every host in the host registry.
 WHAT IS KEPT, IN ONE LIST
 -------------------------
 ``main`` / ``master`` / ``develop`` / ``cla-signatures`` by EXACT name;
-any branch with an OPEN pull request; anything touched inside the window
+any branch with an OPEN pull request; a branch nothing was committed on
+yet, or that was made inside the window; a worktree with ignored files
+that are not plain caches, or with another worktree inside; anything touched inside the window
 that has not already merged into develop; and anything at all that could
 not be measured. Everything else is finished work.
 
@@ -43,13 +45,17 @@ from ._model import (
     DROP_STALE,
     KEEP_AGE_UNKNOWN,
     KEEP_AMBIGUOUS_NAME,
+    KEEP_BASE_UNKNOWN,
     KEEP_CURRENT_HEAD,
     KEEP_MOVED,
+    KEEP_NOTHING_COMMITTED,
     KEEP_OPEN_PR,
     KEEP_PR_UNKNOWN,
     KEEP_PROTECTED,
     KEEP_RECENT,
     KEEP_WORKTREE_BUSY,
+    KEEP_WORKTREE_IGNORED,
+    KEEP_WORKTREE_NESTED,
     KEEP_WORKTREE_REFUSED,
     KEEP_WORKTREE_UNKNOWN,
     PROTECTED_EXACT,
@@ -75,13 +81,17 @@ __all__ = [
     "DROP_STALE",
     "KEEP_AGE_UNKNOWN",
     "KEEP_AMBIGUOUS_NAME",
+    "KEEP_BASE_UNKNOWN",
     "KEEP_CURRENT_HEAD",
     "KEEP_MOVED",
+    "KEEP_NOTHING_COMMITTED",
     "KEEP_OPEN_PR",
     "KEEP_PR_UNKNOWN",
     "KEEP_PROTECTED",
     "KEEP_RECENT",
     "KEEP_WORKTREE_BUSY",
+    "KEEP_WORKTREE_IGNORED",
+    "KEEP_WORKTREE_NESTED",
     "KEEP_WORKTREE_REFUSED",
     "KEEP_WORKTREE_UNKNOWN",
     "PROTECTED_EXACT",
