@@ -25,7 +25,7 @@ Anti-pattern: each package re-deriving the answer (e.g. `socket.gethostname()` i
 
 ```yaml
 machine:
-  canonical_name: mba
+  canonical_name: laptop-a
   aliases:
     - Yusukes-MacBook-Air
     - Yusukes-MacBook-Air.local

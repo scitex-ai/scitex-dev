@@ -67,7 +67,7 @@ Private SKILL.md sets `user-invocable: false`.
 
 A skill is **private** if it names any of:
 
-- Specific hostnames (`mba`, `spartan`, `ywata-note-win`)
+- Specific hostnames (`laptop-a`, `cluster-b`)
 - Specific container names (`orochi-server-stable`)
 - Specific credentials, API keys, zone IDs, tunnel IDs, tokens
 - Specific deploy paths (`/Users/...`, `~/proj/scitex-orochi/...`)
@@ -77,7 +77,7 @@ A skill is **private** if it names any of:
 Otherwise it is **public**. The public form describes a *pattern*
 (e.g., "pipe a file through `docker exec -i` to bypass the host disk"),
 the private form fills in the concrete nouns
-(e.g., "on mba, pipe into `orochi-server-stable`, then purge Cloudflare
+(e.g., "on laptop-a, pipe into `orochi-server-stable`, then purge Cloudflare
 zone `2eda29d6…`").
 
 ## Decision flow
@@ -106,7 +106,7 @@ package, then cross-reference the private instance:
 ## Concrete example — scitex-orochi docker deploy
 
 Originally written as a public skill `hub-docker-deploy.md` in
-`scitex-orochi/_skills/scitex-orochi/`. Audit found it named `mba`,
+`scitex-orochi/_skills/scitex-orochi/`. Audit found it named `laptop-a`,
 `orochi-server-stable`, Cloudflare zone `2eda29d6…`, and
 `~/.colima/...` — all fleet-internal. Moved to
 `~/.scitex/skills/orochi/private/scitex-orochi-private/infra-hub-docker-disk-full.md`,
@@ -119,7 +119,7 @@ publishing a release:
 
 ```bash
 cd ~/proj/<pkg>
-grep -rEn 'mba|spartan|orochi-server-stable|cloudflare.*key|zones/[a-f0-9]{32}' \
+grep -rEn 'laptop-a|cluster-b|orochi-server-stable|cloudflare.*key|zones/[a-f0-9]{32}' \
   src/<pkg>/_skills/
 # Expected: no matches. Any hit is either (a) a public pattern that
 # can be rewritten generically, or (b) content that should move to

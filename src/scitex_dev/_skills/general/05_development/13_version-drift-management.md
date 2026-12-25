@@ -28,7 +28,7 @@ For any package `scitex-x`, its version is materialized independently in
 |---|-------|-------|----------------|----------------|
 | 1 | **PyPI** | published release (external SSoT) | `pip index versions scitex-x` / `check_releases.py` | cut a release (§3) |
 | 2 | **GitHub** | `develop` HEAD, `main` HEAD, tags | `git ls-remote --tags`, `gh run list` | promote develop→main→tag |
-| 3 | **Host `ywata-note-win`** | per-project `.venv` editable installs | `ecosystem validate-versions -h ywata-note-win` | `validate-versions --apply` |
+| 3 | **Host `laptop-a`** | per-project `.venv` editable installs | `ecosystem validate-versions -h laptop-a` | `validate-versions --apply` |
 | 4 | **Host `spartan`** | CI-runner + compute venvs | `ecosystem validate-versions -h spartan` | `validate-versions --apply -h spartan` |
 | 5 | **Container base image** | the apptainer image's baked venv | `sac`/image inspection (gap — see §5) | rebuild the image |
 | 6 | **Agent overlay** | each agent's dedicated overlay venv | per-agent venv inspection (gap — §5) | redeploy+restart the agent |

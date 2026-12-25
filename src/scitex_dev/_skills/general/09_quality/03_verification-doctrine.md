@@ -64,7 +64,7 @@ absence conclusion is licensed.
   files (served by grep, where a directory arg without `-r` matches nothing).
   The discarded stderr was the whole diagnosis.
 - **Glob filters silently zero a whole tree** (2026-07-23): `rg -l --no-ignore
-  '<term>' /home/ywatanabe/proj -g '*.yml' -g '*.yaml' -g '*.sh'` returned **0**
+  '<term>' ~/proj -g '*.yml' -g '*.yaml' -g '*.sh'` returned **0**
   for a term that was present, while `rg -l 'audit'
   <one-repo>/.github/workflows` found it immediately. Exit 0, no stderr, no
   truncation marker — nothing was suppressed, so the empty result was

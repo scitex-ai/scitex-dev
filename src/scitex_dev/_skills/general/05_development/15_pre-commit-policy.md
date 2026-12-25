@@ -72,7 +72,7 @@ lookup for a Python tool resolves to whichever virtualenv happens to be active a
 commit time. Measured, same repo, same `.pre-commit-config.yaml`, two machines:
 
 ```
-host       → /home/ywatanabe/.env-3.11/bin/pytest    (py3.11, operator's venv)
+host       → ~/.env-3.11/bin/pytest    (py3.11, operator's venv)
 container  → /opt/venv-sac/bin/pytest                (py3.12, no repo deps)
 ```
 
