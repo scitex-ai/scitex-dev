@@ -19,6 +19,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   their reason under `[tool.scitex_dev.imports_that_are_gone]`; one that is no longer needed is
   reported. `ecosystem install-cross-package-gate` now also writes
   `tests/integration/test_imports_that_are_gone.py`, which runs it.
+- `imports_that_are_gone` also checks the imports of the package's own modules, relative ones
+  too. An own module that only fails for another gone import is reported as not checked.
 - **PS-238**: a package other than `scitex` imports a part of the umbrella (`scitex.<x>`) inside
   a function or by a name given as text. Module-level imports are already PA-304. Warning since
   2026-12-24; it becomes an error one release later.
@@ -68,6 +70,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Imports of own modules that had moved: ten in `dashboard/_routes.py`, whose routes answered
+  with an error, and one in the export of skills from PyPI.
 - **TQ001 / TQ007**: a helper that a test defines itself, for example `def fail()`, is no longer taken for
   `pytest.fail`. It counted as an assertion: a test with one `assert` was reported to have two, and a
   test with none passed.

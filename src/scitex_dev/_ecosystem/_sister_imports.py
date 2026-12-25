@@ -8,7 +8,8 @@ registry, and every top-level name `scitex` or `scitex_*`. Found are
 - module names given as text to ``try_import_optional`` (with its ``attr``),
   ``import_module`` and ``__import__``.
 
-Imports of the package's own modules are not listed.
+Imports of the package's own modules, relative ones too, are listed only
+when asked for (``own_too``).
 """
 
 from __future__ import annotations
@@ -37,6 +38,8 @@ class SisterImport:
     #: Imports of the same name from the same sister, tried when this one
     #: fails (or tried first): two versions of the sister are supported.
     replacements: tuple[str, ...] = ()
+    #: The module is one of the repository's own packages.
+    own: bool = False
 
     @property
     def key(self) -> str:
@@ -93,15 +96,22 @@ def _imports_of_call(node: ast.Call) -> tuple[str, str | None] | None:
     return module, name
 
 
-def _targets(node: ast.AST):
-    """Yield ``(module, name, bound name)`` for one import node."""
+def _targets(node: ast.AST, package: tuple[str, ...]):
+    """Yield ``(module, name, bound name)`` for one import node.
+
+    ``package`` is the one the file is in: relative imports start there.
+    """
     if isinstance(node, ast.Import):
         for alias in node.names:
             yield alias.name, None, alias.asname or alias.name
-    elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+    elif isinstance(node, ast.ImportFrom):
+        if node.level > len(package):
+            return
+        base = package[: len(package) - node.level + 1] if node.level else ()
+        module = ".".join([*base, *filter(None, [node.module])])
         for alias in node.names:
             name = None if alias.name == "*" else alias.name
-            yield node.module, name, alias.asname or alias.name
+            yield module, name, alias.asname or alias.name
     elif isinstance(node, ast.Call):
         found = _imports_of_call(node)
         if found:
@@ -117,20 +127,24 @@ def _catches_import_errors(handler: ast.ExceptHandler) -> bool:
     )
 
 
-def _bound_in(body: list[ast.stmt]) -> dict[tuple[str, str], set[str]]:
+def _bound_in(
+    body: list[ast.stmt], package: tuple[str, ...]
+) -> dict[tuple[str, str], set[str]]:
     """``{(sister, bound name): {import key}}`` for the imports in ``body``."""
     bound: dict[tuple[str, str], set[str]] = {}
     for statement in body:
         for node in ast.walk(statement):
             if not isinstance(node, (ast.Import, ast.ImportFrom)):
                 continue
-            for module, name, local in _targets(node):
+            for module, name, local in _targets(node, package):
                 key = f"{module}:{name}" if name else module
                 bound.setdefault((module.split(".", 1)[0], local), set()).add(key)
     return bound
 
 
-def _replacements(tree: ast.AST) -> dict[tuple[int, str], set[str]]:
+def _replacements(
+    tree: ast.AST, package: tuple[str, ...]
+) -> dict[tuple[int, str], set[str]]:
     """Per import (line, key): what the other side of its ``try`` imports.
 
     Only the same name from the SAME sister counts. A local stand-in
@@ -145,11 +159,11 @@ def _replacements(tree: ast.AST) -> dict[tuple[int, str], set[str]]:
         ]
         sides = (node.body, handled)
         for side, other in (sides, sides[::-1]):
-            offered = _bound_in(other)
+            offered = _bound_in(other, package)
             for inner in (n for s in side for n in ast.walk(s)):
                 if not isinstance(inner, (ast.Import, ast.ImportFrom)):
                     continue
-                for module, name, local in _targets(inner):
+                for module, name, local in _targets(inner, package):
                     key = f"{module}:{name}" if name else module
                     others = offered.get((module.split(".", 1)[0], local), set())
                     if others - {key}:
@@ -159,8 +173,11 @@ def _replacements(tree: ast.AST) -> dict[tuple[int, str], set[str]]:
     return pairs
 
 
-def imports_of_sisters(repo: Path) -> SisterImports:
-    """Every import of a sister package in ``repo/src``."""
+def imports_of_sisters(repo: Path, *, own_too: bool = False) -> SisterImports:
+    """Every import of a sister package in ``repo/src``.
+
+    With ``own_too`` also those of the packages in ``repo/src`` themselves.
+    """
     src = Path(repo) / "src"
     own = {p.name for p in src.glob("*") if p.is_dir()} | {
         p.stem for p in src.glob("*.py")
@@ -179,17 +196,25 @@ def imports_of_sisters(repo: Path) -> SisterImports:
         except (OSError, SyntaxError, ValueError) as e:
             result.unread[rel] = f"could not be read: {type(e).__name__}: {e}"
             continue
-        replacements = _replacements(tree)
+        package = path.relative_to(src).parts[:-1]
+        replacements = _replacements(tree, package)
         for node in ast.walk(tree):
-            for module, name, _ in _targets(node):
+            for module, name, _ in _targets(node, package):
                 root = module.split(".", 1)[0]
-                if root in own or not is_sister(root, registered):
+                if root in own:
+                    if not own_too:
+                        continue
+                elif not is_sister(root, registered):
                     continue
                 key = f"{module}:{name}" if name else module
                 others = replacements.get((node.lineno, key), set())
                 result.found.append(
                     SisterImport(
-                        module, name, f"{rel}:{node.lineno}", tuple(sorted(others))
+                        module,
+                        name,
+                        f"{rel}:{node.lineno}",
+                        tuple(sorted(others)),
+                        own=root in own,
                     )
                 )
     return result

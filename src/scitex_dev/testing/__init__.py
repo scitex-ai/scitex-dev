@@ -4,8 +4,9 @@ Public re-exports:
 
 - `audit_all_for_package` — assert `audit-all <pkg>` exits 0.
 - `classify_audit_outcome` — grade a run PASS / FAIL / UNKNOWN.
-- `imports_that_are_gone` — list imports of sister packages that no longer
-  resolve, also those inside a function or a `try`.
+- `imports_that_are_gone` — list imports of sister packages and of the
+  package's own modules that no longer resolve, also those inside a
+  function or a `try`.
 
 `classify_audit_outcome` is public because "the audit could not run" is a
 verdict other tooling needs to be able to ASK FOR, not a private detail of

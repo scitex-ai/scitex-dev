@@ -92,6 +92,27 @@ def test_another_sister_name_or_error_is_no_replacement(listed, handler):
     assert [item.replacements for item in found] == [(), ()]
 
 
+@pytest.mark.parametrize(
+    ("source", "key"),
+    [
+        ("import scitex_leaf.y\n", "scitex_leaf.y"),
+        ("from . import y\n", "scitex_leaf.sub:y"),
+        ("from .m import y\n", "scitex_leaf.sub.m:y"),
+        ("from .. import y\n", "scitex_leaf:y"),
+        ("from ..m import *\n", "scitex_leaf.m"),
+    ],
+)
+def test_an_own_import_is_listed_when_asked_for(tmp_path, source, key):
+    # Arrange
+    module = tmp_path / "src" / "scitex_leaf" / "sub" / "module.py"
+    module.parent.mkdir(parents=True)
+    module.write_text(source)
+    # Act
+    found = imports_of_sisters(tmp_path, own_too=True).found
+    # Assert
+    assert [(item.key, item.own) for item in found] == [(key, True)]
+
+
 def test_a_third_party_package_is_no_sister():
     # Arrange
     name = "scikit_learn"
