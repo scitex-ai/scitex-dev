@@ -10,6 +10,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.75.0] - 2026-12-25
+
 ### Added
 
 - `scitex_dev.testing.imports_that_are_gone(repo)` lists every import of an installed sister
