@@ -36,7 +36,7 @@ from typing import Any
 
 from ._errors import StoreError, StoreProvisionError
 from ._policy import Schema
-from ._schema_drift import SchemaDrift, observe_schema_drift
+from ._schema_drift import SchemaDrift, observe_schema_drift, refuse_hidden_tables
 from ._schema_evolution import SchemaEvolution
 from ._target import StoreTarget
 
@@ -173,7 +173,8 @@ def migrate_store(
     ------
     StoreProvisionError
         The store does not exist there (provision it instead), some of its
-        tables are missing, or the acting role does not own its tables.
+        tables are missing, or the acting role does not own its tables or has
+        no right on them.
     SchemaEvolutionError
         A missing field is an identity/required field, or a column's
         physical type disagrees with the declaration.
@@ -194,11 +195,25 @@ def migrate_store(
                 connection.execute(_sql("SET LOCAL search_path TO {}", namespace))
             if owner_role is not None:
                 connection.execute(_sql("SET LOCAL ROLE {}", owner_role))
-            where = str(
-                _value(connection.execute("SELECT current_schema()").fetchone())
-            )
+            found = _value(connection.execute("SELECT current_schema()").fetchone())
+            if found is None and namespace is not None:
+                raise StoreProvisionError(
+                    f"Store {schema.name!r}: the role "
+                    f"{dialect.current_role(connection)!r} may not use the namespace "
+                    f"{namespace!r}, so nothing in it could be checked. Run the "
+                    "migration as the owner, or pass owner_role= (CLI: --owner-role)."
+                )
+            where = str(found)
             with dialect.schema_lock(connection, schema):
                 drift = observe_schema_drift(connection, dialect, schema)
+                refuse_hidden_tables(
+                    connection,
+                    dialect,
+                    schema,
+                    drift,
+                    "Run the migration as the owner, or pass owner_role= "
+                    "(CLI: --owner-role) naming the owner this login may SET ROLE to.",
+                )
                 if not drift.rows_exist:
                     raise StoreProvisionError(
                         f"Store {schema.name!r} does not exist in {where!r}; "

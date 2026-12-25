@@ -17,6 +17,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   that is damaged. This also covers the text of the database driver. `scitex-dev store migrate`
   names a wrong `--dsn` as a usage error.
 
+### Fixed
+
+- Tables on which the login has no right are no longer reported as "does not exist", neither by
+  `Store()` nor by `migrate_store`. The error names the tables, their owner and the role that
+  asked. `SchemaDrift.hidden_tables` holds them.
+
 ## [0.75.0] - 2026-12-25
 
 ### Added

@@ -26,6 +26,7 @@ __all__ = [
     "SchemaDrift",
     "indexes_to_do_without",
     "observe_schema_drift",
+    "refuse_hidden_tables",
     "refuse_unowned_drift",
 ]
 
@@ -41,6 +42,10 @@ class SchemaDrift:
 
     ``rows_exist`` False means the store was never created here: that is a
     provisioning question, not a drift one, and the other fields are empty.
+
+    ``hidden_tables`` holds ``(table, owner)`` of tables that do exist, but on
+    which this role has no right. With one of them, nothing is known about the
+    store, so ``rows_exist`` False then does not mean absent.
     """
 
     table: str
@@ -49,6 +54,7 @@ class SchemaDrift:
     missing_columns: tuple[str, ...] = ()
     missing_tables: tuple[str, ...] = ()
     missing_indexes: tuple[str, ...] = ()
+    hidden_tables: tuple[tuple[str, str], ...] = ()
 
     @property
     def current(self) -> bool:
@@ -58,6 +64,7 @@ class SchemaDrift:
             or self.missing_columns
             or self.missing_tables
             or self.missing_indexes
+            or self.hidden_tables
         )
 
     @property
@@ -68,7 +75,10 @@ class SchemaDrift:
         UNIQUE), so without it a search is slower and its answer the same.
         """
         return bool(self.rows_exist and self.missing_indexes) and not (
-            self.missing_fields or self.missing_columns or self.missing_tables
+            self.missing_fields
+            or self.missing_columns
+            or self.missing_tables
+            or self.hidden_tables
         )
 
     def describe(self) -> str:
@@ -82,6 +92,9 @@ class SchemaDrift:
             parts.append(f"table(s) {list(self.missing_tables)}")
         if self.missing_indexes:
             parts.append(f"index(es) {list(self.missing_indexes)}")
+        if self.hidden_tables:
+            names = [table for table, _owner in self.hidden_tables]
+            parts.append(f"any right on table(s) {names}")
         return ", ".join(parts) or "nothing"
 
 
@@ -96,14 +109,17 @@ def observe_schema_drift(connection: Any, dialect: Any, schema: Schema) -> Schem
     """Read which declared fields, columns, tables and indexes are absent."""
     table = dialect.rows_table(schema)
     physical = _first_values(connection, dialect.columns_sql(table))
-    if not physical:
-        return SchemaDrift(table=table, rows_exist=False)
-    missing_fields = tuple(name for name in schema.fields if name not in physical)
-    missing_tables = tuple(
+    unseen = [
         name
         for name in dialect.schema_tables(schema)
         if not _first_values(connection, dialect.columns_sql(name))
-    )
+    ]
+    hidden = tuple(dialect.hidden_tables(connection, unseen))
+    if not physical:
+        return SchemaDrift(table=table, rows_exist=False, hidden_tables=hidden)
+    missing_fields = tuple(name for name in schema.fields if name not in physical)
+    owner_of = dict(hidden)
+    missing_tables = tuple(name for name in unseen if name not in owner_of)
     missing_columns = []
     for owner_table, column, _type, _default in dialect.additive_columns(schema):
         present = _first_values(connection, dialect.columns_sql(owner_table))
@@ -116,7 +132,7 @@ def observe_schema_drift(connection: Any, dialect: Any, schema: Schema) -> Schem
         wanted.setdefault(owner_table, set()).add(index)
     missing_indexes = []
     for owner_table, names in wanted.items():
-        if owner_table in missing_tables:
+        if owner_table in unseen:
             continue
         present = _first_values(connection, dialect.indexes_sql(owner_table))
         missing_indexes.extend(sorted(names - present))
@@ -127,6 +143,29 @@ def observe_schema_drift(connection: Any, dialect: Any, schema: Schema) -> Schem
         missing_columns=tuple(missing_columns),
         missing_tables=missing_tables,
         missing_indexes=tuple(missing_indexes),
+        hidden_tables=hidden,
+    )
+
+
+def refuse_hidden_tables(
+    connection: Any, dialect: Any, schema: Schema, drift: SchemaDrift, advice: str
+) -> None:
+    """Raise when the store has tables that this role may not even see.
+
+    They look absent to every column probe. Calling the store absent would send
+    the reader to create what is there already.
+    """
+    if not drift.hidden_tables:
+        return
+    from ._errors import StoreProvisionError
+
+    tables = ", ".join(
+        f"{table} (owner {owner})" for table, owner in drift.hidden_tables
+    )
+    raise StoreProvisionError(
+        f"Store {schema.name!r} is there, but the role "
+        f"{dialect.current_role(connection)!r} has no right on its table(s) "
+        f"{tables}, so it could not be checked and was not changed. {advice}"
     )
 
 
@@ -183,6 +222,14 @@ def refuse_unowned_drift(connection: Any, dialect: Any, schema: Schema) -> None:
     server would reject with ``must be owner of table``.
     """
     drift = observe_schema_drift(connection, dialect, schema)
+    refuse_hidden_tables(
+        connection,
+        dialect,
+        schema,
+        drift,
+        "Open it with the login it was provisioned for, or let the owner grant "
+        "this role SELECT, INSERT and UPDATE. There is nothing to create.",
+    )
     if drift.current or not drift.rows_exist:
         return
     unowned = dialect.unalterable_tables(
