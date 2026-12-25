@@ -24,8 +24,10 @@ Public API
 - ``CrontabRead``          — outcome of a read: text + whether it was READABLE
 - ``read_crontab_state()`` — read the crontab, distinguishing "empty" from
                              "could not look" (no binary / read error)
-- ``read_crontab()``       — current user's crontab as text (``""`` if none)
-- ``write_crontab(text)``  — replace the entire crontab from text
+- ``read_crontab()``       — current user's crontab as text (``""`` if none);
+                             raises when it could not be read
+- ``write_crontab(text)``  — replace the entire crontab from text, after
+                             saving a private copy of the old one
 - ``parse_managed(text)``  — yield ``(name, schedule, command, raw_line)``
 - ``upsert_managed(...)``  — return text with the named line replaced/added
 - ``remove_managed(...)``  — return text with the named line(s) removed
@@ -37,10 +39,15 @@ are dependency-injection seams used by tests so we never need
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Callable, Iterable
+
+import click
 
 MARKER_PREFIX = "# scitex-dev cron: "
 
@@ -151,14 +158,43 @@ def read_crontab(
     *,
     runner: Callable[..., subprocess.CompletedProcess] | None = None,
 ) -> str:
-    """Return the current user's crontab text (``""`` if none or unreadable).
+    """Return the current user's crontab text (``""`` if there is none).
 
-    Lossy by design, and kept only for callers that genuinely cannot act on
-    the difference. Anything that REPORTS to a human or a machine must use
-    :func:`read_crontab_state` instead, so "could not look" is never
-    rendered as "looked, found nothing".
+    This is the read of everything that WRITES afterwards. The whole crontab
+    is replaced by a write, so a failed read taken for an empty crontab
+    deletes every line of the user. It therefore raises ``RuntimeError``.
+    Read-only paths that must work without a crontab use
+    :func:`read_crontab_state`.
     """
-    return read_crontab_state(runner=runner).text
+    state = read_crontab_state(runner=runner)
+    if not state.readable:
+        raise RuntimeError(
+            f"the crontab could not be read ({state.reason}); it was not changed"
+        )
+    return state.text
+
+
+def save_crontab_copy(text: str) -> Path:
+    """Save ``text`` as a new file that only the user can read; return its path.
+
+    One file per write, under ``~/.scitex/dev/runtime/crontab-copies/``.
+    """
+    from ...jobs._respawn import runtime_dir_for_package
+
+    folder = runtime_dir_for_package("dev") / "crontab-copies"
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+    path = folder / f"crontab-{stamp}"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as copy:
+            copy.write(text)
+    except OSError as exc:
+        raise RuntimeError(
+            f"no copy of the old crontab could be saved ({exc}); "
+            "the crontab was not changed"
+        ) from exc
+    return path
 
 
 def write_crontab(
@@ -166,7 +202,15 @@ def write_crontab(
     *,
     runner: Callable[..., subprocess.CompletedProcess] | None = None,
 ) -> None:
-    """Replace the current user's crontab with ``content``."""
+    """Replace the current user's crontab with ``content``.
+
+    The old text is read again and saved first, so what is replaced can
+    always be put back. Without a readable crontab or a copy, no write.
+    """
+    old = read_crontab(runner=runner)
+    if old and old != content:
+        copy = save_crontab_copy(old)
+        click.echo(f"copy of the old crontab: {copy}", err=True)
     run = runner or subprocess.run
     try:
         r = run(

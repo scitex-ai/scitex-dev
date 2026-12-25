@@ -303,12 +303,15 @@ def _register_uninstall_cron(creds: click.Group) -> None:
         "-y", "--yes", is_flag=True, default=False, help="Confirm the uninstall."
     )
     def uninstall_cron_cmd(dry_run: bool, yes: bool) -> None:
+        if dry_run or not yes:
+            try:
+                preview = cron_mod.uninstall(dry_run=True)
+            except RuntimeError as exc:
+                raise click.ClickException(str(exc)) from exc
         if dry_run:
-            preview = cron_mod.uninstall(dry_run=True)
             click.echo(f"would remove {preview} managed line(s).")
             return
         if not yes:
-            preview = cron_mod.uninstall(dry_run=True)
             click.echo(
                 f"would remove {preview} managed line(s). Re-run with --yes to apply."
             )

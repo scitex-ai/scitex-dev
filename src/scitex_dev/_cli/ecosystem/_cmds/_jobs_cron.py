@@ -87,7 +87,9 @@ def register(ecosystem) -> None:
             description=(
                 "Idempotent: the block delimited by `# >>> "
                 "scitex-dev-ecosystem ... >>>` / `# <<< ... <<<` is "
-                "replaced in place — re-running never duplicates lines.",
+                "replaced in place — re-running never duplicates lines. "
+                "With `--name`, only the line of that job is replaced or "
+                "added; the other managed lines stay.",
             ),
             examples=(
                 Example("{prog} ecosystem cron install --dry-run", "Preview only."),
@@ -130,7 +132,10 @@ def register(ecosystem) -> None:
 
         try:
             current = _crontab.read_crontab()
-            new = cb.upsert_block(current, jobs)
+            if name is None:
+                new = cb.upsert_block(current, jobs)
+            else:
+                new = cb.upsert_line(current, jobs[0])
             _crontab.write_crontab(new)
         except RuntimeError as exc:
             raise click.ClickException(str(exc)) from exc
@@ -167,11 +172,15 @@ def register(ecosystem) -> None:
         from ...cron import _crontab
 
         if dry_run:
-            current = _crontab.read_crontab()
+            # A preview must also work where there is no crontab.
+            current = _crontab.read_crontab_state().text
             if name is not None:
                 new, _ = cb.remove_line(current, name)
             else:
-                new = cb.upsert_block(current, [])
+                try:
+                    new = cb.upsert_block(current, [])
+                except cb.DamagedBlockError as exc:
+                    raise click.ClickException(str(exc)) from exc
             click.echo(new, nl=False)
             return
 
