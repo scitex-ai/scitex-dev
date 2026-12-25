@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from .._ecosystem import ECOSYSTEM, get_all_packages, get_local_path
+from ._git_status import get_git_status
 from ._install_probe import probe_install
 from . import dist_info_integrity as _dii
 
@@ -166,68 +167,6 @@ def get_git_branch(path: Path) -> str | None:
     return None
 
 
-def get_git_status(path: Path) -> dict[str, Any] | None:
-    """Get git worktree status (dirty/clean, ahead/behind remote).
-
-    Returns
-    -------
-    dict or None
-        Keys: dirty (bool), ahead (int), behind (int), short_hash (str).
-        Returns None if path doesn't exist or is not a git repo.
-    """
-    if not path.exists():
-        return None
-
-    info: dict[str, Any] = {"dirty": False, "ahead": 0, "behind": 0, "short_hash": None}
-
-    # Check if dirty (uncommitted changes)
-    try:
-        result = subprocess.run(
-            ["git", "status", "--porcelain"],
-            cwd=path,
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        if result.returncode == 0:
-            info["dirty"] = bool(result.stdout.strip())
-    except Exception:
-        pass
-
-    # Get short commit hash
-    try:
-        result = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"],
-            cwd=path,
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        if result.returncode == 0:
-            info["short_hash"] = result.stdout.strip()
-    except Exception:
-        pass
-
-    # Ahead/behind upstream
-    try:
-        result = subprocess.run(
-            ["git", "rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
-            cwd=path,
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        if result.returncode == 0:
-            parts = result.stdout.strip().split()
-            if len(parts) == 2:
-                info["ahead"] = int(parts[0])
-                info["behind"] = int(parts[1])
-    except Exception:
-        pass
-
-    return info
-
-
 def get_pypi_version(package: str) -> str | None:
     """Fetch latest version from PyPI API."""
     try:
@@ -329,8 +268,10 @@ def _determine_status(info: dict[str, Any]) -> tuple[str, list[str]]:
     # Check git worktree status
     if git_info.get("dirty"):
         issues.append("uncommitted changes")
-    ahead = git_info.get("ahead", 0)
-    behind = git_info.get("behind", 0)
+    if git_info.get("error"):
+        issues.append(f"git state not checked: {git_info['error']}")
+    ahead = git_info.get("ahead")
+    behind = git_info.get("behind")
     if ahead:
         issues.append(f"{ahead} commit(s) ahead of remote")
     if behind:
@@ -404,6 +345,7 @@ def list_versions(packages: list[str] | None = None) -> dict[str, Any]:
                 info["git"]["ahead"] = git_status["ahead"]
                 info["git"]["behind"] = git_status["behind"]
                 info["git"]["short_hash"] = git_status["short_hash"]
+                info["git"]["error"] = git_status["error"]
 
         # Remote sources
         info["remote"]["pypi"] = get_pypi_version(pypi_name)
