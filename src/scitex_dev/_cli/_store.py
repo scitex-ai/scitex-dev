@@ -76,7 +76,9 @@ def register_store_commands(main_group):
                 "or deploy with the owner/migration DSN: it adds missing "
                 "optional declared fields, system columns and indexes in one "
                 "transaction per store, and never creates tables (provision "
-                "new stores instead). Exit status 1 when any store failed.",
+                "new stores instead). It waits at most 2 s for a lock, because "
+                "every reader waits behind it; SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S "
+                "sets another limit. Exit status 1 when any store failed.",
             ),
             examples=(
                 Example(

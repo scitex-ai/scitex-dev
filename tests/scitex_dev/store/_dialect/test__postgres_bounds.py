@@ -13,7 +13,10 @@ from collections.abc import Iterator
 
 import pytest
 from scitex_dev.store._dialect._postgres_bounds import (
+    MIGRATION_LOCK_TIMEOUT_S,
     OPEN_TIMEOUT_ENV,
+    SCHEMA_LOCK_TIMEOUT_ENV,
+    schema_lock_timeout_ms,
     store_open_timeout_s,
 )
 
@@ -67,6 +70,36 @@ def test_the_unset_default_is_sixty_seconds(open_timeout_env):
     seconds = store_open_timeout_s()
     # Assert
     assert seconds == 60.0
+
+
+@pytest.fixture
+def lock_timeout_env() -> Iterator[None]:
+    """No lock limit in the environment; what was there comes back afterwards."""
+    saved = os.environ.pop(SCHEMA_LOCK_TIMEOUT_ENV, None)
+    try:
+        yield
+    finally:
+        os.environ.pop(SCHEMA_LOCK_TIMEOUT_ENV, None)
+        if saved is not None:
+            os.environ[SCHEMA_LOCK_TIMEOUT_ENV] = saved
+
+
+def test_a_migration_waits_shorter_for_a_lock_than_an_open(lock_timeout_env):
+    # Arrange
+    migration = MIGRATION_LOCK_TIMEOUT_S
+    # Act
+    limits = (schema_lock_timeout_ms(migration), schema_lock_timeout_ms())
+    # Assert
+    assert limits == (2_000, 15_000)
+
+
+def test_the_variable_wins_over_the_default_of_a_migration(lock_timeout_env):
+    # Arrange
+    os.environ[SCHEMA_LOCK_TIMEOUT_ENV] = "30"
+    # Act
+    limit = schema_lock_timeout_ms(MIGRATION_LOCK_TIMEOUT_S)
+    # Assert
+    assert limit == 30_000
 
 
 # EOF

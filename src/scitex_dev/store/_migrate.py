@@ -25,7 +25,9 @@ required fields and retyped columns are refused as at runtime.
 
 All DDL for one store runs in one transaction under the same advisory key
 runtime opens use, followed by a second catalogue read; a failure rolls the
-whole store back.
+whole store back. It waits at most 2 s for a lock, or as long as
+``SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S`` says: while it waits, every reader of
+the table waits behind it.
 """
 
 from __future__ import annotations
@@ -34,6 +36,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from ._dialect._postgres_bounds import MIGRATION_LOCK_TIMEOUT_S
 from ._errors import StoreError, StoreProvisionError
 from ._policy import Schema
 from ._schema_drift import SchemaDrift, observe_schema_drift, refuse_hidden_tables
@@ -204,7 +207,7 @@ def migrate_store(
                     "migration as the owner, or pass owner_role= (CLI: --owner-role)."
                 )
             where = str(found)
-            with dialect.schema_lock(connection, schema):
+            with dialect.schema_lock(connection, schema, MIGRATION_LOCK_TIMEOUT_S):
                 drift = observe_schema_drift(connection, dialect, schema)
                 refuse_hidden_tables(
                     connection,

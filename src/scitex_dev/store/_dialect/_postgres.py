@@ -403,7 +403,9 @@ class PostgresDialect(TableAccess, Dialect):
         return isinstance(exc, UniqueViolation)
 
     @contextmanager
-    def schema_lock(self, connection: Any, schema: Schema) -> Iterator[None]:
+    def schema_lock(
+        self, connection: Any, schema: Schema, default_timeout_s: float = 15.0
+    ) -> Iterator[None]:
         """A transaction advisory lock for this physical schema and store.
 
         Transaction scope matters even on an autocommit connection. A client
@@ -419,7 +421,7 @@ class PostgresDialect(TableAccess, Dialect):
         other. Hash collisions merely serialize two harmless migrations.
         """
         key = self.oplog_table(schema)
-        timeout_ms = schema_lock_timeout_ms()
+        timeout_ms = schema_lock_timeout_ms(default_timeout_s)
         try:
             with connection.transaction():
                 # BOUNDED, never forever (scitex-clew P0, 2026-11-29): a

@@ -3,7 +3,7 @@
 
 Two bounds, and they are not the same thing:
 
-``SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S`` (default 15 s)
+``SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S`` (default 15 s; 2 s in a migration)
     PostgreSQL's ``lock_timeout`` inside the schema-setup transaction. It
     bounds each LOCK wait — and only lock waits. A statement that is slow for
     any other reason is not covered, and N bounded waits add up to N times
@@ -34,6 +34,7 @@ from contextlib import contextmanager
 from typing import Any
 
 __all__ = [
+    "MIGRATION_LOCK_TIMEOUT_S",
     "OPEN_TIMEOUT_ENV",
     "SCHEMA_LOCK_TIMEOUT_ENV",
     "blocking_detail",
@@ -47,6 +48,11 @@ __all__ = [
 SCHEMA_LOCK_TIMEOUT_ENV = "SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S"
 _DEFAULT_SCHEMA_LOCK_TIMEOUT_S = 15.0
 
+#: The default for ``migrate_store``, whose stores are in use. PostgreSQL lets
+#: every later reader queue behind a waiting ALTER TABLE, so the time a
+#: migration waits is the time all users of the store stand still.
+MIGRATION_LOCK_TIMEOUT_S = 2.0
+
 #: Env var: seconds a whole Store construction may take (connect + setup).
 OPEN_TIMEOUT_ENV = "SCITEX_STORE_OPEN_TIMEOUT_S"
 _DEFAULT_OPEN_TIMEOUT_S = 60.0
@@ -59,14 +65,14 @@ _CANCEL_TIMEOUT_S = 5.0
 _ABANDON_GRACE_S = 2.0
 
 
-def schema_lock_timeout_ms() -> int:
-    """:data:`SCHEMA_LOCK_TIMEOUT_ENV` in ms (default 15 s; must be > 0).
+def schema_lock_timeout_ms(default_s: float = _DEFAULT_SCHEMA_LOCK_TIMEOUT_S) -> int:
+    """:data:`SCHEMA_LOCK_TIMEOUT_ENV` in ms, else ``default_s``; must be > 0.
 
     Zero would mean "wait forever" to PostgreSQL, which is exactly what this
     bound exists to rule out, so it is refused rather than honoured.
     """
     raw = os.environ.get(SCHEMA_LOCK_TIMEOUT_ENV, "").strip()
-    seconds = float(raw) if raw else _DEFAULT_SCHEMA_LOCK_TIMEOUT_S
+    seconds = float(raw) if raw else default_s
     if not seconds > 0:
         raise ValueError(f"{SCHEMA_LOCK_TIMEOUT_ENV} must be > 0 seconds, got {raw!r}")
     return max(1, int(seconds * 1_000))

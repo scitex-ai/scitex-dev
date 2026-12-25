@@ -89,8 +89,8 @@ never walks this package's metadata to find this package.
 DDL) under an open deadline: `Store(open_timeout=)`, else
 `SCITEX_STORE_OPEN_TIMEOUT_S`, default 60 s. When it expires, the running
 statement is cancelled on the server and `StoreOpenTimeoutError` is raised.
-`lock_timeout` (`SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S`, 15 s) only bounds lock
-waits, so it cannot do this on its own. A store that is already current
+`lock_timeout` (`SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S`, 15 s; 2 s in
+`store migrate`) only bounds lock waits, so it cannot do this on its own. A store that is already current
 opens with read-only probes and takes no advisory lock, so an open never
 queues behind a migrator. A caller on a hot path, such as a save hook,
 passes a short `open_timeout` and fails open.

@@ -449,7 +449,7 @@ class Dialect(ABC):
         return False
 
     def schema_lock(
-        self, connection: Any, schema: Schema
+        self, connection: Any, schema: Schema, default_timeout_s: float = 15.0
     ) -> AbstractContextManager[None]:
         """Serialise ``create_sql`` across concurrent Store constructors.
 
