@@ -16,7 +16,6 @@ from __future__ import annotations
 import sys
 
 import pytest
-
 from scitex_dev.linter import _emit
 from scitex_dev.linter._dispatch import lint_file
 from scitex_dev.linter._packages import detect
@@ -224,12 +223,28 @@ def test_rule_can_fire_in_a_research_project(tmp_path, rule_id):
     assert rule_id in fired
 
 
-
 @pytest.mark.parametrize("rule_id", ["STX-S001", "STX-S002", "STX-S003"])
-def test_script_structure_rule_is_a_warning_in_a_research_project(tmp_path, rule_id):
+def test_script_structure_rule_is_an_error_in_a_research_project(tmp_path, rule_id):
     # Arrange
     place, source = _EXAMPLES[rule_id]
     file = _project(tmp_path, "research") / place
+    file.parent.mkdir(parents=True)
+    file.write_text(source)
+    # Act
+    severities = {i.rule.severity for i in lint_file(str(file)) if i.rule.id == rule_id}
+    # Assert
+    assert severities == {"error"}
+
+
+@pytest.mark.parametrize("rule_id", ["STX-S001", "STX-S002", "STX-S003"])
+def test_project_lowers_a_script_structure_rule_by_its_own_setting(tmp_path, rule_id):
+    # Arrange
+    place, source = _EXAMPLES[rule_id]
+    root = _project(tmp_path, "research")
+    (root / "pyproject.toml").write_text(
+        f'[tool.scitex-dev.linter.per-rule-severity]\n"{rule_id}" = "warning"\n'
+    )
+    file = root / place
     file.parent.mkdir(parents=True)
     file.write_text(source)
     # Act

@@ -312,6 +312,9 @@ run on research scripts under `scripts/`, because `is_script` excluded script
 directories in every project. It now does so only outside
 `project-type: research`. `tests/scitex_dev/linter/test_checker_research_rules_can_fire.py`
 asks every rule meant for research projects for a finding there.
+STX-S001, S002 and S003 keep their own severity, error, in a research project,
+under `scripts/` and outside it; a project lowers one by name under
+`[tool.scitex-dev.linter.per-rule-severity]`.
 
 ## Open questions
 

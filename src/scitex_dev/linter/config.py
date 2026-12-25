@@ -226,18 +226,16 @@ def load_config(start_path: str | None = None) -> LinterConfig:
         # error via per_rule_severity once its scripts are clean.
         #
         # STX-S001 / S002 / S003 (session decorator, main guard, argparse) are
-        # warnings for the same reason. They are errors by themselves, but
-        # until #1215 they never ran under `scripts/`, so the existing trees
-        # carry findings nobody was shown (measured 2026-12-25: 281 in 631
-        # scripts of three research repos).
+        # NOT pinned here: they keep their own severity, error, in a research
+        # project, under `scripts/` and outside it. A session decorator and a
+        # main guard are what makes a research script traceable, so a project
+        # that still carries old findings lowers them itself, by name, under
+        # `[tool.scitex-dev.linter.per-rule-severity]`.
         _existing_per_rule = config_dict.get("per_rule_severity", {}) or {}
         config_dict["per_rule_severity"] = {
             "STX-I001": "error",
             "STX-I002": "error",
             "STX-I009": "error",
-            "STX-S001": "warning",
-            "STX-S002": "warning",
-            "STX-S003": "warning",
             "STX-S008": "warning",
             **_existing_per_rule,
         }
