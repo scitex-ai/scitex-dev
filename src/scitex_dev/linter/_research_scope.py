@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ._project_parts import project_parts
 from ._rules._base import SCOPE_RESEARCH_SCRIPT
 
 __all__ = [
@@ -46,7 +47,7 @@ def is_test_file(filepath: str) -> bool:
         name.startswith("test_")
         or name.endswith("_test.py")
         or name == "conftest.py"
-        or any(seg in {"tests", "test"} for seg in p.parts)
+        or any(seg in {"tests", "test"} for seg in project_parts(p))
     )
 
 
@@ -65,7 +66,7 @@ def is_research_script(filepath: str, config, *, has_entry_decorator: bool) -> b
         return True
     research = "research" in (getattr(config, "project_types", None) or ())
     script_dirs = getattr(config, "script_dirs", None) or ()
-    parts = Path(filepath).parts
+    parts = project_parts(filepath)
     return research and any(d in parts for d in script_dirs)
 
 

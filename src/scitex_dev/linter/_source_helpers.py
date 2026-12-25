@@ -9,6 +9,8 @@ unchanged — notably ``from .checker import _is_allowed_by_comment`` in
 import re
 from pathlib import Path
 
+from ._project_parts import project_parts
+
 __all__ = ["is_script", "_is_allowed_by_comment", "_STX_ALLOW_RE"]
 
 
@@ -31,7 +33,7 @@ def is_script(filepath: str, config=None) -> bool:
         return False
 
     # Check if file is inside a library directory (e.g., src/)
-    parts = path.parts
+    parts = project_parts(path)
     for lib_dir in config.library_dirs:
         if not lib_dir:
             continue

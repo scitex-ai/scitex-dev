@@ -46,6 +46,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `linter validate-files`:
   - A file that is not valid Python, or not UTF-8, is an error (`STX-U001`) instead of "clean": no rule
     could look into it.
+  - Only folders inside the project decide whether a file is a library, a script or a test. A checkout below
+    `/data/src` or `/data/test` lost rules, and one below a folder `venv` had "no Python files".
   - An unknown key in `[tool.scitex-dev.linter]` is named and ignored. It stopped the linter for the whole
     project. A `pyproject.toml` that cannot be read is named too, and the settings of a parent folder are
     no longer taken instead.
@@ -53,6 +55,7 @@ versions follow [Semantic Versioning](https://semver.org/).
     took the whole cell out. Cells in another language (`%%bash`) are left out as before.
   - `# stx-allow: some-word` without a rule id allows nothing. It switched off every rule on its line,
     as only `# stx-allow` alone should. (No finding in 71 checkouts was hidden that way.)
+- A stored audit result is no longer used when the checkout has new files that git does not know yet.
 - The version fixer replaces `__version__` in single quotes, with a type or with a comment, instead of adding
   a second one. Forms it does not know are left alone and named.
 
