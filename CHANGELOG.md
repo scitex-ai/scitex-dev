@@ -43,6 +43,16 @@ versions follow [Semantic Versioning](https://semver.org/).
   - The pre-push check compares with `origin/develop` or `origin/main` when `origin/HEAD` is missing, and
     looks at every tracked file when origin has nothing. Before, it looked at none and passed. A file
     that was renamed and changed counts too.
+- `linter validate-files`:
+  - A file that is not valid Python, or not UTF-8, is an error (`STX-U001`) instead of "clean": no rule
+    could look into it.
+  - An unknown key in `[tool.scitex-dev.linter]` is named and ignored. It stopped the linter for the whole
+    project. A `pyproject.toml` that cannot be read is named too, and the settings of a parent folder are
+    no longer taken instead.
+  - Notebook cells with IPython commands (`%matplotlib inline`, `!pip …`, `obj?`) are checked. Before, one such line
+    took the whole cell out. Cells in another language (`%%bash`) are left out as before.
+  - `# stx-allow: some-word` without a rule id allows nothing. It switched off every rule on its line,
+    as only `# stx-allow` alone should. (No finding in 71 checkouts was hidden that way.)
 - The version fixer replaces `__version__` in single quotes, with a type or with a comment, instead of adding
   a second one. Forms it does not know are left alone and named.
 

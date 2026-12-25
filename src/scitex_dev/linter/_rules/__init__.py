@@ -61,10 +61,12 @@ from ._session_structure import (
     S008,
 )
 from ._test_quality import TQ001, TQ002, TQ003, TQ004, TQ005, TQ006, TQ007
+from ._unreadable import U001
 
 ALL_RULES = {
     EH001.id: EH001,
     EX001.id: EX001,
+    U001.id: U001,
     HPC001.id: HPC001,
     I001.id: I001,
     I002.id: I002,
@@ -111,6 +113,7 @@ __all__ = [
     "reset_lookup_cache",
     "EH001",
     "EX001",
+    "U001",
     "HPC001",
     "I001",
     "I002",

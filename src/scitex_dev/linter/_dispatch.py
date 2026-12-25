@@ -52,7 +52,17 @@ def lint_file(filepath: str, config=None) -> list:
 
         return lint_rst(path, config=config)
 
-    source = path.read_text(encoding="utf-8")
+    from ._unreadable import not_checked, problem_in
+
+    try:
+        source = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        return [not_checked(f"not UTF-8: {exc.reason}")]
+    line, reason = problem_in(source)
+    if line:
+        lines = source.splitlines()
+        text = lines[line - 1] if line <= len(lines) else ""
+        return [not_checked(reason, line, text)]
     return lint_source(source, filepath=str(path), config=config)
 
 

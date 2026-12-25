@@ -15,7 +15,7 @@ __all__ = ["LinterConfig", "load_config"]
 import fnmatch
 import os
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 if sys.version_info >= (3, 11):
@@ -251,6 +251,20 @@ def load_config(start_path: str | None = None) -> LinterConfig:
     return config
 
 
+def _warn_config(message: str) -> None:
+    import warnings
+
+    warnings.warn(message, UserWarning, stacklevel=4)
+
+
+def _known_only(config: dict, path: Path) -> dict:
+    """Without the keys the linter does not have; one must not stop it."""
+    known = {field_.name for field_ in fields(LinterConfig)}
+    for key in sorted(set(config) - known):
+        _warn_config(f"{path}: the linter has no setting {key!r}; it is ignored")
+    return {key: value for key, value in config.items() if key in known}
+
+
 def _load_pyproject(start_dir: Path) -> dict:
     """
     Walk up directories to find pyproject.toml with the linter config.
@@ -320,9 +334,11 @@ def _load_pyproject(start_dir: Path) -> dict:
                             else:
                                 # Convert kebab-case to snake_case
                                 config[key.replace("-", "_")] = value
-                        return config
-            except Exception:
-                pass
+                        return _known_only(config, pyproject_path)
+            except (OSError, ValueError) as exc:
+                # Not the parent's settings instead: they are another project's.
+                _warn_config(f"{pyproject_path} cannot be read, defaults are used: {exc}")
+                return {}
 
         # Move up one directory
         parent = current.parent
