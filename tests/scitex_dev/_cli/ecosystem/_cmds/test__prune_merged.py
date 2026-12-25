@@ -9,6 +9,7 @@ pointing at the real repo (restored afterwards).
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -22,13 +23,18 @@ from click.testing import CliRunner
 from scitex_dev._cli.ecosystem import register_ecosystem_commands
 
 
-def _run_git(repo: Path, *args: str) -> None:
-    subprocess.run(
+#: 2001-09-09: a branch made then is older than any window.
+LONG_AGO = "1000000000 +0000"
+
+
+def _run_git(repo: Path, *args: str, date: str = LONG_AGO) -> str:
+    return subprocess.run(
         ["git", "-C", str(repo), *args],
         check=True,
         capture_output=True,
         text=True,
-    )
+        env={**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date},
+    ).stdout.strip()
 
 
 def _build_repo(repo: Path) -> None:

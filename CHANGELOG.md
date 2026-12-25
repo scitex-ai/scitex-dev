@@ -10,6 +10,25 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `ecosystem branch-hygiene --execute` and `ecosystem prune-merged --apply` no longer delete work
+  that is not finished:
+  - A branch nothing was committed on yet, or that was made less than `--max-age-hours` ago
+    (24 by default, new for `prune-merged`), stays. It used to count as merged. A branch whose age
+    is not known stays too, and the report says so.
+  - A worktree stays when it holds ignored files that are not plain caches, or another worktree.
+    The report names them.
+  - A merged pull request counts for a branch only when it contains the branch's last commit. New
+    work under the name of an old pull request used to be deleted, on origin too.
+  - Origin is fetched before anything is deleted there, and a branch is deleted only while it is
+    still at the commit that was judged. When the fetch fails, nothing is deleted there.
+  - A worktree in a container or on a disk that is not mounted is no longer forgotten by git.
+    `ecosystem prune-branches` and the `branch-gc` job follow the same rule.
+- Both commands report a deletion or a fetch that failed, also on another host, and end with an
+  exit code other than 0. A host that does not answer counts as an error. The number of deleted
+  branches no longer includes the ones that could not be deleted.
+
 ## [0.75.0] - 2026-12-25
 
 ### Security

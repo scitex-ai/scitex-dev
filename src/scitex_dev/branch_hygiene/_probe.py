@@ -31,17 +31,21 @@ import subprocess
 from pathlib import Path
 
 from ..hygiene._branch_gc_probe import reflog_epoch, run_git
+from ..hygiene._worktree_reach import prune_reachable
 
 __all__ = [
     "current_branch",
     "delete_local_branch",
     "delete_remote_branch",
     "fetch_prune",
+    "has_remote",
     "head_sha",
+    "is_contained",
     "is_dirty",
     "list_local_rows",
     "list_remote_rows",
     "merged_names",
+    "parse_pr_heads",
     "pr_heads",
     "prune_worktrees",
     "reflog_epoch",
@@ -127,6 +131,20 @@ def list_remote_rows(
     return True, rows, ""
 
 
+def has_remote(repo: str | Path, remote: str = "origin") -> bool | None:
+    """Is ``remote`` configured here? ``None`` when git did not answer."""
+    ok, out = run_git(repo, "remote")
+    return remote in out.split() if ok else None
+
+
+def is_contained(repo: str | Path, sha: str, head: str) -> bool:
+    """Is ``sha`` part of ``head``? A commit that is not here is a no."""
+    if sha == head:
+        return True
+    ok, _ = run_git(repo, "merge-base", "--is-ancestor", sha, head)
+    return ok
+
+
 def fetch_prune(repo: str | Path, *, remote: str = "origin") -> tuple[bool, str]:
     """Refresh remote-tracking refs and drop the ones origin no longer has.
 
@@ -158,9 +176,11 @@ def is_dirty(path: str | Path) -> bool | None:
     UNTRACKED FILES COUNT. ``git worktree remove`` refuses on them, so a
     definition that ignored them would predict "clean, removable" for a
     tree git is about to refuse — and the prediction, not the refusal,
-    is what the force decision is made from.
+    is what the force decision is made from. Asked for by name: a user can
+    switch them off with ``status.showUntrackedFiles``, and git's own
+    refusal then does not see them either.
     """
-    ok, out = run_git(path, "status", "--porcelain")
+    ok, out = run_git(path, "status", "--porcelain", "--untracked-files=normal")
     if not ok:
         return None
     return bool(out.strip())
@@ -168,7 +188,7 @@ def is_dirty(path: str | Path) -> bool | None:
 
 def status_entries(path: str | Path) -> tuple[str, ...]:
     """The porcelain lines a forced removal would discard."""
-    ok, out = run_git(path, "status", "--porcelain")
+    ok, out = run_git(path, "status", "--porcelain", "--untracked-files=normal")
     if not ok:
         return ()
     return tuple(line for line in out.splitlines() if line.strip())
@@ -230,8 +250,29 @@ def worktree_touch_epoch(path: str | Path) -> float | None:
     return newest
 
 
-def _gh_heads(repo: str | Path, state: str) -> set[str] | None:
-    """Head branch names of ``state`` PRs, or ``None`` on ANY doubt."""
+def parse_pr_heads(text: str) -> dict[str, tuple[str, ...]] | None:
+    """``gh pr list`` JSON -> ``head branch -> head commits``.
+
+    Several commits for one name, because a name is used again after its
+    pull request was merged. ``None`` when the text is not that listing.
+    """
+    try:
+        payload = json.loads(text or "[]")
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, list):
+        return None
+    heads: dict[str, tuple[str, ...]] = {}
+    for row in payload:
+        name = row.get("headRefName") if isinstance(row, dict) else None
+        if name:
+            oid = row.get("headRefOid")
+            heads[name] = heads.get(name, ()) + ((oid,) if oid else ())
+    return heads
+
+
+def _gh_heads(repo: str | Path, state: str) -> dict[str, tuple[str, ...]] | None:
+    """Heads of ``state`` PRs, or ``None`` on ANY doubt."""
     try:
         res = subprocess.run(
             [
@@ -241,7 +282,7 @@ def _gh_heads(repo: str | Path, state: str) -> set[str] | None:
                 "--state",
                 state,
                 "--json",
-                "headRefName",
+                "headRefName,headRefOid",
                 "--limit",
                 str(PR_LIST_LIMIT),
             ],
@@ -254,25 +295,17 @@ def _gh_heads(repo: str | Path, state: str) -> set[str] | None:
         return None
     if res.returncode != 0:
         return None
-    try:
-        payload = json.loads(res.stdout or "[]")
-    except json.JSONDecodeError:
-        return None
-    if not isinstance(payload, list):
-        return None
-    return {
-        row.get("headRefName", "")
-        for row in payload
-        if isinstance(row, dict) and row.get("headRefName")
-    }
+    return parse_pr_heads(res.stdout)
 
 
-def pr_heads(repo: str | Path, state: str) -> set[str] | None:
-    """Every head branch with a ``state`` pull request. ``None`` = unknown.
+def pr_heads(repo: str | Path, state: str) -> dict[str, tuple[str, ...]] | None:
+    """``head branch -> head commits`` of ``state`` pull requests.
 
-    ``None`` — never an empty set — on gh missing, unauthenticated,
+    THE COMMITS MATTER FOR MERGED ONES. A name is used again after its
+    pull request landed, and the new work behind the old name is not
+    merged. ``None`` — never an empty answer — on gh missing, unauthenticated,
     offline, rate-limited, a non-GitHub remote, or any non-zero exit.
-    An empty set says "GitHub answered: none"; ``None`` says nobody
+    An empty answer says "GitHub answered: none"; ``None`` says nobody
     answered, and those license opposite actions.
     """
     return _gh_heads(repo, state)
@@ -322,18 +355,17 @@ def worktree_remove(
     return run_git(repo, *args, timeout=120)
 
 
-def prune_worktrees(repo: str | Path, *, dry_run: bool = False) -> str:
+def prune_worktrees(
+    repo: str | Path, *, dry_run: bool = False
+) -> tuple[bool, str]:
     """Drop administrative records for directories that are already gone.
 
     A stale registration reports a branch as "in use by a worktree" when
     no worktree exists, so without this the sweep keeps refusing to
-    collect branches nothing is holding.
+    collect branches nothing is holding. A folder that is only not
+    reachable from here is not gone: see :func:`prune_reachable`.
     """
-    args = ["worktree", "prune", "--verbose"]
-    if dry_run:
-        args.append("--dry-run")
-    ok, out = run_git(repo, *args, merge_stderr=True)
-    return out if ok else f"prune failed: {out}"
+    return prune_reachable(repo, dry_run=dry_run)
 
 
 def delete_local_branch(repo: str | Path, branch: str) -> tuple[bool, str]:
@@ -348,10 +380,19 @@ def delete_local_branch(repo: str | Path, branch: str) -> tuple[bool, str]:
 
 
 def delete_remote_branch(
-    repo: str | Path, branch: str, *, remote: str = "origin"
+    repo: str | Path, branch: str, sha: str, *, remote: str = "origin"
 ) -> tuple[bool, str]:
-    """``git push <remote> --delete <branch>``."""
-    return run_git(repo, "push", remote, "--delete", branch, timeout=120)
+    """Delete ``branch`` on ``remote``, but only while it still is ``sha``.
+
+    The lease makes the comparison happen ON THE REMOTE. Another machine
+    can push between our look and our delete, and no local check sees it.
+    """
+    if not sha:
+        return False, "the judged commit is not known, so nothing was deleted"
+    ref = f"refs/heads/{branch}"
+    return run_git(
+        repo, "push", f"--force-with-lease={ref}:{sha}", remote, f":{ref}", timeout=120
+    )
 
 
 # EOF

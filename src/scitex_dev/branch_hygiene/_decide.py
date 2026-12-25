@@ -12,19 +12,25 @@ THE ORDER OF THE CHECKS IS THE DESIGN
 1. protected name        — exact match, at any age
 2. open-PR state UNKNOWN — nobody answered; refuse to judge
 3. open PR               — work someone OWES, not work abandoned
-4. merged into develop   — finished, HOWEVER RECENTLY TOUCHED
-5. age unknown           — refuse to judge
-6. touched inside window — still in flight
-7. otherwise             — stale, drop
+4. nothing committed yet — not finished but not begun, at any age
+5. made inside window    — too young to judge; made unknown, the same
+6. merged into develop   — finished, HOWEVER RECENTLY TOUCHED
+7. age unknown           — refuse to judge
+8. touched inside window — still in flight
+9. otherwise             — stale, drop
+
+**(4) and (5) above (6).** To ancestry, a branch made a second ago IS
+merged: its tip is a commit of develop. The sweep once removed such a
+branch with its worktree and the results in it.
 
 Two of those positions were each bought with a near-miss.
 
-**(2) above (4).** A half-answer from GitHub that happens to carry
+**(2) above (6).** A half-answer from GitHub that happens to carry
 ``merged`` while the open-PR lookup failed would otherwise license a
 drop on the strength of the half that arrived. Deleting an open PR's
 head closes the PR and destroys the review; there is no cheap recovery.
 
-**(4) above (6).** "Untouched for 24h" ALONE keeps every branch whose PR
+**(6) above (8).** "Untouched for 24h" ALONE keeps every branch whose PR
 merged today, because merging touches the branch. Measured, that left a
 keep set of 16 branches across 6 repositories; with the merged rule
 ahead of the age rule it left 1.
@@ -38,12 +44,16 @@ from ._model import (
     DROP_STALE,
     KEEP_AGE_UNKNOWN,
     KEEP_AMBIGUOUS_NAME,
+    KEEP_BASE_UNKNOWN,
     KEEP_CURRENT_HEAD,
+    KEEP_NOTHING_COMMITTED,
     KEEP_OPEN_PR,
     KEEP_PR_UNKNOWN,
     KEEP_PROTECTED,
     KEEP_RECENT,
     KEEP_WORKTREE_BUSY,
+    KEEP_WORKTREE_IGNORED,
+    KEEP_WORKTREE_NESTED,
     KEEP_WORKTREE_UNKNOWN,
     PROTECTED_EXACT,
     WT_KEEP,
@@ -79,6 +89,35 @@ def is_protected(name: str, *, protected: frozenset[str] = PROTECTED_EXACT) -> b
     return name in protected
 
 
+def _too_early(
+    facts: BranchFacts, *, now: float, max_age_hours: float
+) -> tuple[str, str] | None:
+    """``(reason, detail)`` for a branch that has not lived long enough."""
+    if facts.nothing_committed is None:
+        return KEEP_BASE_UNKNOWN, "cannot tell whether anything was committed here"
+    if facts.nothing_committed:
+        return KEEP_NOTHING_COMMITTED, "the tip is a commit of the base branch"
+    hours = age_hours(facts.created_epoch, now=now)
+    if hours is None:
+        return KEEP_AGE_UNKNOWN, "no record of when the branch was made"
+    if hours < max_age_hours:
+        return KEEP_RECENT, f"first seen here {hours:.1f} h ago"
+    return None
+
+
+def worktree_hold(
+    nested: tuple[str, ...] | None, ignored: tuple[str, ...] | None
+) -> tuple[str, str] | None:
+    """``(reason, detail)`` when removing the folder would take more with it."""
+    if nested is None or ignored is None:
+        return KEEP_WORKTREE_UNKNOWN, "cannot tell what else the folder holds"
+    if nested:
+        return KEEP_WORKTREE_NESTED, ", ".join(nested)
+    if ignored:
+        return KEEP_WORKTREE_IGNORED, ", ".join(ignored)
+    return None
+
+
 def classify(
     facts: BranchFacts,
     *,
@@ -104,6 +143,12 @@ def classify(
     if facts.has_open_pr:
         return BranchVerdict(
             name=facts.name, sha=facts.sha, drop=False, reason=KEEP_OPEN_PR
+        )
+    early = _too_early(facts, now=now, max_age_hours=max_age_hours)
+    if early:
+        reason, detail = early
+        return BranchVerdict(
+            name=facts.name, sha=facts.sha, drop=False, reason=reason, detail=detail
         )
     if facts.merged:
         return BranchVerdict(
@@ -149,6 +194,9 @@ def worktree_plan(
         return WT_KEEP, KEEP_CURRENT_HEAD
     if facts.worktree_dirty is None:
         return WT_KEEP, KEEP_WORKTREE_UNKNOWN
+    hold = worktree_hold(facts.worktree_nested, facts.worktree_ignored)
+    if hold:
+        return WT_KEEP, hold[0]
     if not facts.worktree_dirty:
         return WT_REMOVE, ""
     hours = age_hours(facts.worktree_touch_epoch, now=now)
@@ -174,6 +222,7 @@ def decide(
         return verdict
     action, keep_reason = worktree_plan(facts, now=now, max_age_hours=max_age_hours)
     if keep_reason:
+        hold = worktree_hold(facts.worktree_nested, facts.worktree_ignored)
         return BranchVerdict(
             name=verdict.name,
             sha=verdict.sha,
@@ -181,6 +230,7 @@ def decide(
             reason=keep_reason,
             worktree_path=facts.worktree_path,
             worktree_action=WT_KEEP,
+            detail=hold[1] if hold and hold[0] == keep_reason else "",
         )
     return BranchVerdict(
         name=verdict.name,

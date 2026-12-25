@@ -17,9 +17,10 @@ WHAT IT DELETES
 Local ``refs/heads/*`` refs, and nothing else. No remote leg exists — not
 a flag, not a code path. No tags. Nothing elsewhere in ``refs/``. No
 worktree directory, no working-tree file, no stash, no reflog. The engine
-runs exactly one additional mutation, ``git worktree prune``, which only
-drops administrative records whose directory is ALREADY GONE and so
-destroys no files by construction.
+runs exactly one additional mutation, ``git worktree prune``, which drops
+administrative records whose directory is gone, and which is left out
+while a directory is only not reachable from here
+(:mod:`._worktree_reach`).
 
 DELETE MECHANICS
 ----------------
@@ -68,6 +69,7 @@ from ._branch_gc_probe import (
     origin_head_branch,
     run_git,
 )
+from ._worktree_reach import prune_reachable
 
 __all__ = ["gc_repo", "gc_repos"]
 
@@ -284,16 +286,9 @@ def _deleted(verdict: BranchVerdict) -> BranchVerdict:
 
 
 def _prune(repo: str | Path, *, apply: bool) -> str:
-    """``git worktree prune`` — unconditionally safe, so it needs no predicate.
-
-    It only drops administrative records whose directory is already gone.
-    ``--verbose`` is not decoration: without it prune prints NOTHING, so the
-    pass would claim a prune it cannot evidence. ``merge_stderr`` because
-    git writes that report to stderr even on success.
-    """
-    args = ["worktree", "prune", "--verbose"] + ([] if apply else ["--dry-run"])
-    ok, out = run_git(repo, *args, merge_stderr=True)
-    return out if ok else f"prune failed: {out}"
+    """``git worktree prune``, left out while a worktree is only out of reach."""
+    _, text = prune_reachable(repo, dry_run=not apply)
+    return text
 
 
 def _replace(result: RepoBranchGcResult, **changes) -> RepoBranchGcResult:

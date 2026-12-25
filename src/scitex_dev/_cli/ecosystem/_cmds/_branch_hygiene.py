@@ -27,10 +27,10 @@ def _render(outcome, skips) -> None:
         head = f"{result.package or result.repo}"
         if result.error:
             click.echo(f"  ! {head}: {result.error}")
-            continue
         click.echo(f"  {head}  checkout={result.checkout.action}")
         for verdict in result.local + result.remote:
             note = f" [{verdict.worktree_action}]" if verdict.worktree_action else ""
+            note += f" ({verdict.detail})" if verdict.detail else ""
             err = f" ERROR: {verdict.error}" if verdict.error else ""
             click.echo(
                 f"    {_MARK[verdict.drop]} {verdict.name}: {verdict.reason}{note}{err}"
@@ -41,6 +41,8 @@ def _render(outcome, skips) -> None:
                 click.echo(f"        {entry}")
         if result.backup_restore:
             click.echo(f"    restore: {result.backup_restore}")
+        if result.prune:
+            click.echo(f"    worktrees: {result.prune}")
     for host, why in skips:
         click.echo(f"  ~ {host}: {why}")
     click.echo(f"{verb}: {outcome.summary_line()}")
@@ -63,14 +65,21 @@ def register(ecosystem):
                 "removed with it: cleanly when the tree is clean, with "
                 "--force ONLY when it carries uncommitted work whose FILES "
                 "have also gone untouched past the window, and every such "
-                "discard is printed. REMOTE BRANCHES: the same rule, run "
+                "discard is printed. A branch nothing was committed on yet, "
+                "or made inside --max-age-hours, stays. So does a worktree "
+                "with ignored files that are not plain caches, or with "
+                "another worktree inside. REMOTE BRANCHES: the same rule, run "
                 "ONCE for the fleet — remote refs are shared, so a per-host "
-                "pass is N times the API calls for one effect. Anything "
+                "pass is N times the API calls for one effect. Origin is "
+                "fetched first, and only the commit that was judged is "
+                "deleted; without a fetch nothing is. Anything "
                 "that could not be measured is KEPT and says which signal "
                 "was missing. A verified git bundle of every doomed local "
                 "branch is written before the first deletion and the "
                 "restore command is printed; if the bundle cannot be "
-                "verified, nothing is deleted."
+                "verified, nothing is deleted. Exit code: 2 when a "
+                "repository, origin or a host could not be read, 1 when a "
+                "deletion failed, 0 otherwise."
             ),
             examples=(
                 Example(

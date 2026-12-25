@@ -43,8 +43,12 @@ def facts(name: str, **kwargs) -> BranchFacts:
     base = {
         "sha": "deadbeef",
         "last_commit_epoch": NOW - 100 * HOUR,
+        "created_epoch": NOW - 100 * HOUR,
+        "nothing_committed": False,
         "merged": False,
         "has_open_pr": False,
+        "worktree_ignored": (),
+        "worktree_nested": (),
     }
     base.update(kwargs)
     return BranchFacts(name=name, **base)
@@ -198,6 +202,51 @@ def test_unmeasurable_age_is_kept():
 
 
 # ------------------------------------------------------------------ #
+# Fresh work looks merged. It is not.                                 #
+# ------------------------------------------------------------------ #
+
+
+def test_a_branch_nothing_was_committed_on_is_kept_at_any_age():
+    """Its tip is a commit of develop, so ancestry calls it merged."""
+    # Arrange
+    branch = facts("feat/new", merged=True, nothing_committed=True)
+    # Act
+    verdict = classify(branch, now=NOW)
+    # Assert
+    assert verdict.reason == "nothing-committed-yet"
+
+
+def test_a_merged_branch_made_inside_the_window_is_kept():
+    """Merged or not, an hour is too short to call it finished."""
+    # Arrange
+    branch = facts("feat/quick", merged=True, created_epoch=NOW - HOUR)
+    # Act
+    verdict = classify(branch, now=NOW)
+    # Assert
+    assert verdict.reason == KEEP_RECENT
+
+
+def test_a_merged_branch_of_unknown_age_is_kept():
+    """No reflog, no age, no deletion."""
+    # Arrange
+    branch = facts("feat/undated", merged=True, created_epoch=None)
+    # Act
+    verdict = classify(branch, now=NOW)
+    # Assert
+    assert verdict.reason == KEEP_AGE_UNKNOWN
+
+
+def test_a_branch_is_kept_when_the_base_could_not_be_read():
+    """Without the base nobody can say whether work was started."""
+    # Arrange
+    branch = facts("feat/opaque-base", merged=True, nothing_committed=None)
+    # Act
+    verdict = classify(branch, now=NOW)
+    # Assert
+    assert verdict.reason == "base-unreadable"
+
+
+# ------------------------------------------------------------------ #
 # Worktrees — the three shapes, told apart.                           #
 # ------------------------------------------------------------------ #
 
@@ -267,6 +316,52 @@ def test_a_dirty_worktree_with_no_file_dates_keeps_both():
     action, reason = worktree_plan(branch, now=NOW)
     # Assert
     assert (action, reason) == (WT_KEEP, KEEP_WORKTREE_UNKNOWN)
+
+
+def test_a_worktree_that_holds_another_is_kept():
+    """The other one would go with the folder, saved or not."""
+    # Arrange
+    branch = facts(
+        "feat/outer",
+        worktree_path="/wt",
+        worktree_dirty=False,
+        worktree_nested=("/wt/.worktrees/inner",),
+    )
+    # Act
+    verdict = decide(branch, now=NOW)
+    # Assert
+    assert verdict.detail == "/wt/.worktrees/inner"
+
+
+def test_a_worktree_with_ignored_results_is_kept_even_when_forced():
+    """``--force`` answers for old uncommitted files, not for these."""
+    # Arrange
+    branch = facts(
+        "feat/results",
+        worktree_path="/wt",
+        worktree_dirty=True,
+        worktree_touch_epoch=NOW - 100 * HOUR,
+        worktree_ignored=("results/",),
+    )
+    # Act
+    action, reason = worktree_plan(branch, now=NOW)
+    # Assert
+    assert (action, reason) == (WT_KEEP, "worktree-holds-ignored-files")
+
+
+def test_a_worktree_whose_content_is_unknown_is_kept():
+    """Git did not list the ignored files: nobody knows what would go."""
+    # Arrange
+    branch = facts(
+        "feat/unlisted",
+        worktree_path="/wt",
+        worktree_dirty=False,
+        worktree_ignored=None,
+    )
+    # Act
+    _, reason = worktree_plan(branch, now=NOW)
+    # Assert
+    assert reason == KEEP_WORKTREE_UNKNOWN
 
 
 def test_the_primary_checkout_is_never_removed():
