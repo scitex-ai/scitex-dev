@@ -10,6 +10,19 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `rename-symbols` (also as a Python function and MCP tool) no longer loses files or breaks links.
+  It works out beforehand where every path ends up and changes nothing if two would meet:
+  - Several files that would get the same name are refused. Until now all but one were lost.
+  - Merging a directory into an existing one no longer replaces a different file there, also not
+    one that git ignores. Files with equal content are still merged.
+  - Links are changed only if the thing they point at really moves. Links to places outside the
+    directory stay as they are and are listed as skipped (`link_outside`).
+  - A git that fails, or needs more than 60 seconds, stops the rename. It used to count as
+    "no uncommitted changes".
+  - The MCP tool reports a refused rename as a failure, not as a success.
+
 ## [0.76.0] - 2026-12-25
 
 ### Fixed

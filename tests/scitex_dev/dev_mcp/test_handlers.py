@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import subprocess
 
 import pytest
 
@@ -71,3 +72,38 @@ def test_list_versions_handler_runs_payload_data_scitex_dev_0_0_0():
     )
     payload = json.loads(out)
     assert payload["data"] == {"scitex-dev": "0.0.0"}
+
+
+@pytest.fixture
+def repo_with_a_clash(tmp_path):
+    """A clean repository in which old_app/x would replace new_app/x."""
+    for name in ("old_app", "new_app"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "x.txt").write_text(f"{name[:3]} text\n")
+    who = ["-c", "user.name=t", "-c", "user.email=t@t.invalid"]
+    for command in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "start"]):
+        subprocess.run(["git", "-C", str(tmp_path), *who, *command], check=True)
+    return tmp_path
+
+
+def test_refused_rename_is_no_success(repo_with_a_clash):
+    # Arrange
+    call = handlers.rename_handler(
+        "old_app", "new_app", directory=str(repo_with_a_clash), confirm=True
+    )
+    # Act
+    answer = json.loads(asyncio.run(call))
+    # Assert
+    assert (answer["success"], "x.txt" in answer["error"]) == (False, True)
+
+
+def test_rename_says_when_git_cannot_answer(repo_with_a_clash):
+    # Arrange
+    (repo_with_a_clash / ".git" / "index").write_bytes(b"not an index")
+    call = handlers.rename_handler(
+        "old_app", "new_app", directory=str(repo_with_a_clash), confirm=True
+    )
+    # Act
+    answer = json.loads(asyncio.run(call))
+    # Assert
+    assert answer["error"].startswith("Cannot tell whether")
