@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 # File: src/scitex_dev/hooks/require_mergeable_verdict.sh
 #
-# PRE-TOOL-USE HOOK — refuse `gh pr merge` without a machine verdict.
+# PRE-TOOL-USE HOOK — refuse a merge without a machine verdict.
 #
 # The operator asked for this as a HOOK rather than a prompt, in these words
 # (Telegram, 2026-08-09):
@@ -45,36 +45,33 @@ _hook_block() {
     exit 2
 }
 
-# Only gate the command we mean. Anything else passes untouched: a gate that
-# fires on unrelated commands gets disabled, and a disabled gate is no gate.
-_is_pr_merge() {
-    local cmd="$1"
-    [[ "$cmd" == *"gh"* ]] && [[ "$cmd" == *" pr "* ]] && [[ "$cmd" == *" merge"* ]]
-}
+# Beside the REAL file: installed, this script is usually a symlink.
+HOOK_DIR="$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")"
+readonly HOOK_DIR
+readonly EXIT_UNREADABLE_PAYLOAD=3
 
 main() {
-    local payload command
-    payload="$(cat)"
+    local targets rc repo number
 
-    command="$(printf '%s' "$payload" |
-        "${SCITEX_DEV_PYTHON:-python3}" -c \
-            'import json,sys
-try:
-    d = json.load(sys.stdin)
-except Exception:
-    sys.exit(0)
-print((d.get("tool_input") or {}).get("command", ""))' 2>/dev/null)"
+    # Only gate the command we mean. Anything else passes untouched: a gate
+    # that fires on unrelated commands gets disabled, and a disabled gate is
+    # no gate.
+    targets="$("${SCITEX_DEV_PYTHON:-python3}" -I "$HOOK_DIR/_merge_targets.py")"
+    rc=$?
 
     # An UNREADABLE payload is not an absent one. We cannot tell whether this
     # is a merge, so we cannot claim it is safe -- but neither can we block
     # every tool call on a parse failure. Pass, and say so, loudly enough to
     # be found in a transcript.
-    if [[ -z "$command" ]]; then
+    if [[ "$rc" -eq "$EXIT_UNREADABLE_PAYLOAD" ]]; then
         printf 'require_mergeable_verdict: could not read tool_input.command; NOT gating this call\n' >&2
+        _hook_allow
+    elif [[ "$rc" -ne 0 ]]; then
+        printf 'require_mergeable_verdict: the command could not be examined (exit %s); NOT gating this call\n' "$rc" >&2
         _hook_allow
     fi
 
-    _is_pr_merge "$command" || _hook_allow
+    [[ -n "$targets" ]] || _hook_allow
 
     if ! command -v scitex-dev >/dev/null 2>&1; then
         _hook_block "BLOCKED: \`scitex-dev\` is not on PATH, so the merge verdict cannot be obtained.
@@ -82,16 +79,30 @@ This hook ships WITH scitex-dev; if the command is missing, the install is broke
 Absence of the checker is not permission to merge."
     fi
 
-    local verdict_output rc
-    verdict_output="$(scitex-dev ci verify 2>&1)"
+    while IFS=$'\t' read -r repo number; do
+        if [[ "$repo" == "?" ]]; then
+            _hook_block "BLOCKED: this command merges a pull request, but ${number}.
+
+The verdict is asked for one pull request of one repository, and neither is
+guessed from the working directory. Write both literally:
+    gh pr merge 123 --repo owner/repo"
+        fi
+        _require_ready "$repo" "$number"
+    done <<<"$targets"
+    _hook_allow
+}
+
+_require_ready() {
+    local repo="$1" number="$2" verdict_output rc
+    verdict_output="$(scitex-dev ci verify "$number" --repo "$repo" 2>&1 </dev/null)"
     rc=$?
 
     case "$rc" in
     "$EXIT_READY")
-        _hook_allow
+        return 0
         ;;
     "$EXIT_NOT_READY")
-        _hook_block "BLOCKED: \`scitex-dev ci verify\` says this PR is NOT ready to merge.
+        _hook_block "BLOCKED: \`scitex-dev ci verify\` says ${repo}#${number} is NOT ready to merge.
 
 ${verdict_output}
 
@@ -99,7 +110,7 @@ Fix the named check, or merge deliberately outside this hook if you have a
 reason the checker cannot see -- but do not merge because a badge looked green."
         ;;
     "$EXIT_CANNOT_DETERMINE")
-        _hook_block "BLOCKED: \`scitex-dev ci verify\` COULD NOT DETERMINE whether this PR is mergeable.
+        _hook_block "BLOCKED: \`scitex-dev ci verify\` COULD NOT DETERMINE whether ${repo}#${number} is mergeable.
 
 ${verdict_output}
 

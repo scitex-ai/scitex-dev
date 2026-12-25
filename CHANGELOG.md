@@ -26,6 +26,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   within the last three days. Until now only the time of the top folder counted. It also keeps one
   that holds ignored files other than caches, another worktree, or a commit on no branch, tag or
   remote: git deletes these without a word. The dry run gives the same answer.
+- Two shipped agent hooks refused everything:
+  - `require_mergeable_verdict` asked `ci verify` without saying which pull request, so no merge passed. It
+    now reads number and repository from the command, also from `gh api -X PUT .../pulls/N/merge`, which it did
+    not see before. A command that does not name both literally is refused with the form to use.
+  - `run_lint` passed `--new-only`, which the linter refuses, so every Python edit was blocked. It now reports
+    every error in the edited file.
 - `hooks enable-pre-commit` and `hooks enable-pre-push` no longer switch off hooks that already run
   from `.git/hooks`. They name them and change nothing; `--force` goes on and says which ones stop.
 - "Could not look" is no longer reported as "fine":
