@@ -89,6 +89,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   `not_checked`.
 - `ecosystem audit-mcp-tools` also finds a server in `_server` or `_mcp._server`, as in
   scitex-dev itself. Its errors are warnings there (`§6w` and the like) and say what to do.
+- `ecosystem audit-mcp-tools` names a server module that does not load, with its error, under
+  `not checked:`. It said that the package has no server.
 - `skills list` and the other skill readers stopped with "ambiguous skill namespace" where
   scitex-app or scitex-ui is installed next to scitex-sdk, their successor. The successor is
   taken now, and a log line says so. The registry names it in `superseded_by`. Two unrelated

@@ -59,7 +59,7 @@ The matrix layout mirrors `audit-cli` ([CLI §1d](../02_cli/07_audit-cli.md)).
 
 - **Output:** human-readable findings on stderr; machine-readable summary on stdout when `--json` passed.
 - **Exit code:** `0` without an error-severity finding, `1` with one. For a single package that could not be audited `2`; with `--all` that is `1`.
-- **Not checked:** when a part could not look, for example because the umbrella `scitex` or the package `fastmcp` is not installed, the output says `not checked:` with the reason, and `--json` has it in `not_checked`. It does not change the exit code.
+- **Not checked:** when a part could not look, for example because the umbrella `scitex` or the package `fastmcp` is not installed, or because a module where the server is looked for does not load, the output says `not checked:` with the reason, and `--json` has it in `not_checked`. It does not change the exit code.
 
 ## Operational notes
 
