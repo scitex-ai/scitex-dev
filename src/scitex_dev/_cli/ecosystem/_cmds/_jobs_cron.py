@@ -106,7 +106,7 @@ def register(ecosystem) -> None:
         "--dry-run",
         is_flag=True,
         default=False,
-        help="Print the managed block that would be written; do not touch crontab.",
+        help="Print the managed block that would be written (with --name: the crontab that would result); do not touch crontab.",
     )
     @click.option(
         "-y", "--yes", is_flag=True, default=False, help="Confirm the crontab write."
@@ -122,8 +122,21 @@ def register(ecosystem) -> None:
             if not jobs:
                 raise click.ClickException(f"no cron-kind job named {name!r}")
 
-        if dry_run:
+        if dry_run and name is None:
             click.echo(cb.render_block(jobs))
+            return
+        if dry_run:
+            state = _crontab.read_crontab_state()
+            if not state.readable:
+                click.echo(
+                    f"the crontab could not be read ({state.reason}); "
+                    "this preview starts from an empty one",
+                    err=True,
+                )
+            try:
+                click.echo(cb.upsert_line(state.text, jobs[0]), nl=False)
+            except cb.DamagedBlockError as exc:
+                raise click.ClickException(str(exc)) from exc
             return
 
         if not yes:

@@ -381,4 +381,90 @@ def test_the_reconcile_does_not_call_an_unreadable_crontab_correct(box):
     assert "cron: ERROR reading crontab" in result.stdout
 
 
+# -- a job is named by its whole name ---------------------------------------
+
+_ONE = "1 * * * * a # scitex-dev-ecosystem: one"
+_ONE_B = "2 * * * * b # scitex-dev-ecosystem: one-b"
+_BOTH = "\n".join([cb.BLOCK_BEGIN, _ONE, _ONE_B, cb.BLOCK_END]) + "\n"
+_CRON = ("ecosystem", "dev", "cron")
+
+
+def test_uninstalling_one_job_leaves_a_job_whose_name_only_begins_the_same(box):
+    # Arrange
+    box.put(_BOTH)
+    # Act
+    box.run(*_CRON, "uninstall", "--name", "one", "--yes")
+    # Assert
+    assert _managed(box.table()) == [_ONE_B]
+
+
+def test_disabling_one_job_leaves_a_job_whose_name_only_begins_the_same(box):
+    # Arrange
+    box.put(_BOTH)
+    # Act
+    box.run(*_CRON, "disable", "one", "--yes")
+    # Assert
+    assert _managed(box.table()) == [cb.DISABLED_PREFIX + _ONE, _ONE_B]
+
+
+def test_enabling_one_job_leaves_a_job_whose_name_only_begins_the_same(box):
+    # Arrange
+    parked = cb.DISABLED_PREFIX + _ONE_B
+    box.put(_BOTH.replace(_ONE, cb.DISABLED_PREFIX + _ONE).replace(_ONE_B, parked))
+    # Act
+    box.run(*_CRON, "enable", "one", "--yes")
+    # Assert
+    assert _managed(box.table()) == [_ONE, parked]
+
+
+def test_a_job_is_not_reported_as_there_because_of_a_longer_name():
+    # Arrange
+    text = f"{cb.BLOCK_BEGIN}\n{_ONE_B}\n{cb.BLOCK_END}\n"
+    # Act
+    state = cb.is_line_enabled(text, "one")
+    # Assert
+    assert state is None
+
+
+# -- the preview of one selected job ----------------------------------------
+
+
+def test_the_preview_of_one_job_is_the_crontab_that_the_install_writes(box):
+    # Arrange
+    box.put(OWN + _BOTH)
+    preview = box.run(*_CRON, "install", "--name", "ci-watch", "--dry-run").stdout
+    # Act
+    box.run(*_CRON, "install", "--name", "ci-watch", "--yes")
+    # Assert
+    assert preview == box.table()
+
+
+def test_the_preview_of_one_job_writes_nothing(box):
+    # Arrange
+    box.put(OWN + _BOTH)
+    # Act
+    box.run(*_CRON, "install", "--name", "ci-watch", "--dry-run")
+    # Assert
+    assert box.calls() == ["-l"]
+
+
+def test_the_preview_of_one_job_says_when_the_crontab_could_not_be_read(box):
+    # Arrange
+    box.put(OWN)
+    box.flag("broken")
+    # Act
+    result = box.run(*_CRON, "install", "--name", "ci-watch", "--dry-run")
+    # Assert
+    assert "the crontab could not be read" in result.stderr
+
+
+def test_the_preview_of_one_job_names_a_damaged_block(box):
+    # Arrange
+    box.put(_NO_END)
+    # Act
+    result = box.run(*_CRON, "install", "--name", "ci-watch", "--dry-run")
+    # Assert
+    assert (result.returncode, "has no END line" in result.stderr) == (1, True)
+
+
 # EOF

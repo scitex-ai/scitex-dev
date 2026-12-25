@@ -33,6 +33,15 @@ def _line_marker(name: str) -> str:
     return f"{LINE_MARKER_PREFIX}{name}"
 
 
+def _is_line_of(line: str, name: str) -> bool:
+    """Is ``line`` the managed line of the job ``name``, by its whole name?
+
+    ``endswith``, not ``in``: the marker of ``one`` is also a part of the
+    marker of ``one-b``.
+    """
+    return line.rstrip().endswith(_line_marker(name))
+
+
 def build_cron_line(job: _jobs.JobSpec) -> str:
     """Build one managed crontab line for a cron-kind ``job``."""
     if "\n" in job.command:
@@ -120,12 +129,10 @@ def upsert_line(text: str, job: _jobs.JobSpec) -> str:
     if begin is None:
         return upsert_block(text, [job])
     end = next(i for i in range(begin, len(lines)) if lines[i].strip() == BLOCK_END)
-    marker = _line_marker(job.name)
     new_line = build_cron_line(job)
-    # endswith, not `in`: the marker of "one" is also part of that of "one-b".
     block: list[str] = []
     for line in [*lines[begin + 1 : end], new_line]:
-        if not line.rstrip().endswith(marker):
+        if not _is_line_of(line, job.name):
             block.append(line)
         elif new_line not in block:
             block.append(new_line)
@@ -138,11 +145,10 @@ def remove_line(text: str, name: str) -> tuple[str, int]:
     Returns ``(new_text, removed_count)``. If removing the line empties
     the block, the BEGIN/END markers are dropped too.
     """
-    marker = _line_marker(name)
     kept: list[str] = []
     removed = 0
     for line in text.splitlines():
-        if marker in line and line.strip() != BLOCK_BEGIN:
+        if _is_line_of(line, name):
             removed += 1
             continue
         kept.append(line)
@@ -174,14 +180,13 @@ def set_line_enabled(text: str, name: str, enabled: bool) -> tuple[str, int]:
     so ``enable`` restores exactly what was there instead of re-deriving it
     from a JobSpec that may since have changed.
     """
-    marker = _line_marker(name)
     out: list[str] = []
     hits = 0
     for line in text.splitlines():
         stripped = line.lstrip()
         is_disabled = stripped.startswith(DISABLED_PREFIX)
         body = stripped[len(DISABLED_PREFIX) :] if is_disabled else line
-        if marker not in body or body.strip() == BLOCK_BEGIN:
+        if not _is_line_of(body, name):
             out.append(line)
             continue
         hits += 1
@@ -199,12 +204,11 @@ def is_line_enabled(text: str, name: str) -> bool | None:
     Collapsing "absent" into "disabled" would let ``list`` report a job as
     merely paused when it was never installed at all.
     """
-    marker = _line_marker(name)
     for line in text.splitlines():
         stripped = line.lstrip()
         is_disabled = stripped.startswith(DISABLED_PREFIX)
         body = stripped[len(DISABLED_PREFIX) :] if is_disabled else line
-        if marker not in body or body.strip() == BLOCK_BEGIN:
+        if not _is_line_of(body, name):
             continue
         return not is_disabled
     return None
