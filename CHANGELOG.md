@@ -28,6 +28,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Both commands report a deletion or a fetch that failed, also on another host, and end with an
   exit code other than 0. A host that does not answer counts as an error. The number of deleted
   branches no longer includes the ones that could not be deleted.
+- A checkout whose git state could not be read (a busy machine, a damaged repository) was
+  reported as clean with nothing to push. `get_git_status`, the versions of other hosts and
+  the dashboard now say "not checked"; `list_versions` names the reason as an issue.
 
 ## [0.75.0] - 2026-12-25
 
