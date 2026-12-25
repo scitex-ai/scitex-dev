@@ -83,6 +83,17 @@ versions follow [Semantic Versioning](https://semver.org/).
   journal stays now and is listed as `database_journals_kept`. If an earlier version moved one, stop
   the programs that use the database, remove the link beside the `.db`, and move the file back from
   `<package>/runtime/`.
+- `linter format-files` could change what a program does, or break it, without a word. It dropped the
+  options of `pd.read_csv`, `np.load` and `savefig`, return types and comments in signatures, and
+  other code on the line of `plt.show()`; it damaged lines with Japanese or other non-English
+  text; it put an import above `from __future__`. It now writes a change only when the result
+  compiles, differs in nothing else and keeps every comment. Each place it leaves alone is printed as
+  `Not fixed FILE:LINE: reason` (`not_fixed` with `--json`; new argument `not_fixed` of `fix_source`
+  and `fix_file`). Calls that do not show their file type, such as `np.load(path)`, are now left alone
+  too.
+- `linter format-files` replaces a file as a whole, so a crash cannot leave half of it. Windows line
+  ends and the letters of a notebook stay as they are. A file that cannot be read is named, the
+  others are still done, and the command ends with 1.
 
 ## [0.75.0] - 2026-12-25
 
