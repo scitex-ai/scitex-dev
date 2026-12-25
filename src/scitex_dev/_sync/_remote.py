@@ -22,6 +22,7 @@ from typing import Any
 
 from .._core.config import DevConfig, HostConfig, get_enabled_hosts, load_config
 from ._local import _build_ssh_args, _get_host_packages
+from ._own_stash import find_entry, new_tag, put_back
 
 # ---------------------------------------------------------------------------
 # SSH helper (filters X11 noise)
@@ -215,6 +216,71 @@ def remote_commit(
     return results
 
 
+def _pull_one(path: Path, *, stash: bool) -> dict[str, Any]:
+    """Pull one checkout; edits set aside for it come back whatever happens."""
+    own = ""
+    if stash:
+        tag = new_tag()
+        try:
+            made = subprocess.run(
+                ["git", "-C", str(path), "stash", "push", "-m", tag],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            problem = "" if made.returncode == 0 else made.stderr.strip() or "failed"
+        except subprocess.TimeoutExpired as exc:
+            problem = str(exc)
+        own = find_entry(path, tag)
+        if problem:
+            error = f"git stash: {problem}"
+            kept = put_back(path, own) if own else ""
+            return {
+                "status": "error",
+                "error": f"{error}; {kept}" if kept else error,
+                "stashed": bool(own),
+            }
+
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(path), "pull", "origin"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        output = result.stdout.strip()
+        error_lines = [
+            line
+            for line in result.stderr.strip().splitlines()
+            if "X11 forwarding" not in line
+        ]
+        messages = "\n".join(error_lines).strip()
+        pull_error = "" if result.returncode == 0 else messages
+        if result.returncode != 0 and not pull_error:
+            pull_error = f"exit code {result.returncode}"
+    except (OSError, subprocess.SubprocessError) as exc:
+        output, messages, pull_error = "", "", str(exc)
+
+    kept = put_back(path, own) if own else ""
+    if pull_error:
+        where = kept or (
+            "the uncommitted edits are back in the checkout" if own else ""
+        )
+        return {
+            "status": "error",
+            "error": f"{pull_error}\n{where}" if where else pull_error,
+            "stashed": bool(own),
+        }
+    if kept:
+        return {
+            "status": "stash_conflict",
+            "output": output or messages,
+            "stashed": True,
+            "error": kept,
+        }
+    return {"status": "ok", "output": output or messages, "stashed": bool(own)}
+
+
 def pull_local(
     packages: list[str] | None = None,
     confirm: bool = False,
@@ -232,7 +298,8 @@ def pull_local(
     confirm : bool
         If False (default), preview only.
     stash : bool
-        If True (default), stash local changes before pull and pop after.
+        If True (default), set uncommitted edits to tracked files aside for
+        the pull and put exactly those back. Other stash entries are not touched.
         If False and repo is dirty, pull proceeds as-is (may fail).
     config : DevConfig | None
         Configuration.
@@ -240,7 +307,9 @@ def pull_local(
     Returns
     -------
     dict
-        {package: {status, output|commands, stashed}}.
+        {package: {status, output|commands, stashed}}. ``stashed`` is True only
+        when there were edits to set aside. After a conflict the status is
+        ``stash_conflict`` and ``error`` names the stash entry with the edits.
     """
     if config is None:
         config = load_config()
@@ -266,7 +335,9 @@ def pull_local(
             text=True,
             timeout=10,
         )
-        is_dirty = bool(status_result.stdout.strip())
+        changes = status_result.stdout.splitlines()
+        is_dirty = bool(changes)
+        has_edits = any(not line.startswith("??") for line in changes)
 
         if not confirm:
             entry: dict[str, Any] = {
@@ -275,71 +346,13 @@ def pull_local(
             }
             if is_dirty:
                 entry["dirty"] = True
-                if stash:
+                if stash and has_edits:
                     entry["note"] = "repo is dirty; would stash before pull"
             results[pkg.name] = entry
             continue
 
         try:
-            did_stash = False
-            if is_dirty and stash:
-                stash_result = subprocess.run(
-                    ["git", "-C", str(path), "stash"],
-                    capture_output=True,
-                    text=True,
-                    timeout=30,
-                )
-                if stash_result.returncode != 0:
-                    results[pkg.name] = {
-                        "status": "error",
-                        "error": stash_result.stderr.strip() or "git stash failed",
-                        "stashed": False,
-                    }
-                    continue
-                did_stash = True
-
-            result = subprocess.run(
-                ["git", "-C", str(path), "pull", "origin"],
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
-            stdout = result.stdout.strip()
-            stderr = result.stderr.strip()
-            stderr_lines = [
-                line for line in stderr.splitlines() if "X11 forwarding" not in line
-            ]
-            stderr = "\n".join(stderr_lines).strip()
-
-            if did_stash:
-                pop_result = subprocess.run(
-                    ["git", "-C", str(path), "stash", "pop"],
-                    capture_output=True,
-                    text=True,
-                    timeout=30,
-                )
-                if pop_result.returncode != 0:
-                    results[pkg.name] = {
-                        "status": "stash_conflict",
-                        "output": stdout or stderr,
-                        "stashed": True,
-                        "error": pop_result.stderr.strip()
-                        or "git stash pop failed; resolve conflicts manually",
-                    }
-                    continue
-
-            if result.returncode == 0:
-                results[pkg.name] = {
-                    "status": "ok",
-                    "output": stdout or stderr,
-                    "stashed": did_stash,
-                }
-            else:
-                results[pkg.name] = {
-                    "status": "error",
-                    "error": stderr or f"exit code {result.returncode}",
-                    "stashed": did_stash,
-                }
+            results[pkg.name] = _pull_one(path, stash=stash)
         except Exception as e:
             results[pkg.name] = {"status": "error", "error": str(e)}
     return results

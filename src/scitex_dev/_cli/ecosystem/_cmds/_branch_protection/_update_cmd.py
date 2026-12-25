@@ -25,10 +25,15 @@ Policy (from lead msg a3c59d1a):
   enforce_admins (main)        = False  (release flow needs the admin merge
                                           + tag-push to fire PyPI; locking
                                           admin out would wedge releases)
-  required_pull_request_reviews = OMIT  (CI-green is the only gate)
+  required_pull_request_reviews = none of its own (CI-green is the only gate)
   required_linear_history      = True   (matches the squash-merge convention)
   allow_force_pushes           = False
   allow_deletions               = False
+
+The PUT replaces the whole rule, so what somebody set by hand is read first
+and sent along: review rules, push restrictions, and the required checks where
+the policy itself finds none. When a present setting cannot be read, nothing is
+sent for that repository and the command exits 1.
 
 CLAssistant is deliberately HELD OUT of the required set today — the bot
 has a documented transient timing failure mode; making it blocking would
@@ -74,7 +79,10 @@ def register(ecosystem):
                 "Applies the policy (lead msg a3c59d1a) to DISTRIBUTION's "
                 "`develop` and/or `main` branch. Required contexts are "
                 "computed live from the repo's published workflows so we "
-                "never demand a check the repo cannot publish. --dry-run "
+                "never demand a check the repo cannot publish. Review "
+                "rules and push restrictions that are set today are kept. "
+                "When the present settings cannot be read, nothing is sent "
+                "for that repository and the exit code is 1. --dry-run "
                 "is the default; pass --execute to actually PUT. Pass "
                 "`all` as DISTRIBUTION to roll out across every "
                 "ECOSYSTEM repo. With --deletion-only this is the "

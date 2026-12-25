@@ -13,6 +13,8 @@ function renderWorktreeStatus(gitInfo) {
     const parts = [];
     if (gitInfo.dirty) {
         parts.push('<span class="wt-dirty">dirty</span>');
+    } else if (gitInfo.dirty === null) {
+        parts.push('<span class="wt-dirty">not checked</span>');
     } else {
         parts.push('<span class="wt-clean">clean</span>');
     }
@@ -27,6 +29,8 @@ function renderHostWorktreeStatus(h, loading) {
     const parts = [];
     if (h.git_dirty) {
         parts.push('<span class="wt-dirty">dirty</span>');
+    } else if (h.git_dirty === null) {
+        parts.push('<span class="wt-dirty">not checked</span>');
     } else {
         parts.push('<span class="wt-clean">clean</span>');
     }
@@ -129,7 +133,7 @@ function getSourceStatuses(name, info, hostVersions, remoteVersions, rtdStatus) 
             }
             // Downgrade host status if worktree dirty or behind
             if (statuses[h.name] === 'ok') {
-                if (h.git_dirty) statuses[h.name] = 'warn';
+                if (h.git_dirty || h.git_dirty === null) statuses[h.name] = 'warn';
                 if (h.git_behind > 0) statuses[h.name] = 'error';
             }
         }

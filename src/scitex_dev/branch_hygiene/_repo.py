@@ -33,13 +33,15 @@ from typing import Callable
 from ..hygiene._branch_gc_backup import create_backup
 from ..hygiene._branch_gc_model import BranchInfo
 from . import _probe
-from ._decide import decide, decide_remote
+from ._contents import ignored_files, worktree_paths, worktrees_below
+from ._decide import decide, decide_remote, worktree_hold
+from ._history import commits_of_bases, nothing_committed, ref_history
 from ._model import (
     DEFAULT_MAX_AGE_HOURS,
     KEEP_MOVED,
     KEEP_WORKTREE_REFUSED,
     PROTECTED_EXACT,
-    WT_REMOVE,
+    WT_KEEP,
     WT_REMOVE_FORCE,
     BranchFacts,
     BranchVerdict,
@@ -50,14 +52,14 @@ from ._model import (
 
 DEVELOP = "develop"
 
-#: ``(repo, state) -> {head branch names}`` or ``None`` when nobody
-#: answered. Injectable for the same reason :mod:`scitex_dev.hygiene`
+#: ``(repo, state) -> {head branch: (head commits)}`` or ``None`` when
+#: nobody answered. Injectable for the same reason :mod:`scitex_dev.hygiene`
 #: injects its own ``pr_merged`` / ``pr_open``: the tests build REAL
 #: repositories with no GitHub remote, so the honest live answer there
 #: is ``None`` for every branch, which keeps everything and would leave
 #: the delete path untested. The seam is on the OBSERVATION, never on
 #: the decision function under test.
-HeadLookup = Callable[..., "set[str] | None"]
+HeadLookup = Callable[..., "dict[str, tuple[str, ...]] | None"]
 
 
 def align_checkout(
@@ -97,9 +99,19 @@ def align_checkout(
 
 
 def _merged_set(
-    repo: Path, base: str, pattern: str, *, pr_heads: HeadLookup
+    repo: Path,
+    base: str,
+    pattern: str,
+    *,
+    rows: list[tuple[str, str, float | None]],
+    pr_heads: HeadLookup,
+    prefix: str = "",
 ) -> set[str] | None:
     """Ancestry-merged branches, unioned with MERGED-PR heads.
+
+    ``prefix`` is what ancestry puts before the names in ``rows``. A
+    merged pull request speaks for a branch only when its head commit
+    CONTAINS the tip: the name alone also fits new work under an old name.
 
     Two sources because neither is sufficient. Ancestry is local, free
     and cannot lie, and is blind to every squash merge. The pull-request
@@ -111,21 +123,30 @@ def _merged_set(
     merged_prs = pr_heads(repo, "merged")
     if ancestry is None and merged_prs is None:
         return None
-    return set(ancestry or set()) | set(merged_prs or set())
+    merged = {name.removeprefix(prefix) for name in ancestry or ()}
+    for name, sha, _ in rows:
+        heads = merged_prs.get(name, ()) if merged_prs else ()
+        if any(_probe.is_contained(repo, sha, head) for head in heads):
+            merged.add(name)
+    return merged
 
 
 def _facts_for_local(
     repo: Path,
     rows: list[tuple[str, str, float | None]],
     *,
-    open_heads: set[str] | None,
+    open_heads: dict[str, tuple[str, ...]] | None,
     merged: set[str] | None,
-    worktrees: dict[str, tuple[str, bool]] | None,
+    worktrees: dict[str, tuple[str, bool]],
 ) -> list[BranchFacts]:
     facts: list[BranchFacts] = []
+    bases = commits_of_bases(repo)
+    registered = worktree_paths(repo)
     for name, sha, stamp in rows:
-        held = (worktrees or {}).get(name)
+        history = ref_history(repo, f"refs/heads/{name}")
+        held = worktrees.get(name)
         path = held[0] if held else None
+        linked = held is not None and not held[1]
         dirty = _probe.is_dirty(path) if path else None
         touch = _probe.worktree_touch_epoch(path) if path and dirty else None
         facts.append(
@@ -133,13 +154,17 @@ def _facts_for_local(
                 name=name,
                 sha=sha,
                 last_commit_epoch=stamp,
-                last_move_epoch=_probe.reflog_epoch(repo, name),
+                last_move_epoch=history.moved_epoch,
+                created_epoch=history.created_epoch,
+                nothing_committed=nothing_committed(sha, history, bases),
                 merged=None if merged is None else name in merged,
                 has_open_pr=None if open_heads is None else name in open_heads,
                 worktree_path=path,
                 worktree_is_primary=bool(held and held[1]),
                 worktree_dirty=dirty if path else None,
                 worktree_touch_epoch=touch,
+                worktree_ignored=ignored_files(path) if linked else None,
+                worktree_nested=worktrees_below(path, registered) if linked else None,
             )
         )
     return facts
@@ -156,10 +181,28 @@ def _clear_worktree(
     layer has already established that the tree's FILES have gone
     untouched past the window, and the entries it discards are captured
     BEFORE the removal so the report can name them afterwards.
+
+    What git does not refuse on, ignored files and worktrees inside this
+    one, is looked at once more right here: a sweep of many branches takes
+    a while, and people keep working.
     """
     path = verdict.worktree_path
     if not path:
         return verdict, None
+    hold = worktree_hold(
+        worktrees_below(path, worktree_paths(repo)), ignored_files(path)
+    )
+    if hold:
+        kept = BranchVerdict(
+            name=verdict.name,
+            sha=verdict.sha,
+            drop=False,
+            reason=hold[0],
+            worktree_path=path,
+            worktree_action=WT_KEEP,
+            detail=hold[1],
+        )
+        return kept, None
     force = verdict.worktree_action == WT_REMOVE_FORCE
     entries = _probe.status_entries(path) if force else ()
     ok, detail = _probe.worktree_remove(repo, path, force=force)
@@ -229,12 +272,17 @@ def sweep_local(
     ok, rows, error = _probe.list_local_rows(repo)
     if not ok:
         return (), (), "", error
+    worktrees = _probe.worktree_map(repo)
+    if worktrees is None:
+        return (), (), "", "cannot read the list of worktrees; nothing was deleted"
     facts = _facts_for_local(
         repo,
         rows,
         open_heads=pr_heads(repo, "open"),
-        merged=_merged_set(repo, DEVELOP, "refs/heads/", pr_heads=pr_heads),
-        worktrees=_probe.worktree_map(repo),
+        merged=_merged_set(
+            repo, DEVELOP, "refs/heads/", rows=rows, pr_heads=pr_heads
+        ),
+        worktrees=worktrees,
     )
     planned = [
         decide(f, now=moment, max_age_hours=max_age_hours, protected=protected)
@@ -285,9 +333,17 @@ def sweep_remote(
     seven hosts sweeping it is seven times the API calls for one effect,
     and six of those passes find the branch already gone and report a
     failure for it.
+
+    WITHOUT A FETCH THERE IS NO JUDGEMENT. What this clone remembers of
+    the remote can be weeks old, so a fetch that failed ends the leg with
+    an error. A repository without this remote has nothing to sweep.
     """
     moment = time.time() if now is None else now
-    _probe.fetch_prune(repo, remote=remote)
+    if _probe.has_remote(repo, remote) is False:
+        return (), ""
+    fetched, detail = _probe.fetch_prune(repo, remote=remote)
+    if not fetched:
+        return (), f"fetch from {remote} failed, nothing was deleted there: {detail}"
     ok, rows, error = _probe.list_remote_rows(repo, remote=remote)
     if not ok:
         return (), error
@@ -296,21 +352,22 @@ def sweep_remote(
         repo,
         f"refs/remotes/{remote}/{DEVELOP}",
         f"refs/remotes/{remote}/",
+        rows=rows,
         pr_heads=pr_heads,
+        prefix=f"{remote}/",
     )
-    prefix = f"{remote}/"
-    merged_short = (
-        None
-        if merged is None
-        else {n[len(prefix) :] if n.startswith(prefix) else n for n in merged}
-    )
+    bases = commits_of_bases(repo, remote=remote)
     verdicts: list[BranchVerdict] = []
     for name, sha, stamp in rows:
+        history = ref_history(repo, f"refs/remotes/{remote}/{name}")
         facts = BranchFacts(
             name=name,
             sha=sha,
             last_commit_epoch=stamp,
-            merged=None if merged_short is None else name in merged_short,
+            last_move_epoch=history.moved_epoch,
+            created_epoch=history.created_epoch,
+            nothing_committed=nothing_committed(sha, history, bases),
+            merged=None if merged is None else name in merged,
             has_open_pr=None if open_heads is None else name in open_heads,
         )
         verdict = decide_remote(
@@ -319,7 +376,7 @@ def sweep_remote(
         if not (execute and verdict.drop):
             verdicts.append(verdict)
             continue
-        pushed, detail = _probe.delete_remote_branch(repo, name, remote=remote)
+        pushed, detail = _probe.delete_remote_branch(repo, name, sha, remote=remote)
         verdicts.append(
             BranchVerdict(
                 name=name,
@@ -378,7 +435,9 @@ def sweep_repo(
             protected=protected,
             pr_heads=pr_heads,
         )
-        prune = _probe.prune_worktrees(path, dry_run=not execute)
+        pruned, prune = _probe.prune_worktrees(path, dry_run=not execute)
+        if not pruned:
+            error = "; ".join(part for part in (error, prune) if part)
     remote: tuple[BranchVerdict, ...] = ()
     remote_error = ""
     if do_remote:
@@ -399,7 +458,7 @@ def sweep_repo(
         discarded=discarded,
         backup_restore=restore,
         prune=prune,
-        error=error or remote_error,
+        error="; ".join(part for part in (error, remote_error) if part),
     )
 
 

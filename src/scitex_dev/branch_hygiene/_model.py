@@ -87,8 +87,15 @@ KEEP_OPEN_PR = "open-pr"
 #: no cheap recovery is deleting an open PR's head on a half-answer.
 KEEP_PR_UNKNOWN = "pr-state-unknown"
 
-#: Touched inside the window and not already merged.
+#: Made inside the window, or touched inside it and not already merged.
 KEEP_RECENT = "recent"
+
+#: The tip is a commit of develop (or main) itself: nothing was committed
+#: here yet. To ancestry that looks exactly like "merged".
+KEEP_NOTHING_COMMITTED = "nothing-committed-yet"
+
+#: Git did not say which commits the base branches consist of.
+KEEP_BASE_UNKNOWN = "base-unreadable"
 
 #: Neither age signal could be read. Keep, and say which signal is
 #: missing rather than treating an unreadable ref as an ancient one.
@@ -107,6 +114,13 @@ KEEP_WORKTREE_BUSY = "worktree-busy"
 #: not, touched or not. Same posture as every other unknown: keep.
 KEEP_WORKTREE_UNKNOWN = "worktree-state-unknown"
 
+#: Another registered worktree stands inside this one and would go with it.
+KEEP_WORKTREE_NESTED = "worktree-holds-another"
+
+#: It holds ignored files that are not plain caches. Git deletes those
+#: without a word, and no commit has them.
+KEEP_WORKTREE_IGNORED = "worktree-holds-ignored-files"
+
 #: ``git worktree remove`` refused, and no force was authorised.
 KEEP_WORKTREE_REFUSED = "worktree-remove-refused"
 
@@ -122,7 +136,7 @@ KEEP_MOVED = "moved-during-pass"
 # --------------------------------------------------------------------- #
 
 #: Already merged into develop. Finished work goes HOWEVER RECENTLY
-#: TOUCHED: without this, every branch whose PR landed today is kept,
+#: TOUCHED, once the branch itself is older than the window: without this, every branch whose PR landed today is kept,
 #: and the keep set measured 16 branches across 6 repositories instead
 #: of 1.
 DROP_MERGED = "merged-into-develop"
@@ -165,12 +179,16 @@ class BranchFacts:
     sha: str = ""
     last_commit_epoch: float | None = None
     last_move_epoch: float | None = None
+    created_epoch: float | None = None
+    nothing_committed: bool | None = None
     merged: bool | None = None
     has_open_pr: bool | None = None
     worktree_path: str | None = None
     worktree_is_primary: bool = False
     worktree_dirty: bool | None = None
     worktree_touch_epoch: float | None = None
+    worktree_ignored: tuple[str, ...] | None = None
+    worktree_nested: tuple[str, ...] | None = None
 
     @property
     def touched_epoch(self) -> float | None:
@@ -215,6 +233,8 @@ class BranchVerdict:
     worktree_action: str = WT_NONE
     executed: bool = False
     error: str = ""
+    #: What the reason refers to: the file, the folder, the age.
+    detail: str = ""
 
     def to_dict(self) -> dict:
         return {
@@ -226,6 +246,7 @@ class BranchVerdict:
             "worktree_action": self.worktree_action,
             "executed": self.executed,
             "error": self.error,
+            "detail": self.detail,
         }
 
 
@@ -310,7 +331,10 @@ class SweepOutcome:
 
     @property
     def dropped_count(self) -> int:
-        return sum(len(r.dropped) for r in self.results)
+        """Planned deletions, or after a real run the ones that HAPPENED."""
+        return sum(
+            1 for r in self.results for v in r.dropped if v.executed or not self.executed
+        )
 
     @property
     def kept_count(self) -> int:

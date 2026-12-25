@@ -20,7 +20,6 @@ Public API
 from __future__ import annotations
 
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -93,41 +92,20 @@ def build_cron_line(
 
 
 def read_crontab() -> str:
-    """Return the current user's crontab, or ``\"\"`` if none."""
-    try:
-        r = subprocess.run(
-            ["crontab", "-l"],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=15,
-        )
-    except FileNotFoundError as exc:
-        raise RuntimeError("'crontab' not found on PATH") from exc
-    if r.returncode != 0:
-        # crontab -l returns 1 on "no crontab for $USER" — that's empty,
-        # not an error from our perspective.
-        return ""
-    return r.stdout
+    """Return the current user's crontab, or ``""`` if none.
+
+    Raises ``RuntimeError`` when it could not be read.
+    """
+    from .._cli.cron import _crontab
+
+    return _crontab.read_crontab()
 
 
 def write_crontab(content: str) -> None:
-    """Replace the current user's crontab with ``content``."""
-    try:
-        r = subprocess.run(
-            ["crontab", "-"],
-            input=content,
-            text=True,
-            capture_output=True,
-            check=False,
-            timeout=15,
-        )
-    except FileNotFoundError as exc:
-        raise RuntimeError("'crontab' not found on PATH") from exc
-    if r.returncode != 0:
-        raise RuntimeError(
-            f"crontab write failed: {r.stderr.strip() or r.stdout.strip()}"
-        )
+    """Replace the current user's crontab, saving a copy of the old one."""
+    from .._cli.cron import _crontab
+
+    _crontab.write_crontab(content)
 
 
 def _strip_managed(text: str) -> str:

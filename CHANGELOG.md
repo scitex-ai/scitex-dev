@@ -10,6 +10,95 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.76.0] - 2026-12-25
+
+### Fixed
+
+- `ecosystem branch-hygiene --execute` and `ecosystem prune-merged --apply` no longer delete work
+  that is not finished:
+  - A branch nothing was committed on yet, or that was made less than `--max-age-hours` ago
+    (24 by default, new for `prune-merged`), stays. It used to count as merged. A branch whose age
+    is not known stays too, and the report says so.
+  - A worktree stays when it holds ignored files that are not plain caches, or another worktree.
+    The report names them.
+  - A merged pull request counts for a branch only when it contains the branch's last commit. New
+    work under the name of an old pull request used to be deleted, on origin too.
+  - Origin is fetched before anything is deleted there, and a branch is deleted only while it is
+    still at the commit that was judged. When the fetch fails, nothing is deleted there.
+  - A worktree in a container or on a disk that is not mounted is no longer forgotten by git.
+    `ecosystem prune-branches` and the `branch-gc` job follow the same rule.
+- Both commands report a deletion or a fetch that failed, also on another host, and end with an
+  exit code other than 0. A host that does not answer counts as an error. The number of deleted
+  branches no longer includes the ones that could not be deleted.
+- A release with `gh` missing crashed, and an error of `gh` was taken for "no release yet". Both are
+  now reported as a failed step with the reason.
+- A crontab that could not be read (an error, a time-out) was taken for an empty one, and the next
+  write deleted every line of the user. `dev cron install` and `remove`, `ecosystem dev cron
+  install` and `uninstall`, and `creds install-cron` and `uninstall-cron` now stop with the reason
+  and exit code 1. Only "no crontab for this user" counts as empty. Before each write the old text
+  is saved under `~/.scitex/dev/runtime/crontab-copies/`, readable by the user only, and the
+  command prints the path of the copy.
+- `ecosystem dev cron install --name <job>` removed all other managed jobs. It now replaces or adds
+  the line of that job only, and with `--dry-run` it shows the crontab that would result.
+- `ecosystem dev cron uninstall --name one`, `enable one` and `disable one` also changed the line of
+  a job named `one-b`, and so did `dev cron install one` and `remove one`. They now match the whole
+  name.
+- A managed crontab block without its END line made `ecosystem dev cron install`, `uninstall` and
+  `ecosystem up` delete everything below it. They now say that the block is damaged and leave the
+  crontab as it is, also when there is a second BEGIN line. `ecosystem up` still goes on to the
+  supervisor, as it does for every other crontab error.
+- `--dry-run` wins over `--yes` in every command that has both. `ecosystem clean-root`, `clone`,
+  `checkout`, `pull` and `install` acted for real when both were given. The rule now stands in
+  one place, `SpecCommand`, so it also holds for the commands of packages that build theirs with
+  it. `ecosystem ci-template apply` shows the preview instead of refusing the two together.
+- `ecosystem install --venv per-package` no longer replaces or builds an environment in a dry run,
+  and `ecosystem clone` no longer makes the target folder.
+- `ecosystem update-branch-protection` sends nothing for a repository when the present settings
+  cannot be read, and exits 1. Before, a failed question counted as "no checks", and the required
+  checks were wiped. An empty list never replaces required checks that are set, and a check
+  that only one GitHub App may report stays tied to it. Review rules, push
+  restrictions and switches the policy does not rule are kept instead of being removed; the
+  minimal `--deletion-only` rule no longer weakens a stronger one. `unset-branch-protection` also
+  exits 1 when it cannot read whether a branch exists.
+- Publishing makes no tag when origin cannot be read. "origin has no develop branch" is said only
+  when origin has answered so.
+- `wait_for_workflow` returns only the run of the `tag` or `commit` that is asked for; one of the
+  two is now required. Before, it returned the run of the last release right after a tag.
+  `wait_all_pypi` takes `tags`, one per package. A run that waits for an approval is not complete.
+- `check_ci` reports a failure of `gh` as the `error` of the package, and `get_failing_packages`,
+  `check_pypi_publish` and `wait_for_workflow` raise it. Before, it looked like "nothing failing".
+- A checkout whose git state could not be read (a busy machine, a damaged repository) was
+  reported as clean with nothing to push. `get_git_status`, the versions of other hosts and
+  the dashboard now say "not checked"; `list_versions` names the reason as an issue.
+- Sync could take the stash entry of another session: it always ran `git stash pop`, also when it
+  had set nothing aside. `sync_host`, `sync_all` and `pull_local` now take back only their own entry,
+  found by its commit id. Entries of others are not touched.
+- A conflict while putting your edits back was reported as `ok`, and after a failed pull the edits
+  stayed in the stash without a word. Both are now failures that say where the edits are; after a
+  failed pull they are put back. The edits also come back before `pip install`, so a failing install
+  cannot keep them. `ecosystem sync-remote` and `ecosystem validate-versions --apply` end with 1
+  when a package was not synced.
+- `sync_to_hpc` deleted every file of the project folder on the host that was not in the local
+  project, such as results, `.env` or other worktrees. It deletes nothing now, and keeps each file it
+  replaces below `.pytest-hpc-output/replaced/`. A test file you deleted locally therefore stays on
+  the host; delete it there by hand.
+- `ensure_dotscitex_managed_by_git` moved the journal of an SQLite database (`*.db-wal`, `*.db-shm`)
+  away from its `.db`: other programs could no longer open it, and saved rows could go missing. The
+  journal stays now and is listed as `database_journals_kept`. If an earlier version moved one, stop
+  the programs that use the database, remove the link beside the `.db`, and move the file back from
+  `<package>/runtime/`.
+- `linter format-files` could change what a program does, or break it, without a word. It dropped the
+  options of `pd.read_csv`, `np.load` and `savefig`, return types and comments in signatures, and
+  other code on the line of `plt.show()`; it damaged lines with Japanese or other non-English
+  text; it put an import above `from __future__`. It now writes a change only when the result
+  compiles, differs in nothing else and keeps every comment. Each place it leaves alone is printed as
+  `Not fixed FILE:LINE: reason` (`not_fixed` with `--json`; new argument `not_fixed` of `fix_source`
+  and `fix_file`). Calls that do not show their file type, such as `np.load(path)`, are now left alone
+  too.
+- `linter format-files` replaces a file as a whole, so a crash cannot leave half of it. Windows line
+  ends and the letters of a notebook stay as they are. A file that cannot be read is named, the
+  others are still done, and the command ends with 1.
+
 ## [0.75.0] - 2026-12-25
 
 ### Security

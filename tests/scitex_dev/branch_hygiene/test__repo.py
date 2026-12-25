@@ -27,7 +27,7 @@ from scitex_dev.branch_hygiene._probe import (
     worktree_touch_epoch,
 )
 
-from .conftest import ANCIENT_EPOCH, FUTURE_NOW, run_git
+from .conftest import ANCIENT_EPOCH, FUTURE_NOW, commit, run_git
 
 
 def no_prs(repo, state):
@@ -43,7 +43,7 @@ def no_prs(repo, state):
     able to say the first one.
     """
     del repo, state
-    return set()
+    return {}
 
 
 def open_pr_on(*names):
@@ -51,7 +51,7 @@ def open_pr_on(*names):
 
     def lookup(repo, state):
         del repo
-        return set(names) if state == "open" else set()
+        return dict.fromkeys(names, ()) if state == "open" else {}
 
     return lookup
 
@@ -153,22 +153,29 @@ def test_a_verified_bundle_is_written_before_any_delete(repo: Path):
     assert "branches.bundle" in restore
 
 
-def test_a_wide_window_leaves_only_the_merged_drops(repo: Path):
-    """MERGED IS NOT SUBJECT TO THE WINDOW, and this is where that shows.
+def test_a_merged_branch_goes_although_it_was_touched_today(repo: Path):
+    """MERGED BEATS RECENTLY TOUCHED, for a branch older than the window."""
+    # Arrange
+    run_git(repo, "checkout", "-q", "feat/unlanded")
+    (repo / "last.txt").write_text("last touch\n")
+    commit(repo, "last touch", epoch=int(FUTURE_NOW) - 60)
+    run_git(repo, "checkout", "-q", "develop")
+    run_git(repo, "merge", "-q", "--no-ff", "-m", "merge", "feat/unlanded")
+    # Act
+    verdicts, _, _, _ = sweep_local(repo, now=FUTURE_NOW, pr_heads=no_prs)
+    # Assert
+    assert {v.name: v.reason for v in verdicts}["feat/unlanded"] == DROP_MERGED
 
-    Widen the staleness window past every branch and the stale drops
-    vanish — but `feat/landed` and `claude/sweep-1` are ancestors of
-    develop, so they still go. That is rule (c) working: finished work
-    goes however recently touched, which is also however LOOSELY the
-    window is set.
-    """
+
+def test_a_window_wider_than_every_branch_drops_nothing(repo: Path):
+    """A branch younger than the window stays, a merged one too."""
     # Arrange
     # Act
     verdicts, _, _, _ = sweep_local(
         repo, execute=True, now=FUTURE_NOW, max_age_hours=10**6, pr_heads=no_prs
     )
     # Assert
-    assert {v.reason for v in verdicts if v.drop} == {DROP_MERGED}
+    assert [v.name for v in verdicts if v.drop] == []
 
 
 def test_an_open_prs_head_survives_a_real_pass(repo: Path):

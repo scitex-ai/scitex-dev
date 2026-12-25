@@ -32,6 +32,8 @@ from typing import List, Optional
 
 import click
 
+from ._keep import keep_current
+
 # The full required-set ceiling. The actual required set per repo is the
 # intersection of this ceiling with the repo's published workflow check
 # names — repos that don't run, say, sphinx, don't get sphinx required.
@@ -65,10 +67,40 @@ def _gh_api(method: str, endpoint: str, body: Optional[dict] = None) -> tuple[in
     return proc.returncode, (proc.stdout if proc.returncode == 0 else proc.stderr)
 
 
+class SettingsUnreadable(RuntimeError):
+    """GitHub did not say what is set today, so nothing may be sent."""
+
+
+def _read(endpoint: str, *, absent: str) -> Optional[dict]:
+    """GET one JSON object; ``None`` when GitHub answers that it is absent.
+
+    ``absent`` is GitHub's own sentence for that case. A bare "Not Found"
+    is not enough: GitHub also says it when the login may not look.
+    """
+    rc, out = _gh_api("GET", endpoint)
+    if rc != 0:
+        if absent.lower() in out.lower():
+            return None
+        raise SettingsUnreadable(f"GET {endpoint} failed (rc={rc}): {out.strip()}")
+    try:
+        data = json.loads(out)
+    except json.JSONDecodeError as exc:
+        raise SettingsUnreadable(f"GET {endpoint}: no JSON in the answer") from exc
+    if not isinstance(data, dict):
+        raise SettingsUnreadable(f"GET {endpoint}: unexpected answer")
+    return data
+
+
 def _branch_exists(owner_repo: str, branch: str) -> bool:
-    """Return True iff `<owner_repo>` has the named branch live on origin."""
-    rc, _ = _gh_api("GET", f"repos/{owner_repo}/branches/{branch}")
-    return rc == 0
+    """Whether `<owner_repo>` has the named branch live on origin."""
+    endpoint = f"repos/{owner_repo}/branches/{branch}"
+    return _read(endpoint, absent="Branch not found") is not None
+
+
+def _current_protection(owner_repo: str, branch: str) -> dict:
+    """What is set on ``branch`` today; empty when it is not protected."""
+    endpoint = f"repos/{owner_repo}/branches/{branch}/protection"
+    return _read(endpoint, absent="Branch not protected") or {}
 
 
 def _list_published_check_names(owner_repo: str, ref: str = "develop") -> List[str]:
@@ -83,18 +115,12 @@ def _list_published_check_names(owner_repo: str, ref: str = "develop") -> List[s
     The actual source of truth is GitHub's ``check-runs`` API on the
     branch tip: those are EXACTLY the strings the branch-protection PUT
     accepts as required contexts. If the repo hasn't run CI on this ref
-    yet, the API returns an empty list and we fall back to nothing
-    required (safer than blocking on a context that doesn't yet exist).
+    yet, or has no such ref, the list is empty and nothing NEW is required
+    (safer than blocking on a context that doesn't yet exist). A failed
+    question is not an empty list: it raises :class:`SettingsUnreadable`.
     """
-    rc, out = _gh_api(
-        "GET", f"repos/{owner_repo}/commits/{ref}/check-runs?per_page=100"
-    )
-    if rc != 0:
-        return []
-    try:
-        data = json.loads(out)
-    except json.JSONDecodeError:
-        return []
+    endpoint = f"repos/{owner_repo}/commits/{ref}/check-runs?per_page=100"
+    data = _read(endpoint, absent="No commit found for SHA") or {}
     names = sorted({c.get("name", "") for c in data.get("check_runs", [])})
     return [n for n in names if n]
 
@@ -159,24 +185,17 @@ def _all_distributions() -> List[str]:
     return list(ECOSYSTEM.keys())
 
 
-def _is_deletion_protected(owner_repo: str, branch: str) -> bool:
-    """True if ``branch`` already has protection with deletions disabled.
+def _is_deletion_protected(current: dict) -> bool:
+    """True if the ``current`` settings forbid deletion.
 
     Used so the fleet-wide deletion-only baseline is IDEMPOTENT and
     NON-DOWNGRADING: a branch that already carries protection where
     ``allow_deletions`` is off already meets the baseline goal (un-deletable),
     so the rollout skips it rather than overwriting a possibly-stronger policy
-    (e.g. a repo with required_status_checks) with the minimal one. A 404 (no
-    protection) or deletions-enabled returns False → the baseline is applied.
+    (e.g. a repo with required_status_checks) with the minimal one. No
+    protection or deletions-enabled returns False → the baseline is applied.
     """
-    rc, out = _gh_api("GET", f"repos/{owner_repo}/branches/{branch}/protection")
-    if rc != 0:
-        return False
-    try:
-        data = json.loads(out)
-    except (json.JSONDecodeError, TypeError):
-        return False
-    allow_del = data.get("allow_deletions", {})
+    allow_del = current.get("allow_deletions", {})
     # GitHub returns {"enabled": bool}; treat a missing/odd shape as not-safe.
     return allow_del.get("enabled") is False if isinstance(allow_del, dict) else False
 
@@ -195,6 +214,48 @@ def _resolve_owner_repo(distribution: str) -> Optional[str]:
     return info.get("github_repo")
 
 
+def _say(json_out: bool, record: dict, text: str, *, err: bool = False) -> None:
+    """One result line: the record as JSON, or the text for people."""
+    if json_out:
+        click.echo(json.dumps(record))
+    else:
+        click.echo(text, err=err)
+
+
+def _plan(
+    owner_repo: str, targets: List[str], *, deletion_only: bool
+) -> List[tuple[str, Optional[dict], str]]:
+    """``(branch, body to PUT or None, reason to skip)`` for every target.
+
+    Only reads. Raises :class:`SettingsUnreadable` when one answer is
+    missing, so that no branch of the repository is written on half of the
+    facts.
+    """
+    contexts: List[str] = []
+    if not deletion_only:
+        published = _list_published_check_names(owner_repo, ref="develop")
+        contexts = _intersect_required(published, DEFAULT_REQUIRED_CONTEXTS)
+
+    plan: List[tuple[str, Optional[dict], str]] = []
+    for tgt in targets:
+        if not _branch_exists(owner_repo, tgt):
+            plan.append((tgt, None, "no-branch"))
+            continue
+        current = _current_protection(owner_repo, tgt)
+        # Idempotent / non-downgrading baseline: if the branch is already
+        # un-deletable, leave its (possibly stronger) policy untouched.
+        if deletion_only and _is_deletion_protected(current):
+            plan.append((tgt, None, "already-protected"))
+            continue
+        if deletion_only:
+            body = _deletion_only_body()
+        else:
+            body = _policy_body(contexts, enforce_admins=(tgt == "develop"))
+        body = keep_current(body, current, keep_switches=deletion_only)
+        plan.append((tgt, body, ""))
+    return plan
+
+
 def _apply_one(
     distribution: str,
     targets: List[str],
@@ -205,117 +266,65 @@ def _apply_one(
 ) -> int:
     """Apply protection to one distribution's target branches.
 
-    Returns an exit code (0 ok, 1 a PUT failed, 2 unknown distribution).
-    ``deletion_only`` uses the minimal un-deletable baseline (no required
-    checks / enforce_admins) so CI pushes are not blocked; otherwise the full
-    brand-wide policy, with required contexts computed live from the repo.
+    Returns an exit code (0 ok, 1 a PUT failed or the present settings could
+    not be read, 2 unknown distribution). ``deletion_only`` uses the minimal
+    un-deletable baseline (no required checks / enforce_admins) so CI pushes
+    are not blocked; otherwise the full brand-wide policy, with required
+    contexts computed live from the repo.
     """
     owner_repo = _resolve_owner_repo(distribution)
     if owner_repo is None:
         click.echo(f"error: '{distribution}' not in ECOSYSTEM", err=True)
         return 2
 
-    contexts: List[str] = []
-    if not deletion_only:
-        published = _list_published_check_names(owner_repo, ref="develop")
-        contexts = _intersect_required(published, DEFAULT_REQUIRED_CONTEXTS)
+    try:
+        plan = _plan(owner_repo, targets, deletion_only=deletion_only)
+    except SettingsUnreadable as exc:
+        _say(
+            json_out,
+            {"distribution": distribution, "action": "error", "reason": str(exc)},
+            f"error  {distribution}: nothing was sent, because the present "
+            f"settings cannot be read: {exc}",
+            err=True,
+        )
+        return 1
 
     exit_code = 0
-    for tgt in targets:
-        if not _branch_exists(owner_repo, tgt):
-            if json_out:
-                click.echo(
-                    json.dumps(
-                        {
-                            "distribution": distribution,
-                            "branch": tgt,
-                            "action": "skip",
-                            "reason": "no-branch",
-                        }
-                    )
-                )
-            else:
-                click.echo(
-                    f"skip  {distribution}: branch '{tgt}' does not exist on origin",
-                    err=True,
-                )
+    for tgt, body, skip in plan:
+        record = {"distribution": distribution, "branch": tgt}
+        if body is None:
+            missing = skip == "no-branch"
+            _say(
+                json_out,
+                {**record, "action": "skip", "reason": skip},
+                f"skip  {distribution}: branch '{tgt}' does not exist on origin"
+                if missing
+                else f"skip  {distribution}@{tgt}: already deletion-protected",
+                err=missing,
+            )
             continue
-
-        # Idempotent / non-downgrading baseline: if the branch is already
-        # un-deletable, leave its (possibly stronger) policy untouched.
-        if deletion_only and _is_deletion_protected(owner_repo, tgt):
-            if json_out:
-                click.echo(
-                    json.dumps(
-                        {
-                            "distribution": distribution,
-                            "branch": tgt,
-                            "action": "skip",
-                            "reason": "already-protected",
-                        }
-                    )
-                )
-            else:
-                click.echo(f"skip  {distribution}@{tgt}: already deletion-protected")
-            continue
-
-        if deletion_only:
-            body = _deletion_only_body()
-        else:
-            body = _policy_body(contexts, enforce_admins=(tgt == "develop"))
-
         if not execute:
-            if json_out:
-                click.echo(
-                    json.dumps(
-                        {
-                            "distribution": distribution,
-                            "branch": tgt,
-                            "action": "dry-run",
-                            "body": body,
-                        }
-                    )
-                )
-            else:
-                click.echo(
-                    f"DRY-RUN {distribution}@{tgt}: "
-                    f"PUT repos/{owner_repo}/branches/{tgt}/protection"
-                    + (" (deletion-only)" if deletion_only else "")
-                )
+            _say(
+                json_out,
+                {**record, "action": "dry-run", "body": body},
+                f"DRY-RUN {distribution}@{tgt}: "
+                f"PUT repos/{owner_repo}/branches/{tgt}/protection"
+                + (" (deletion-only)" if deletion_only else ""),
+            )
             continue
-
         rc, out = _gh_api("PUT", f"repos/{owner_repo}/branches/{tgt}/protection", body)
         if rc != 0:
-            if json_out:
-                click.echo(
-                    json.dumps(
-                        {
-                            "distribution": distribution,
-                            "branch": tgt,
-                            "action": "error",
-                            "rc": rc,
-                            "stderr": out,
-                        }
-                    )
-                )
-            else:
-                click.echo(
-                    f"error  {distribution}@{tgt}: PUT failed (rc={rc}): {out}",
-                    err=True,
-                )
+            _say(
+                json_out,
+                {**record, "action": "error", "rc": rc, "stderr": out},
+                f"error  {distribution}@{tgt}: PUT failed (rc={rc}): {out}",
+                err=True,
+            )
             exit_code = 1
             continue
-        if json_out:
-            click.echo(
-                json.dumps(
-                    {
-                        "distribution": distribution,
-                        "branch": tgt,
-                        "action": "set",
-                        "ok": True,
-                    }
-                )
-            )
-        else:
-            click.echo(f"ok    {distribution}@{tgt}: protection set")
+        _say(
+            json_out,
+            {**record, "action": "set", "ok": True},
+            f"ok    {distribution}@{tgt}: protection set",
+        )
     return exit_code

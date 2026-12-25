@@ -14,7 +14,7 @@ tags: [scitex-general-interface-cli-universal-flags]
 | `-h`, `--help`     | Usage with at least one example               | Every command              |
 | `--help-recursive` | Flatten help for all subcommands              | Top-level                  |
 | `--json`           | Machine-readable JSON on stdout, no log noise | Every data-reading command |
-| `--dry-run`        | Preview changes without side effects          | Every mutating command     |
+| `--dry-run`        | Preview changes without side effects; wins over `--yes` | Every mutating command     |
 | `--version`, `-V`  | Print `pkg/X.Y.Z`                             | Top-level                  |
 | `--yes`, `-y`      | Bypass interactive confirm                    | Mutating commands          |
 

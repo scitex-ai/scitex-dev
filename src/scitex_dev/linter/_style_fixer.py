@@ -16,14 +16,16 @@ Rules covered:
   library, not a hard-coded override, and dropping it would silently change
   the drawn width
 
-If applying the deletions produces a syntax-invalid result, the fixer
-rolls back and returns the original source. The caller never sees a
-broken file.
+A deletion is written only when the result still parses, differs in nothing but
+the deleted part, and keeps every comment (see ``_safe_edit``). The others are
+left out and reported.
 """
 
 from __future__ import annotations
 
 import ast
+
+from ._safe_edit import Change, Note, Positions, apply_changes
 
 _DROP_KWARGS = ("fontsize", "figsize", "linewidth", "lw")
 _WIDTH_KWARGS = ("linewidth", "lw")
@@ -34,122 +36,126 @@ _DROP_LINE_CALLS = (
 )
 
 
-def _line_offsets(source: str) -> list:
-    """Map 1-based lineno → byte index of that line's start."""
-    out = [0]
-    for i, ch in enumerate(source):
-        if ch == "\n":
-            out.append(i + 1)
-    return out
-
-
-def _pos_to_offset(offsets: list, lineno: int, col: int) -> int:
-    return offsets[lineno - 1] + col
-
-
 def _is_string_literal(node: ast.AST) -> bool:
     return isinstance(node, ast.Constant) and isinstance(node.value, str)
 
 
-def _find_kwarg_deletions(tree: ast.AST, source: str, offsets: list) -> list:
-    """Return list of ``(start_offset, end_offset)`` ranges to delete."""
-    deletions: list = []
-    for node in ast.walk(tree):
+def _is_dropped(keyword: ast.keyword, function_name: str) -> bool:
+    if keyword.arg == "s":
+        return function_name in _SCATTER_NAMES
+    if keyword.arg in _WIDTH_KWARGS and _is_string_literal(keyword.value):
+        return False  # a named style token (lw="signal"), not an override
+    return keyword.arg in _DROP_KWARGS
+
+
+def _with_its_comma(source: str, start: int, end: int) -> tuple[int, int]:
+    """Widen ``start:end`` by the one comma that has to go with the kwarg."""
+    before = start
+    while before > 0 and source[before - 1] in " \t":
+        before -= 1
+    previous = source[before - 1] if before else ""
+    if previous == ",":
+        return before - 1, end
+    after = end
+    while after < len(source) and source[after] in " \t":
+        after += 1
+    if after == len(source) or source[after] != ",":
+        return start, end
+    after += 1
+    while after < len(source) and source[after] in " \t":
+        after += 1
+    if previous == "\n" and source[after : after + 1] == "\n":
+        return before, after + 1  # it had a line of its own
+    return start, after
+
+
+def _kwarg_changes(tree: ast.AST, source: str, at: Positions) -> list[Change]:
+    changes = []
+    for index, node in enumerate(ast.walk(tree)):
         if not isinstance(node, ast.Call):
             continue
-        if isinstance(node.func, ast.Attribute):
-            fname = node.func.attr
-        elif isinstance(node.func, ast.Name):
-            fname = node.func.id
-        else:
-            fname = ""
-        for kw in node.keywords:
-            if kw.arg is None:
+        name = getattr(node.func, "attr", getattr(node.func, "id", ""))
+        for keyword in node.keywords:
+            if not _is_dropped(keyword, name):
                 continue
-            target = kw.arg in _DROP_KWARGS or (
-                kw.arg == "s" and fname in _SCATTER_NAMES
-            )
-            if not target:
-                continue
-            if kw.arg in _WIDTH_KWARGS and _is_string_literal(kw.value):
-                continue  # a named style token (lw="signal"), not an override
-            kw_value_start = _pos_to_offset(
-                offsets, kw.value.lineno, kw.value.col_offset
-            )
-            name_offset = source.rfind(kw.arg, 0, kw_value_start)
-            if name_offset < 0:
-                continue
-            value_end = _pos_to_offset(
-                offsets,
-                kw.value.end_lineno or kw.value.lineno,
-                kw.value.end_col_offset or kw.value.col_offset,
-            )
-            del_start, del_end = name_offset, value_end
-            # Swallow preceding `,` or trailing `,` depending on which
-            # delimiter borders the kwarg.
-            i = del_start - 1
-            while i >= 0 and source[i] in " \t":
-                i -= 1
-            if i >= 0 and source[i] == ",":
-                del_start = i
-            elif i >= 0 and source[i] == "(":
-                k = del_end
-                while k < len(source) and source[k] in " \t":
-                    k += 1
-                if k < len(source) and source[k] == ",":
-                    del_end = k + 1
-                    while del_end < len(source) and source[del_end] in " \t":
-                        del_end += 1
-            deletions.append((del_start, del_end))
-    return deletions
+
+            def mutate(nodes, index=index, arg=keyword.arg):
+                call = nodes[index]
+                call.keywords = [kw for kw in call.keywords if kw.arg != arg]
+
+            start, end = _with_its_comma(source, *at.span(keyword))
+            label = f"{keyword.arg}= in {name or 'a call'}"
+            changes.append(Change(keyword.lineno, label, [(start, end, "")], mutate))
+    return changes
 
 
-def _find_line_call_deletions(tree: ast.AST, source: str, offsets: list) -> list:
-    """Return ``(start_offset, end_offset)`` whole-line ranges for FM002/P004."""
-    deletions: list = []
-    for node in ast.walk(tree):
-        if not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)):
-            continue
-        call = node.value
-        func = call.func
-        if not isinstance(func, ast.Attribute):
-            continue
-        if not isinstance(func.value, ast.Name):
-            continue
-        if (func.value.id, func.attr) not in _DROP_LINE_CALLS:
-            continue
-        start = _pos_to_offset(offsets, node.lineno, 0)
-        end_line = node.end_lineno or node.lineno
-        end = offsets[end_line] if end_line < len(offsets) else len(source)
-        deletions.append((start, end))
-    return deletions
+def _line_call_changes(
+    tree: ast.AST, source: str, at: Positions
+) -> tuple[list[Change], list[Note]]:
+    """Whole-line deletions for FM002/P004, and the calls that have to stay."""
+    changes, notes = [], []
+    for index, parent in enumerate(ast.walk(tree)):
+        for name in ("body", "orelse", "finalbody"):
+            block = getattr(parent, name, None)
+            if not isinstance(block, list):
+                continue
+            found = [place for place, item in enumerate(block) if _is_line_call(item)]
+            for place in found:
+                node = block[place]
+                start, end = at.span(node)
+                line_start = at.starts[node.lineno - 1]
+                line_end = min(at.starts[node.end_lineno], len(source))
+                label = f"plt.{node.value.func.attr}()"
+                if (source[line_start:start] + source[end:line_end]).strip():
+                    reason = "something else stands on its line"
+                    notes.append((node.lineno, f"{label}: {reason}"))
+                elif len(found) == len(block) and not isinstance(parent, ast.Module):
+                    reason = "nothing else is in its block"
+                    notes.append((node.lineno, f"{label}: {reason}"))
+                else:
+
+                    def mutate(nodes, index=index, name=name, node=node):
+                        items = getattr(nodes[index], name)
+                        items[:] = [
+                            item
+                            for item in items
+                            if (item.lineno, item.col_offset)
+                            != (node.lineno, node.col_offset)
+                        ]
+
+                    edits = [(line_start, line_end, "")]
+                    changes.append(Change(node.lineno, label, edits, mutate))
+    return changes, notes
+
+
+def _is_line_call(node: ast.AST) -> bool:
+    if not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)):
+        return False
+    func = node.value.func
+    return (
+        isinstance(func, ast.Attribute)
+        and isinstance(func.value, ast.Name)
+        and (func.value.id, func.attr) in _DROP_LINE_CALLS
+    )
+
+
+def drop_style(source: str) -> tuple[str, list[Note]]:
+    """Return the source without the overrides, and what had to stay."""
+    tree, at = ast.parse(source), Positions(source)
+    lines, notes = _line_call_changes(tree, source, at)
+    text, refused = apply_changes(source, _kwarg_changes(tree, source, at) + lines)
+    return text, notes + refused
 
 
 def fix_style(source: str) -> str:
     """Apply all style-override deletions. Returns the new source.
 
-    On any failure (parse error in input, parse error after edits) the
-    original ``source`` is returned unchanged.
+    Source that is not Python is returned unchanged.
     """
     try:
-        tree = ast.parse(source)
-    except SyntaxError:
+        return drop_style(source)[0]
+    except (SyntaxError, ValueError):
         return source
-    offsets = _line_offsets(source)
-    dels = _find_kwarg_deletions(tree, source, offsets) + _find_line_call_deletions(
-        tree, source, offsets
-    )
-    if not dels:
-        return source
-    dels.sort(key=lambda r: r[0], reverse=True)
-    out = source
-    for start, end in dels:
-        out = out[:start] + out[end:]
-    try:
-        ast.parse(out)
-    except SyntaxError:
-        return source
-    return out
 
 
 # EOF

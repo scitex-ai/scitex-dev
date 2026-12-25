@@ -24,6 +24,7 @@ from .._core.config import DevConfig, HostConfig, get_enabled_hosts, load_config
 # upgrade preflight); re-exported here so the historical
 # ``from ._local import sync_local`` import path keeps working.
 from ._editable import sync_local  # noqa: F401,E402
+from ._own_stash import TAG_PREFIX, new_tag, pull_command
 
 # ---------------------------------------------------------------------------
 # SSH helpers
@@ -86,18 +87,27 @@ def _build_sync_commands(
         # earlier step — a failing pull would still exit 0. The braces bind the
         # fallback to this command alone, which is what was always meant.
         cmds.append("{ test -e .venv || ln -s ~/.venv .venv 2>/dev/null || true; }")
-    if stash:
-        cmds.append("git stash")
-    cmds.append("git pull")
+    # The edits come back right after the pull, before the install: a failing or
+    # slow install must not leave them in the stash.
+    cmds.append(pull_command(new_tag()) if stash else "git pull")
     if install:
         cmds.append(f"{host.pip_bin} install -e . -q")
-    if stash:
-        # BRACE-SCOPED — see the note above. Measured 2026-08-04: this line,
-        # unbraced and last in the chain, is why a host whose pull died on a
-        # stale .git/index.lock still reported {"status": "ok", "output": ""}.
-        # The chain short-circuited at the pull and `|| true` forced exit 0.
-        cmds.append("{ git stash pop 2>/dev/null || true; }")
     return cmds
+
+
+def failed_packages(results: dict[str, Any]) -> list[str]:
+    """Return ``host/package`` (or ``host``) of every failure in ``sync_all`` results."""
+    failed = []
+    for host_name, packages in results.items():
+        if isinstance(packages.get("error"), str):  # the whole host failed
+            failed.append(host_name)
+            continue
+        failed += [
+            f"{host_name}/{name}"
+            for name, result in packages.items()
+            if result.get("status") in {"error", "timeout"}
+        ]
+    return failed
 
 
 def _check_ahead_state(
@@ -238,7 +248,13 @@ def _sync_one_package(
             "error": stderr or f"exit code {result.returncode}",
         }
     except subprocess.TimeoutExpired:
-        return {"status": "timeout", "error": "SSH command timed out (120s)"}
+        error = "SSH command timed out (120s)"
+        if stash:
+            error += (
+                "; if uncommitted edits are missing on the host, `git stash list` "
+                f"there shows them as {TAG_PREFIX}..."
+            )
+        return {"status": "timeout", "error": error}
     except Exception as e:
         return {"status": "error", "error": str(e)}
 
@@ -263,8 +279,9 @@ def sync_host(
 
     Safety: defaults to preview only. Pass confirm=True to execute.
 
-    Steps per package: ahead-check (if safe), git stash, git pull,
-    pip install -e ., git stash pop.
+    Steps per package: ahead-check (if safe), set uncommitted edits aside,
+    git pull, put exactly those edits back, pip install -e . . A failed pull or
+    a conflict is an ``error`` that says where the edits are.
 
     Parameters
     ----------
@@ -273,7 +290,7 @@ def sync_host(
     packages : list[str] | None
         Package names to sync. None = use host's configured packages.
     stash : bool
-        Git stash before pull (default True).
+        Set uncommitted edits aside for the pull (default True).
     install : bool
         Pip install after pull (default True).
     safe : bool

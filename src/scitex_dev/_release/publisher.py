@@ -88,13 +88,21 @@ def _git(
     )
 
 
-def _gh_release_exists(slug: str, version: str) -> bool:
-    r = subprocess.run(
-        ["gh", "release", "view", f"v{version}", "-R", slug, "--json", "tagName"],
-        capture_output=True,
-        text=True,
-    )
-    return r.returncode == 0
+def _gh_release_exists(slug: str, version: str) -> tuple[bool | None, str]:
+    """Whether the GitHub release is there; ``None`` and why, if unknown."""
+    try:
+        r = subprocess.run(
+            ["gh", "release", "view", f"v{version}", "-R", slug, "--json", "tagName"],
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError:
+        return None, "'gh' not found on PATH"
+    if r.returncode == 0:
+        return True, ""
+    if "release not found" in r.stderr:
+        return False, ""
+    return None, r.stderr.strip() or f"gh exited {r.returncode}"
 
 
 def _gh_repo_slug(repo: Path) -> str | None:
@@ -148,13 +156,23 @@ SYNC_DEVELOP_FIRST = "sync main->develop first"
 def _develop_ancestry(repo: Path, commit: str) -> tuple[bool | None, str]:
     """Is ``commit`` on origin/develop? ``None`` when origin has no develop.
 
+    ``None`` needs an answer from origin. When origin does not answer, or
+    develop cannot be fetched, nothing is known about the commit, so the
+    result is ``False`` and no tag is made.
+
     Tag-triggered publish workflows refuse a tag whose commit is not on the
     develop history, and by then the tag is already public. Checking before
     the push keeps a refused release from leaving a dangling public tag.
     """
-    fetch = _git(repo, "fetch", "-q", "origin", "develop")
-    if fetch.returncode != 0:
+    # Exit 2 of `ls-remote --exit-code` means: origin answered, no such ref.
+    asked = _git(repo, "ls-remote", "--exit-code", "origin", "refs/heads/develop")
+    if asked.returncode == 2:
         return None, "origin has no develop branch; ancestry check skipped"
+    if asked.returncode != 0:
+        return False, f"origin cannot be read: {asked.stderr.strip()}"
+    fetch = _git(repo, "fetch", "-q", "origin", "refs/heads/develop")
+    if fetch.returncode != 0:
+        return False, f"origin/develop cannot be fetched: {fetch.stderr.strip()}"
     r = _git(repo, "merge-base", "--is-ancestor", commit, "FETCH_HEAD")
     if r.returncode == 0:
         return True, ""
@@ -246,7 +264,11 @@ def publish_release(
         if not slug:
             rep.failed.append(("gh release", "could not derive owner/repo slug"))
             return rep
-        if _gh_release_exists(slug, version):
+        exists, why = _gh_release_exists(slug, version)
+        if exists is None:
+            rep.failed.append(("gh release view", why))
+            return rep
+        if exists:
             rep.skipped.append(f"gh release v{version} already exists")
         else:
             if dry_run:

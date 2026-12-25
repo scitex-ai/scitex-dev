@@ -12,8 +12,13 @@ HARD safety rails:
   * develop / main / master and the currently-checked-out branch are
     never touched.
   * `git branch -d` (merged-only safe delete) — never force.
+  * a branch nothing was committed on yet, or that was first seen here
+    less than --max-age-hours ago, stays: to ancestry it looks merged.
   * --remote only deletes branches merged into origin/develop and never
-    one with an open PR (checked via `gh pr list --head`).
+    one with an open PR (checked via `gh pr list --head`). Origin is
+    fetched first, and a branch is deleted only while it still is at the
+    commit that was judged. When the fetch fails, nothing is deleted there.
+  * a deletion or a fetch that failed is reported and gives exit code 1.
 """
 
 from __future__ import annotations
@@ -21,9 +26,21 @@ from __future__ import annotations
 import click
 
 from ...._ecosystem.help_spec import CliHelp, Example, SpecCommand
+from ....branch_hygiene import (
+    DEFAULT_MAX_AGE_HOURS,
+    KEEP_PROTECTED,
+    PROTECTED_EXACT,
+    BranchFacts,
+    classify,
+)
+from ....branch_hygiene import _probe
+from ....branch_hygiene._history import (
+    commits_of_bases,
+    nothing_committed,
+    ref_history,
+)
 from ._sync_helpers import (
     PROTECTED_BRANCHES,
-    git,
     parse_package_filter,
     resolve_repo,
     run_remote_json,
@@ -31,67 +48,69 @@ from ._sync_helpers import (
 )
 
 
-def _merged_local_branches(repo) -> list[str]:
-    """Local branches merged into refs/heads/develop, minus protected.
+def _merged_branches(repo, *, remote: str, max_age_hours: float):
+    """``(entries, error)`` for the merged branches of one side.
 
-    Excludes develop/main/master and the currently-checked-out branch.
-    Branches checked out in a linked worktree are left in (git refuses
-    `-d` on them; we surface that as a 'skipped' at delete time).
+    ``remote`` is "" for the local side. Each entry carries the judged
+    commit, and a reason when the branch stays although it is merged.
+    Protected branches are left out.
     """
-    out = git(
-        repo,
-        "for-each-ref",
-        "--merged",
-        "refs/heads/develop",
-        "--format=%(refname:short)",
-        "refs/heads/",
-    )
-    if not out:
-        return []
-    current = git(repo, "branch", "--show-current")
-    branches = []
-    for line in out.splitlines():
-        name = line.strip()
-        if not name or name in PROTECTED_BRANCHES or name == current:
+    import time
+
+    if remote:
+        prefix, base = f"refs/remotes/{remote}/", f"refs/remotes/{remote}/develop"
+        ok, rows, error = _probe.list_remote_rows(repo, remote=remote)
+    else:
+        prefix, base = "refs/heads/", "refs/heads/develop"
+        ok, rows, error = _probe.list_local_rows(repo)
+    if not ok:
+        return [], f"cannot list the branches: {error}"
+    if _probe.head_sha(repo, base) is None:
+        return [], ""
+    merged = _probe.merged_names(repo, base, pattern=prefix)
+    if merged is None:
+        return [], "cannot list the merged branches"
+    if remote:
+        merged = {name.removeprefix(f"{remote}/") for name in merged}
+    bases = commits_of_bases(repo, remote=remote or "origin")
+    entries = []
+    for name, sha, stamp in rows:
+        if name not in merged:
             continue
-        branches.append(name)
-    return branches
-
-
-def _merged_remote_branches(repo) -> list[str]:
-    """Remote branches merged into origin/develop, minus protected.
-
-    Returns short names (e.g. `feature/x`), stripping the `origin/`
-    prefix. Excludes origin/HEAD and origin/{develop,main,master}.
-    """
-    out = git(
-        repo,
-        "for-each-ref",
-        "--merged",
-        "refs/remotes/origin/develop",
-        "--format=%(refname:short)",
-        "refs/remotes/origin/",
-    )
-    if not out:
-        return []
-    branches = []
-    for line in out.splitlines():
-        name = line.strip()
-        if not name.startswith("origin/"):
+        history = ref_history(repo, prefix + name)
+        verdict = classify(
+            BranchFacts(
+                name=name,
+                sha=sha,
+                last_commit_epoch=stamp,
+                created_epoch=history.created_epoch,
+                nothing_committed=nothing_committed(sha, history, bases),
+                merged=True,
+                has_open_pr=False,
+            ),
+            now=time.time(),
+            max_age_hours=max_age_hours,
+            protected=PROTECTED_BRANCHES | PROTECTED_EXACT,
+        )
+        if verdict.reason == KEEP_PROTECTED:
             continue
-        short = name[len("origin/") :]
-        if short in PROTECTED_BRANCHES or short == "HEAD":
-            continue
-        branches.append(short)
-    return branches
+        kept = "" if verdict.drop else f"{verdict.reason}: {verdict.detail}"
+        entries.append(
+            {
+                "branch": name,
+                "sha": sha,
+                "action": "skipped" if kept else "would-delete",
+                "reason": kept,
+            }
+        )
+    return entries, ""
 
 
-def _has_open_pr(repo, branch: str) -> bool:
+def _has_open_pr(repo, branch: str) -> bool | None:
     """True if an open GitHub PR targets `branch` as its head.
 
-    Uses `gh pr list --head <branch> --state open`. On any gh failure
-    we conservatively return True (skip the delete) so a network hiccup
-    never lets us delete a branch with a live PR.
+    Uses `gh pr list --head <branch> --state open`. `None` when gh did
+    not answer: the caller keeps the branch and says that nobody knows.
     """
     import json as _json
     import subprocess
@@ -115,82 +134,112 @@ def _has_open_pr(repo, branch: str) -> bool:
             timeout=20,
         )
     except (FileNotFoundError, subprocess.TimeoutExpired):
-        return True
+        return None
     if proc.returncode != 0:
-        return True
+        return None
     try:
         data = _json.loads(proc.stdout or "[]")
     except _json.JSONDecodeError:
-        return True
+        return None
     return bool(data)
 
 
-def _delete_local(repo, branch: str) -> tuple[bool, str]:
+def _delete_local(repo, branch: str, sha: str) -> tuple[bool, str]:
     """`git branch -d <branch>` (safe). Returns (deleted, reason)."""
-    import subprocess
+    if _probe.head_sha(repo, f"refs/heads/{branch}") != sha:
+        return False, "the branch moved while it was being judged"
+    ok, detail = _probe.run_git(repo, "branch", "-d", branch)
+    return (True, "deleted") if ok else (False, detail or "git branch -d failed")
 
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(repo), "branch", "-d", branch],
-            capture_output=True,
-            text=True,
-            timeout=15,
+
+def _apply(entry: dict, delete) -> None:
+    """Run ``delete`` for one entry and write down what came of it."""
+    ok, reason = delete()
+    entry["action"] = "deleted" if ok else "failed"
+    entry["reason"] = reason
+
+
+def _prune_local(repo, result: dict, *, apply: bool, max_age_hours: float) -> None:
+    entries, error = _merged_branches(repo, remote="", max_age_hours=max_age_hours)
+    held = _probe.worktree_map(repo)
+    if held is None:
+        entries, error = [], error or "cannot read the list of worktrees"
+    if error:
+        result["errors"].append(f"local: {error}")
+    for entry in entries:
+        path, is_primary = held.get(entry["branch"], ("", False))
+        if is_primary:
+            continue
+        result["local"].append(entry)
+        if entry["action"] == "skipped":
+            continue
+        if path:
+            entry["action"] = "skipped"
+            entry["reason"] = f"checked out in the worktree {path}"
+        elif apply:
+            _apply(entry, lambda e=entry: _delete_local(repo, e["branch"], e["sha"]))
+
+
+def _prune_remote(repo, result: dict, *, apply: bool, max_age_hours: float) -> None:
+    if _probe.has_remote(repo) is False:
+        return
+    fetched, detail = _probe.fetch_prune(repo)
+    if not fetched:
+        result["errors"].append(
+            f"fetch from origin failed, nothing was deleted there: {detail}"
         )
-    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
-        return False, str(exc)
-    if proc.returncode == 0:
-        return True, "deleted"
-    # git refuses -d on a worktree-checked-out branch or an unmerged one.
-    return False, (proc.stderr or proc.stdout or "git branch -d failed").strip()
+        return
+    entries, error = _merged_branches(
+        repo, remote="origin", max_age_hours=max_age_hours
+    )
+    if error:
+        result["errors"].append(f"origin: {error}")
+    for entry in entries:
+        result["remote"].append(entry)
+        if entry["action"] == "skipped":
+            continue
+        open_pr = _has_open_pr(repo, entry["branch"])
+        if open_pr is not False:
+            entry["action"] = "skipped"
+            entry["reason"] = (
+                "open PR" if open_pr else "cannot tell whether a PR is open"
+            )
+        elif apply:
+            _apply(
+                entry,
+                lambda e=entry: _probe.delete_remote_branch(
+                    repo, e["branch"], e["sha"]
+                ),
+            )
 
 
-def _delete_remote(repo, branch: str) -> tuple[bool, str]:
-    """`git push origin --delete <branch>`. Returns (deleted, reason)."""
-    import subprocess
-
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(repo), "push", "origin", "--delete", branch],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
-        return False, str(exc)
-    if proc.returncode == 0:
-        return True, "deleted"
-    return False, (proc.stderr or proc.stdout or "git push --delete failed").strip()
-
-
-def _prune_one(pkg: str, info: dict, *, apply: bool, remote: bool) -> dict:
+def _prune_one(
+    pkg: str, info: dict, *, apply: bool, remote: bool, max_age_hours: float
+) -> dict:
     """Compute (and optionally apply) the prune plan for one package."""
     repo = resolve_repo(pkg, info)
-    if not repo.is_dir():
-        return {"package": pkg, "exists": False, "local": [], "remote": []}
-
-    result: dict = {"package": pkg, "exists": True, "local": [], "remote": []}
-
-    for branch in _merged_local_branches(repo):
-        entry = {"branch": branch, "action": "would-delete", "reason": ""}
-        if apply:
-            ok, reason = _delete_local(repo, branch)
-            entry["action"] = "deleted" if ok else "skipped"
-            entry["reason"] = reason
-        result["local"].append(entry)
-
+    result: dict = {
+        "package": pkg,
+        "exists": repo.is_dir(),
+        "local": [],
+        "remote": [],
+        "errors": [],
+    }
+    if not result["exists"]:
+        return result
+    _prune_local(repo, result, apply=apply, max_age_hours=max_age_hours)
     if remote:
-        for branch in _merged_remote_branches(repo):
-            entry = {"branch": branch, "action": "would-delete", "reason": ""}
-            if _has_open_pr(repo, branch):
-                entry["action"] = "skipped"
-                entry["reason"] = "open PR"
-            elif apply:
-                ok, reason = _delete_remote(repo, branch)
-                entry["action"] = "deleted" if ok else "skipped"
-                entry["reason"] = reason
-            result["remote"].append(entry)
-
+        _prune_remote(repo, result, apply=apply, max_age_hours=max_age_hours)
     return result
+
+
+def _exit_code(payload: dict) -> int:
+    """1 when a deletion, a fetch or a reading of a repository failed."""
+    for result in payload.get("results", []):
+        entries = result.get("local", []) + result.get("remote", [])
+        if result.get("errors") or any(e["action"] == "failed" for e in entries):
+            return 1
+    return 0
 
 
 def register(ecosystem):
@@ -207,7 +256,12 @@ def register(ecosystem):
                 "DEFAULT; --apply required to mutate; develop/main/"
                 "master + the checked-out branch are NEVER touched; "
                 "only `git branch -d` (merged-safe) is used; a remote "
-                "branch with an open PR is always skipped.",
+                "branch with an open PR is always skipped. A branch that "
+                "nothing was committed on yet, or that was first seen here "
+                "less than --max-age-hours ago, stays. --remote fetches "
+                "first and deletes only the commit that was judged; when "
+                "the fetch fails, nothing is deleted on origin. Exit code "
+                "1 when a deletion or a fetch failed.",
             ),
             examples=(
                 Example("{prog} ecosystem prune-merged", "Dry-run, all packages."),
@@ -253,9 +307,19 @@ def register(ecosystem):
         help="Run the prune on a remote host over ssh (dry-run there too "
         "unless --apply).",
     )
+    @click.option(
+        "--max-age-hours",
+        "max_age_hours",
+        type=float,
+        default=None,
+        help="Keep branches younger than this many hours (default 24).",
+    )
     @click.option("--json", "as_json", is_flag=True, help="Emit structured JSON.")
-    def ecosystem_prune_merged(package, do_apply, do_remote, host, as_json):
+    def ecosystem_prune_merged(
+        package, do_apply, do_remote, host, max_age_hours, as_json
+    ):
         import json as _json
+        import sys as _sys
 
         # --host: delegate the whole prune to the remote scitex-dev and
         # forward its JSON. The remote applies the same dry-run/apply
@@ -268,36 +332,44 @@ def register(ecosystem):
                 remote_argv.append("--remote")
             for p in package:
                 remote_argv.extend(["-p", p])
+            if max_age_hours is not None:
+                remote_argv.extend(["--max-age-hours", str(max_age_hours)])
             rc, out, err = run_remote_json(host, remote_argv)
-            if rc != 0:
+            try:
+                payload = _json.loads(out)
+            except _json.JSONDecodeError:
                 raise click.ClickException(
-                    f"remote prune-merged on {host} exited {rc}: {err.strip()[:500]}"
+                    f"remote prune-merged on {host} exited {rc} without a "
+                    f"readable report: {(err or out).strip()[:500]}"
                 )
             if as_json:
                 click.echo(out.strip())
             else:
-                try:
-                    payload = _json.loads(out)
-                except _json.JSONDecodeError:
-                    click.echo(out)
-                    return
                 _render(payload, do_apply, do_remote, host=host)
-            return
+            _sys.exit(rc or _exit_code(payload))
 
         pkg_filter = parse_package_filter(package)
         items = selected_packages(pkg_filter)
 
         results = [
-            _prune_one(pkg, info, apply=do_apply, remote=do_remote)
+            _prune_one(
+                pkg,
+                info,
+                apply=do_apply,
+                remote=do_remote,
+                max_age_hours=(
+                    DEFAULT_MAX_AGE_HOURS if max_age_hours is None else max_age_hours
+                ),
+            )
             for pkg, info in items
         ]
         payload = {"apply": do_apply, "remote": do_remote, "results": results}
 
         if as_json:
             click.echo(_json.dumps(payload, indent=2, default=str))
-            return
-
-        _render(payload, do_apply, do_remote, host=None)
+        else:
+            _render(payload, do_apply, do_remote, host=None)
+        _sys.exit(_exit_code(payload))
 
     def _render(payload, do_apply, do_remote, *, host):
         results = payload.get("results", [])
@@ -312,9 +384,12 @@ def register(ecosystem):
                 continue
             local = res.get("local", [])
             remote = res.get("remote", []) if do_remote else []
-            if not local and not remote:
+            errors = res.get("errors", [])
+            if not local and not remote and not errors:
                 continue
             click.echo(f"{pkg}:")
+            for error in errors:
+                click.echo(f"  ERROR: {error}")
             for entry in local:
                 total_local += (
                     1 if entry["action"] in ("would-delete", "deleted") else 0
@@ -344,4 +419,6 @@ def register(ecosystem):
         mark = {"deleted": "✓", "would-delete": "·", "skipped": "✗"}.get(action, "?")
         tag = "remote " if scope == "remote" else ""
         suffix = f"  ({reason})" if reason and action != "deleted" else ""
+        if action == "failed":
+            suffix = f"  FAILED: {reason}"
         click.echo(f"  {mark} {tag}{entry['branch']}{suffix}")

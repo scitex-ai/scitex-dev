@@ -66,7 +66,18 @@ def register(ecosystem):
         targets = ["develop", "main"] if branch == "both" else [branch]
         exit_code = 0
         for tgt in targets:
-            if not _helpers._branch_exists(owner_repo, tgt):
+            try:
+                exists = _helpers._branch_exists(owner_repo, tgt)
+            except _helpers.SettingsUnreadable as exc:
+                _helpers._say(
+                    json_out,
+                    {"branch": tgt, "action": "error", "reason": str(exc)},
+                    f"error  {distribution}@{tgt}: {exc}",
+                    err=True,
+                )
+                exit_code = 1
+                continue
+            if not exists:
                 if json_out:
                     click.echo(
                         json.dumps(

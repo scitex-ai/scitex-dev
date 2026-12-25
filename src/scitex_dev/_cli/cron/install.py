@@ -101,7 +101,12 @@ def register(group: click.Group) -> None:
                 raise click.ClickException(str(exc)) from exc
 
         try:
-            current = _crontab.read_crontab()
+            # Without a write this must also work where there is no crontab.
+            current = (
+                _crontab.read_crontab_state().text
+                if dry_run or not yes
+                else _crontab.read_crontab()
+            )
         except RuntimeError as exc:
             raise click.ClickException(str(exc)) from exc
 

@@ -53,11 +53,13 @@ def test_cron_install_unknown_name_errors(runner):
     assert result.exit_code != 0
 
 
-def test_cron_install_named_dry_run_filters_to_one_job(runner):
-    # Arrange
+def test_cron_install_named_dry_run_filters_to_one_job(runner, tmp_path):
+    # Arrange — an empty PATH: the preview starts from this host's crontab.
     # Act
     result = runner.invoke(
-        main, ["ecosystem", "cron", "install", "--name", "ci-watch", "--dry-run"]
+        main,
+        ["ecosystem", "cron", "install", "--name", "ci-watch", "--dry-run"],
+        env={"PATH": str(tmp_path)},
     )
     # Assert
     assert "quota-keepalive" not in result.output
