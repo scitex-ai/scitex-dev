@@ -205,13 +205,14 @@ def get_git_info(pkg_dir):
     except Exception:
         branch = None
     # Worktree status
-    wt = {{"dirty": False, "ahead": 0, "behind": 0, "short_hash": None}}
+    # None = not checked; it must never read as clean.
+    wt = {{"dirty": None, "ahead": None, "behind": None, "short_hash": None}}
     try:
         r = subprocess.run(
             ["git", "status", "--porcelain"],
             capture_output=True, text=True, cwd=str(pkg_dir), timeout=5
         )
-        wt["dirty"] = bool(r.stdout.strip()) if r.returncode == 0 else False
+        wt["dirty"] = bool(r.stdout.strip()) if r.returncode == 0 else None
     except Exception:
         pass
     try:
@@ -238,7 +239,7 @@ def get_git_info(pkg_dir):
 
 results = {{}}
 for pkg in {packages_list}:
-    result = {{"installed": None, "toml": None, "git_tag": None, "git_branch": None, "git_dirty": False, "git_ahead": 0, "git_behind": 0, "git_hash": None, "status": "not_installed"}}
+    result = {{"installed": None, "toml": None, "git_tag": None, "git_branch": None, "git_dirty": None, "git_ahead": None, "git_behind": None, "git_hash": None, "status": "not_installed"}}
     try:
         result["installed"] = version(pkg)
         result["status"] = "ok"
@@ -247,9 +248,9 @@ for pkg in {packages_list}:
     pkg_dir = get_pkg_dir(pkg)
     result["toml"] = get_toml_version(pkg_dir)
     result["git_tag"], result["git_branch"], wt = get_git_info(pkg_dir)
-    result["git_dirty"] = wt.get("dirty", False)
-    result["git_ahead"] = wt.get("ahead", 0)
-    result["git_behind"] = wt.get("behind", 0)
+    result["git_dirty"] = wt.get("dirty")
+    result["git_ahead"] = wt.get("ahead")
+    result["git_behind"] = wt.get("behind")
     result["git_hash"] = wt.get("short_hash")
     results[pkg] = result
 print(json.dumps(results))
