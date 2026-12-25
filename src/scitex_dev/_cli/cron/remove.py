@@ -43,7 +43,12 @@ def register(group: click.Group) -> None:
     )
     def remove_cmd(name: str, dry_run: bool, yes: bool) -> None:
         try:
-            current = _crontab.read_crontab()
+            # A preview must also work where there is no crontab.
+            current = (
+                _crontab.read_crontab_state().text
+                if dry_run
+                else _crontab.read_crontab()
+            )
         except RuntimeError as exc:
             raise click.ClickException(str(exc)) from exc
 

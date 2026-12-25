@@ -28,6 +28,21 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Both commands report a deletion or a fetch that failed, also on another host, and end with an
   exit code other than 0. A host that does not answer counts as an error. The number of deleted
   branches no longer includes the ones that could not be deleted.
+- A crontab that could not be read (an error, a time-out) was taken for an empty one, and the next
+  write deleted every line of the user. `dev cron install` and `remove`, `ecosystem dev cron
+  install` and `uninstall`, and `creds install-cron` and `uninstall-cron` now stop with the reason
+  and exit code 1. Only "no crontab for this user" counts as empty. Before each write the old text
+  is saved under `~/.scitex/dev/runtime/crontab-copies/`, readable by the user only, and the
+  command prints the path of the copy.
+- `ecosystem dev cron install --name <job>` removed all other managed jobs. It now replaces or adds
+  the line of that job only, and with `--dry-run` it shows the crontab that would result.
+- `ecosystem dev cron uninstall --name one`, `enable one` and `disable one` also changed the line of
+  a job named `one-b`, and so did `dev cron install one` and `remove one`. They now match the whole
+  name.
+- A managed crontab block without its END line made `ecosystem dev cron install`, `uninstall` and
+  `ecosystem up` delete everything below it. They now say that the block is damaged and leave the
+  crontab as it is, also when there is a second BEGIN line. `ecosystem up` still goes on to the
+  supervisor, as it does for every other crontab error.
 - A checkout whose git state could not be read (a busy machine, a damaged repository) was
   reported as clean with nothing to push. `get_git_status`, the versions of other hosts and
   the dashboard now say "not checked"; `list_versions` names the reason as an issue.
