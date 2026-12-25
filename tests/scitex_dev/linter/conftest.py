@@ -64,3 +64,16 @@ def observe_lint():
         return requests, issues
 
     return run
+
+
+@pytest.fixture
+def is_emitted():
+    """Whether the engine reports this rule here, by what the rule itself needs.
+
+    A rule names a package in ``requires`` and is silent without it. An empty
+    ``requires`` always reports: scitex-session 0.9.4 ships its rules that way,
+    older versions asked for the umbrella ``scitex``.
+    """
+    from scitex_dev.linter._packages import detect
+
+    return lambda rule: not rule.requires or bool(detect()[rule.requires])
