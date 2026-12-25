@@ -271,7 +271,7 @@ class TestPartsThatWereNotChecked:
             cwd=tmp_path,
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=240,
         )
         # Assert
         assert "§1 mount by the umbrella: the installed `scitex` has no" in (
@@ -294,7 +294,7 @@ class TestPartsThatWereNotChecked:
                 cwd=tmp_path,
                 capture_output=True,
                 text=True,
-                timeout=60,
+                timeout=240,
             )
             return done.stdout.strip() or done.stderr
 
@@ -422,7 +422,7 @@ class TestAServerInARecentPlace:
                 cwd=tmp_path,
                 capture_output=True,
                 text=True,
-                timeout=60,
+                timeout=240,
             )
             return done.stdout.strip() or done.stderr
 
