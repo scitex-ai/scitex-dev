@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import textwrap
@@ -108,6 +109,59 @@ def test_a_blocked_migration_obeys_the_variable(deployed, declarations, lock_lim
     said = _migrate_while_read(deployed, declarations)
     # Assert
     assert "waited more than 300 ms" in said
+
+
+def test_a_store_without_tables_does_not_fail_the_others(deployed, declarations):
+    # Arrange
+    # Act
+    outcome = _migrate(deployed, declarations, "UNUSED", "EVOLVED")
+    # Assert
+    assert outcome.exit_code == 0, outcome.output
+
+
+def test_a_store_without_tables_is_named(deployed, declarations):
+    # Arrange
+    # Act
+    said = _migrate(deployed, declarations, "UNUSED", "EVOLVED").output
+    # Assert
+    assert ("absent   unused in " in said, "added" in said) == (True, True)
+
+
+def test_the_json_marks_the_store_without_tables(deployed, declarations):
+    # Arrange
+    # Act
+    outcome = _migrate(
+        deployed, declarations, "UNUSED", "DEPLOYED", options=("--json",)
+    )
+    marks = [(row["schema"], row["absent"]) for row in json.loads(outcome.stdout)]
+    # Assert
+    assert marks == [("unused", True), ("cards", False)]
+
+
+def test_it_fails_when_no_store_is_there_at_all(deployed, declarations):
+    # Arrange
+    # Act
+    outcome = _migrate(deployed, declarations, "UNUSED")
+    # Assert
+    assert (outcome.exit_code, "no stores found" in outcome.output) == (1, True)
+
+
+def test_a_failed_store_still_fails_the_command(deployed, declarations):
+    # Arrange
+    with psycopg.connect(deployed) as admin:
+        admin.execute("DROP TABLE cards_oplog")
+    # Act
+    outcome = _migrate(deployed, declarations, "UNUSED", "EVOLVED")
+    # Assert
+    assert (outcome.exit_code, "FAILED   cards" in outcome.output) == (1, True)
+
+
+def test_a_store_that_is_in_no_namespace_is_named(deployed, declarations):
+    # Arrange
+    # Act
+    outcome = _migrate(deployed, declarations, "UNUSED", options=("--all-namespaces",))
+    # Assert
+    assert "absent   unused: it has no tables anywhere" in outcome.output
 
 
 # EOF

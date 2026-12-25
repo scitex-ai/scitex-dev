@@ -26,6 +26,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   reader of the table waits behind a migration that waits. When the time is over, nothing has
   changed and the store is reported as failed; run it again. `SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S`
   still sets another limit. Opening a store keeps its 15 s.
+- `scitex-dev store migrate` with several stores no longer fails because one of them has no tables.
+  It names that store as `absent` and goes on. It still exits 1 when none of the named stores is
+  there. `migrate_stores` returns such a store with `absent=True` and without an error;
+  `migrate_store` raises `StoreAbsentError`, a `StoreProvisionError`.
 
 ## [0.75.0] - 2026-12-25
 

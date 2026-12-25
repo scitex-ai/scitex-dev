@@ -148,7 +148,9 @@ columns and indexes, in one transaction per store under the store's schema
 lock, and verify the catalogue afterwards. They never create tables. A new
 store needs grants and, for a tenant, row-level security, which
 `provision_store_acl` / `provision_tenant_store` set up. The CLI exits 1 when
-any store failed and continues with the others.
+any store failed and continues with the others. A store that has no tables there
+is reported as `absent` and is not a failure, unless none of the named stores is
+there.
 
 ## Two places with no default, on purpose
 
