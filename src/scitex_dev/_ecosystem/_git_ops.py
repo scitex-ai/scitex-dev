@@ -72,7 +72,8 @@ def clone_all(
     Skips packages where the target dir already exists.
     """
     dest = dest.expanduser().resolve()
-    dest.mkdir(parents=True, exist_ok=True)
+    if not dry_run:
+        dest.mkdir(parents=True, exist_ok=True)
     items = _selected_packages(packages)
     results: dict[str, tuple[int, str]] = {}
 
@@ -326,7 +327,8 @@ def install_all(
         # Pick the python the install must land in.
         if venv == "per-package" and source == "editable":
             local = Path(info["local_path"]).expanduser()
-            py = _ensure_venv(local)
+            # A preview names the venv; it neither builds nor replaces one.
+            py = local / ".venv/bin/python" if dry_run else _ensure_venv(local)
             if py is None:
                 results[name] = (1, "venv create failed")
                 if on_progress:

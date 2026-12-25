@@ -27,6 +27,9 @@ Validation (fails at import, not at runtime):
   fabricated number, and never blocks import. See
   :func:`render_help`.
 
+On every spec-built command an explicit ``--dry-run`` wins over ``--yes``:
+the callback then sees ``yes`` (or whatever name the option has) as False.
+
 Every spec-built command carries ``cmd._help_spec`` so the CLI auditor
 (slice 4, rule 4b) can verify spec-built help statically.
 
@@ -65,6 +68,7 @@ from importlib.metadata import version as _dist_version
 from typing import Mapping, Sequence
 
 import click
+from click.core import ParameterSource
 
 from .click_helpers import CategorizedGroup
 
@@ -273,6 +277,33 @@ def render_epilog(spec: CliHelp, prog: str) -> str:
     return "\n\n".join(sections)
 
 
+def _let_dry_run_win(command: click.Command, ctx: click.Context) -> None:
+    """Take ``--yes`` back when the caller also typed ``--dry-run``.
+
+    Someone who typed both asked for a preview and for the real thing in one
+    line; only the preview is safe. Doing it here, once, means no command has
+    to get the order of the two right by itself. A ``--dry-run`` that is only
+    the DEFAULT does not count: there ``--yes`` is how the caller leaves it.
+    """
+    typed = (ParameterSource.COMMANDLINE, ParameterSource.ENVIRONMENT)
+    dry_run = False
+    for param in command.params:
+        on, off = param.opts, param.secondary_opts
+        if "--dry-run" not in on + off:
+            continue
+        # `--apply/--dry-run` is one switch: there, False is the preview.
+        wanted = "--dry-run" in on
+        dry_run = dry_run or (
+            ctx.get_parameter_source(param.name) in typed
+            and ctx.params.get(param.name) is wanted
+        )
+    if not dry_run:
+        return
+    for param in command.params:
+        if "--yes" in param.opts:
+            ctx.params[param.name] = False
+
+
 class _SpecRendered:
     """Shared spec plumbing for :class:`SpecCommand` / :class:`SpecGroup`.
 
@@ -297,6 +328,12 @@ class _SpecRendered:
         kwargs["epilog"] = render_epilog(help_spec, prog="{prog}")
         super().__init__(*args, **kwargs)
         self._help_spec = help_spec
+
+    def parse_args(self, ctx, args):
+        """Parse as Click does, then let ``--dry-run`` win over ``--yes``."""
+        rest = super().parse_args(ctx, args)
+        _let_dry_run_win(self, ctx)
+        return rest
 
     def format_help(self, ctx, formatter) -> None:
         """Doctrine §4 order: summary/description, usage, options, epilog."""

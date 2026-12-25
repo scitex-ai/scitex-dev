@@ -78,6 +78,7 @@ def test_publish_dry_run_release_trigger_rep_trigger_release(tmp_path):
     # Act
     # Assert
     _mk_git_repo(tmp_path)
+    _add_origin(tmp_path)
     _mk_workflow(tmp_path, "name: Pub\non:\n  release:\n    types: [published]\n")
     rep = publish_release(tmp_path, "1.2.3", dry_run=True)
     assert rep.trigger == "release"
@@ -89,6 +90,7 @@ def test_publish_dry_run_release_trigger_any_would_git_tag_v1_2_3_in_s_for_s_in_
     # Act
     # Assert
     _mk_git_repo(tmp_path)
+    _add_origin(tmp_path)
     _mk_workflow(tmp_path, "name: Pub\non:\n  release:\n    types: [published]\n")
     rep = publish_release(tmp_path, "1.2.3", dry_run=True)
     # Tag would be created, push would run, gh release would be created.
@@ -100,6 +102,7 @@ def test_publish_dry_run_describes_only_requested_tag(tmp_path):
     # Act
     # Assert
     _mk_git_repo(tmp_path)
+    _add_origin(tmp_path)
     _mk_workflow(tmp_path, "name: Pub\non:\n  release:\n    types: [published]\n")
     rep = publish_release(tmp_path, "1.2.3", dry_run=True)
     # Tag would be created, push would run, gh release would be created.
@@ -111,6 +114,7 @@ def test_publish_dry_run_tags_trigger_rep_trigger_tags(tmp_path):
     # Act
     # Assert
     _mk_git_repo(tmp_path)
+    _add_origin(tmp_path)
     _mk_workflow(tmp_path, "name: Pub\non:\n  push:\n    tags:\n      - 'v*'\n")
     rep = publish_release(tmp_path, "1.2.3", dry_run=True)
     assert rep.trigger == "tags"
@@ -123,6 +127,7 @@ def test_publish_dry_run_tags_trigger_any_would_git_tag_v1_2_3_in_s_for_s_in_r(t
     # Act
     # Assert
     _mk_git_repo(tmp_path)
+    _add_origin(tmp_path)
     _mk_workflow(tmp_path, "name: Pub\non:\n  push:\n    tags:\n      - 'v*'\n")
     rep = publish_release(tmp_path, "1.2.3", dry_run=True)
     assert any("would: git tag v1.2.3" in s for s in rep.steps_run)
@@ -135,6 +140,7 @@ def test_publish_dry_run_tags_trigger_not_any_gh_release_create_in_s_for_s_in(tm
     # Act
     # Assert
     _mk_git_repo(tmp_path)
+    _add_origin(tmp_path)
     _mk_workflow(tmp_path, "name: Pub\non:\n  push:\n    tags:\n      - 'v*'\n")
     rep = publish_release(tmp_path, "1.2.3", dry_run=True)
     # No gh release create for tag-trigger workflows.
@@ -147,6 +153,7 @@ def test_publish_dry_run_tags_trigger_any_tag_push_alone_fires_in_s_for_s_in_r(t
     # Act
     # Assert
     _mk_git_repo(tmp_path)
+    _add_origin(tmp_path)
     _mk_workflow(tmp_path, "name: Pub\non:\n  push:\n    tags:\n      - 'v*'\n")
     rep = publish_release(tmp_path, "1.2.3", dry_run=True)
     # No gh release create for tag-trigger workflows.
@@ -159,6 +166,7 @@ def test_publish_skips_existing_tag(tmp_path):
     # Act
     # Assert
     _mk_git_repo(tmp_path)
+    _add_origin(tmp_path)
     _mk_workflow(tmp_path, "name: Pub\non:\n  push:\n    tags:\n      - 'v*'\n")
     subprocess.run(["git", "-C", str(tmp_path), "tag", "v1.2.3"], check=True)
     rep = publish_release(tmp_path, "1.2.3", dry_run=True)

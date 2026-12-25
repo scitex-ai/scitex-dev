@@ -43,6 +43,26 @@ versions follow [Semantic Versioning](https://semver.org/).
   `ecosystem up` delete everything below it. They now say that the block is damaged and leave the
   crontab as it is, also when there is a second BEGIN line. `ecosystem up` still goes on to the
   supervisor, as it does for every other crontab error.
+- `--dry-run` wins over `--yes` in every command that has both. `ecosystem clean-root`, `clone`,
+  `checkout`, `pull` and `install` acted for real when both were given. The rule now stands in
+  one place, `SpecCommand`, so it also holds for the commands of packages that build theirs with
+  it. `ecosystem ci-template apply` shows the preview instead of refusing the two together.
+- `ecosystem install --venv per-package` no longer replaces or builds an environment in a dry run,
+  and `ecosystem clone` no longer makes the target folder.
+- `ecosystem update-branch-protection` sends nothing for a repository when the present settings
+  cannot be read, and exits 1. Before, a failed question counted as "no checks", and the required
+  checks were wiped. An empty list never replaces required checks that are set, and a check
+  that only one GitHub App may report stays tied to it. Review rules, push
+  restrictions and switches the policy does not rule are kept instead of being removed; the
+  minimal `--deletion-only` rule no longer weakens a stronger one. `unset-branch-protection` also
+  exits 1 when it cannot read whether a branch exists.
+- Publishing makes no tag when origin cannot be read. "origin has no develop branch" is said only
+  when origin has answered so.
+- `wait_for_workflow` returns only the run of the `tag` or `commit` that is asked for; one of the
+  two is now required. Before, it returned the run of the last release right after a tag.
+  `wait_all_pypi` takes `tags`, one per package. A run that waits for an approval is not complete.
+- `check_ci` reports a failure of `gh` as the `error` of the package, and `get_failing_packages`,
+  `check_pypi_publish` and `wait_for_workflow` raise it. Before, it looked like "nothing failing".
 - A checkout whose git state could not be read (a busy machine, a damaged repository) was
   reported as clean with nothing to push. `get_git_status`, the versions of other hosts and
   the dashboard now say "not checked"; `list_versions` names the reason as an issue.

@@ -84,6 +84,8 @@ def _make_group():
     return root
 
 
+_NOT_PROTECTED = "gh: Branch not protected (HTTP 404)"
+
 # v0.17.3: contexts now come from check-runs API (not workflow names).
 _BASELINE_CHECK_RUNS_JSON = (
     '{"check_runs": ['
@@ -98,14 +100,28 @@ _BASELINE_CHECK_RUNS_JSON = (
 
 
 def _arrange_seam_with_both_branches(seam: _Seam) -> None:
-    """Canned responses for: list check-runs → develop check → develop PUT
-    → main check → main PUT.
+    """Canned responses for: list check-runs → develop check, protection
+    → main check, protection → develop PUT → main PUT.
     """
     seam.canned = [
         (0, _BASELINE_CHECK_RUNS_JSON),
         (0, '{"name": "develop"}'),
-        (0, "{}"),
+        (1, _NOT_PROTECTED),
         (0, '{"name": "main"}'),
+        (1, _NOT_PROTECTED),
+        (0, "{}"),
+        (0, "{}"),
+    ]
+
+
+def _arrange_seam_with_develop(seam: _Seam) -> None:
+    """Canned responses for `--branch develop`: check-runs → branch,
+    protection → PUT.
+    """
+    seam.canned = [
+        (0, _BASELINE_CHECK_RUNS_JSON),
+        (0, '{"name": "develop"}'),
+        (1, _NOT_PROTECTED),
         (0, "{}"),
     ]
 
@@ -186,11 +202,7 @@ def test_main_put_uses_enforce_admins_false(gh_seam):
 
 def test_policy_uses_strict_false_per_lead_doctrine(gh_seam):
     # Arrange
-    gh_seam.canned = [
-        (0, _BASELINE_CHECK_RUNS_JSON),
-        (0, '{"name": "develop"}'),
-        (0, "{}"),
-    ]
+    _arrange_seam_with_develop(gh_seam)
     runner = CliRunner()
     # Act
     runner.invoke(
@@ -210,11 +222,7 @@ def test_policy_uses_strict_false_per_lead_doctrine(gh_seam):
 
 def test_policy_required_linear_history_true(gh_seam):
     # Arrange
-    gh_seam.canned = [
-        (0, _BASELINE_CHECK_RUNS_JSON),
-        (0, '{"name": "develop"}'),
-        (0, "{}"),
-    ]
+    _arrange_seam_with_develop(gh_seam)
     runner = CliRunner()
     # Act
     runner.invoke(
@@ -234,11 +242,7 @@ def test_policy_required_linear_history_true(gh_seam):
 
 def test_policy_required_pull_request_reviews_omitted(gh_seam):
     # Arrange
-    gh_seam.canned = [
-        (0, _BASELINE_CHECK_RUNS_JSON),
-        (0, '{"name": "develop"}'),
-        (0, "{}"),
-    ]
+    _arrange_seam_with_develop(gh_seam)
     runner = CliRunner()
     # Act
     runner.invoke(
@@ -258,11 +262,7 @@ def test_policy_required_pull_request_reviews_omitted(gh_seam):
 
 def test_policy_allow_force_pushes_false(gh_seam):
     # Arrange
-    gh_seam.canned = [
-        (0, _BASELINE_CHECK_RUNS_JSON),
-        (0, '{"name": "develop"}'),
-        (0, "{}"),
-    ]
+    _arrange_seam_with_develop(gh_seam)
     runner = CliRunner()
     # Act
     runner.invoke(
@@ -285,6 +285,7 @@ def test_required_contexts_intersected_with_published_checks(gh_seam):
     gh_seam.canned = [
         (0, '{"check_runs": [{"name": "sphinx"}, {"name": "audit"}]}'),
         (0, '{"name": "develop"}'),
+        (1, _NOT_PROTECTED),
         (0, "{}"),
     ]
     runner = CliRunner()
@@ -309,8 +310,9 @@ def test_missing_develop_branch_skips_develop(gh_seam):
     gh_seam.owner_repo = "ywatanabe1989/scitex-orochi"
     gh_seam.canned = [
         (0, _BASELINE_CHECK_RUNS_JSON),
-        (404, "Branch not found"),
+        (1, "gh: Branch not found (HTTP 404)"),
         (0, '{"name": "main"}'),
+        (1, _NOT_PROTECTED),
         (0, "{}"),
     ]
     runner = CliRunner()
@@ -410,6 +412,7 @@ def test_deletion_only_put_sends_minimal_body(gh_seam):
     # Arrange — develop exists; deletion-only skips the check-runs lookup.
     gh_seam.canned = [
         (0, '{"name": "develop"}'),
+        (1, _NOT_PROTECTED),
         (0, "{}"),
     ]
     runner = CliRunner()
