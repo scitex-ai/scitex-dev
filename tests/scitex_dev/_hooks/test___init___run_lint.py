@@ -19,9 +19,15 @@ def lint_hook(tmp_path):
     command = bin_dir / "scitex-dev"
     command.write_text(f'#!/bin/sh\nexec "{sys.executable}" -m scitex_dev "$@"\n')
     command.chmod(0o755)
-    env = {**os.environ, "PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path)}
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        # Some test images hold no python3 in /usr/bin.
+        "SCITEX_DEV_PYTHON": sys.executable,
+    }
 
-    def run(source: str) -> subprocess.CompletedProcess:
+    def run(source: str, **changed: str) -> subprocess.CompletedProcess:
         edited = tmp_path / "src" / "edited.py"  # a library file, not a script
         edited.parent.mkdir()
         edited.write_text(source)
@@ -30,7 +36,7 @@ def lint_hook(tmp_path):
             input=json.dumps({"tool_input": {"file_path": str(edited)}}),
             capture_output=True,
             text=True,
-            env=env,
+            env={**env, **changed},
             cwd=tmp_path,
             timeout=120,
         )
@@ -54,3 +60,12 @@ def test_an_edit_that_leaves_an_error_is_blocked_with_its_rule(lint_hook):
     result = lint_hook(source)
     # Assert
     assert (result.returncode, "STX-U001" in result.stderr) == (2, True)
+
+
+def test_without_python_the_hook_says_that_it_did_not_check(lint_hook):
+    # Arrange
+    source = "def double(x:\n"
+    # Act
+    result = lint_hook(source, SCITEX_DEV_PYTHON="no-such-python")
+    # Assert
+    assert (result.returncode, "NOT checked" in result.stderr) == (1, True)

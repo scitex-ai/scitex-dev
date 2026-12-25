@@ -82,7 +82,13 @@ GOPATH_BIN="$(go env GOPATH 2>/dev/null || true)/bin"
 [ -d "$GOPATH_BIN" ] && export PATH="$GOPATH_BIN:$PATH"
 
 INPUT=$(cat)
-FILE_PATH=$(echo "$INPUT" | python3 -c "
+PYTHON="${SCITEX_DEV_PYTHON:-python3}"
+if ! command -v "$PYTHON" &>/dev/null; then
+    # Without it the edited file has no name, and the hook would pass every file unseen.
+    echo_warning "$PYTHON not on PATH: the edited file was NOT checked." >&2
+    exit 1
+fi
+FILE_PATH=$(echo "$INPUT" | "$PYTHON" -c "
 import json, sys
 d = json.load(sys.stdin)
 print(d.get('tool_input', {}).get('file_path', '') or '')
