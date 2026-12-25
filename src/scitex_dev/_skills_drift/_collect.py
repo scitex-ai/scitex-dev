@@ -65,10 +65,14 @@ def main():
     dist, problems = distribution(name), []
     root = Path(importlib.util.find_spec(module).origin).parent
     out.mkdir(parents=True)
+    # A subpackage can bring pages too; it is then registered as a provider.
+    registered = [e.module for e in dist.entry_points if e.group == "scitex_dev.skills"]
+    folders = [root, *(root.parent.joinpath(*name.split(".")) for name in registered)]
+    shown = {folder / "_skills" for folder in folders}
 
     def leave_out(folder, names):
-        # Only the pages at the top; a code folder may have the same name.
-        pages = {"_skills"} if Path(folder) == root else set()
+        # Only the folders with pages; a code folder may have the same name.
+        pages = {"_skills"} if Path(folder) / "_skills" in shown else set()
         files = {
             n
             for n in names
@@ -77,10 +81,9 @@ def main():
         return pages | files | HEAVY(folder, names)
 
     shutil.copytree(root, out / "src", ignore=leave_out)
-    if (root / "_skills").is_dir():
-        shutil.copytree(root / "_skills", out / "skills")
-    else:
-        (out / "skills").mkdir()
+    (out / "skills").mkdir()
+    for pages in filter(Path.is_dir, sorted(shown)):
+        shutil.copytree(pages, out / "skills", dirs_exist_ok=True)
     (out / "cli").mkdir()
     for entry in dist.entry_points:
         program = Path(sys.executable).parent / entry.name
