@@ -1,0 +1,18 @@
+name: release-script-values
+
+# A release workflow names its scripts by sha256; a script changed without its
+# value stops the release. This finds it in the pull request already.
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-script-values:
+    uses: scitex-ai/.github/.github/workflows/release-script-values.yml@main

@@ -12,7 +12,6 @@ structure/naming checks with no gate.
 
 import pytest
 
-from scitex_dev.linter._packages import detect
 
 from scitex_dev.linter._rules import ALL_RULES
 from scitex_dev.linter._rules import _session_structure as ss
@@ -236,7 +235,7 @@ def test_s006_detects_positional_only_injected_params(observe_lint):
     assert (requests, emitted) == ([], [])
 
 
-def test_s006_requests_missing_params_and_honors_availability(observe_lint):
+def test_s006_requests_missing_params_and_honors_availability(observe_lint, is_emitted):
     """Missing parameters must still produce a real S006 request."""
     # Arrange
     source = (
@@ -252,10 +251,10 @@ def test_s006_requests_missing_params_and_honors_availability(observe_lint):
     message = requests[0].message if requests else ""
     # Assert
     assert (len(requests), all(name in message for name in expected_missing),
-            len(emitted)) == (1, True, int(detect()["scitex"]))
+            len(emitted)) == (1, True, is_emitted(requests[0]))
 
 
-def test_s006_bare_function_requests_all_missing_params(observe_lint):
+def test_s006_bare_function_requests_all_missing_params(observe_lint, is_emitted):
     """`def main():` with @stx.session — no NPE, S006 lists all 5 missing."""
     # Arrange
     source = (
@@ -271,4 +270,4 @@ def test_s006_bare_function_requests_all_missing_params(observe_lint):
     message = requests[0].message if requests else ""
     # Assert
     assert (len(requests), all(name in message for name in expected_missing),
-            len(emitted)) == (1, True, int(detect()["scitex"]))
+            len(emitted)) == (1, True, is_emitted(requests[0]))

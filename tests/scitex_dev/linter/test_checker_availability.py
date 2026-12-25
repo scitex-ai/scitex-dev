@@ -85,19 +85,18 @@ def test_observer_preserves_public_issues_and_profiler(observe_lint):
             "PS-220" in {issue.rule.id for issue in observed}) == (True, True, True)
 
 
-def test_real_session_request_is_filtered_by_real_availability(observe_lint):
+def test_real_session_request_is_filtered_by_real_availability(observe_lint, is_emitted):
     # Arrange
-    from scitex_dev.linter._packages import detect
-
     source = chr(10).join([
         "import scitex as stx", "@stx.session", "def main():", "    return 0", ""
     ])
     # Act
     requests, emitted = observe_lint(source, config=LinterConfig())
-    requested = tuple(rule.id for rule in requests if rule.id == "STX-S006")
+    s006 = [rule for rule in requests if rule.id == "STX-S006"]
+    requested = tuple(rule.id for rule in s006)
     reported = tuple(issue.rule.id for issue in emitted
                      if issue.rule.id == "STX-S006")
     # Assert
     assert (requested, reported) == (
-        ("STX-S006",), ("STX-S006",) * int(detect()["scitex"])
+        ("STX-S006",), ("STX-S006",) * is_emitted(s006[0])
     )
