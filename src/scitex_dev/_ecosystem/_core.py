@@ -24,6 +24,7 @@ __all__ = [
     "get_local_path",
     "should_skip_audit",
     "successor_among",
+    "without_retired",
     "is_mcp_mountable",
     "mountable_peers",
 ]
@@ -186,6 +187,15 @@ def successor_among(first: str, second: str) -> Optional[str]:
         if ECOSYSTEM.get(old, {}).get("superseded_by") == new:
             return new
     return None
+
+
+def without_retired(packages: set[str]) -> set[str]:
+    """``packages`` without those whose successor is among them too."""
+    return {
+        name
+        for name in packages
+        if not any(successor_among(name, other) == other for other in packages - {name})
+    }
 
 
 def should_skip_audit(package: str, auditor: str) -> tuple[bool, str]:

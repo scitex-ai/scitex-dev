@@ -278,6 +278,64 @@ class TestPartsThatWereNotChecked:
             result.stdout
         ), result.stderr
 
+    @pytest.fixture
+    def not_checked(self, tmp_path):
+        """What the audit of a package with these modules could not check."""
+        import subprocess
+        import sys
+
+        def audit(modules: dict[str, str]) -> str:
+            package = tmp_path / "scitex_discovery_fixture"
+            package.mkdir()
+            for name, content in {"__init__.py": "", **modules}.items():
+                (package / name).write_text(content)
+            done = subprocess.run(
+                [sys.executable, "-c", AUDIT_IN_A_PROCESS],
+                cwd=tmp_path,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            return done.stdout.strip() or done.stderr
+
+        return audit
+
+    @pytest.mark.parametrize(
+        ("source", "error"),
+        [
+            (
+                "from scitex_discovery_fixture._gone import x\n",
+                "ModuleNotFoundError: No module named 'scitex_discovery_fixture._gone'",
+            ),
+            ("import no_such_package\n", "No module named 'no_such_package'"),
+            ("raise SystemExit('settings missing')\n", "SystemExit: settings missing"),
+            (
+                "def __getattr__(name):\n    raise ImportError('needs the extra')\n",
+                "ImportError: needs the extra",
+            ),
+        ],
+    )
+    def test_a_server_module_that_does_not_load_is_named(
+        self, not_checked, source, error
+    ):
+        # Arrange
+        modules = {"_server.py": source}
+        # Act
+        said = not_checked(modules)
+        # Assert
+        assert ("`scitex_discovery_fixture._server` (" in said, error in said) == (
+            True,
+            True,
+        ), said
+
+    def test_a_package_without_a_server_module_has_nothing_unchecked(self, not_checked):
+        # Arrange
+        modules = {"_mcp.py": "", "other.py": "import no_such_package\n"}
+        # Act
+        said = not_checked(modules)
+        # Assert
+        assert said == "[]"
+
     def test_a_missing_sdk_is_named(self):
         # Arrange
         from scitex_dev._cli.audit._summary._mcp_bridge import missing_sdk

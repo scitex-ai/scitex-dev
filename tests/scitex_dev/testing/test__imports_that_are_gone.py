@@ -368,6 +368,32 @@ def test_a_sister_older_than_asked_for_is_not_checked(leaf, released):
     }
 
 
+@pytest.fixture
+def too_old(leaf, released):
+    """The report on a living import, where 2.0 is asked for and 1.0 installed."""
+    asked = 'dependencies = ["scitex-sister>=2"]\n'
+    declared = EXCEPTION.format("scitex_sister.living", "goes in 2.0")
+    return leaf("import scitex_sister.living\n", asked + declared)
+
+
+def test_an_import_that_works_in_an_older_sister_is_not_checked(too_old):
+    # Arrange: 2.0 may have removed the module
+    why = "scitex-sister 1.0 is installed, the package asks for >=2"
+    # Act
+    found = too_old.resolved, too_old.not_checked
+    # Assert
+    assert found == ([], {"scitex_sister.living": why})
+
+
+def test_an_exception_is_kept_when_an_older_sister_is_installed(too_old):
+    # Arrange
+    expected = []
+    # Act
+    unneeded = too_old.unneeded_exceptions
+    # Assert
+    assert unneeded == expected
+
+
 def test_a_sister_as_new_as_asked_for_is_checked(leaf, released):
     # Arrange
     asked = 'dependencies = ["scitex-sister>=1.0"]\n'

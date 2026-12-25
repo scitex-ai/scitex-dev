@@ -81,7 +81,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   runs every 15 minutes instead of daily, a tag missing from PyPI is a finding after 1 hour
   instead of 24, and the card goes to the agent that owns the repository (`card.owners` in the
   configuration). It reads 25 repositories with one GraphQL request; it made 3 to 5 requests for
-  each repository before.
+  each repository before. For a release that is not on PyPI it makes one request more, for the
+  name the package had at the tag: the name on the default branch may be a newer one.
   The card names the job at which the release stopped. A version that is on the default branch
   for more than 1 hour without a tag is a finding too: its release never started.
 - `scitex-dev dev skills sync` also installs the skills of installed packages that are not
@@ -118,10 +119,15 @@ versions follow [Semantic Versioning](https://semver.org/).
   `not_checked`.
 - `ecosystem audit-mcp-tools` also finds a server in `_server` or `_mcp._server`, as in
   scitex-dev itself. Its errors are warnings there (`§6w` and the like) and say what to do.
+- `ecosystem audit-mcp-tools` names a server module that does not load, with its error, under
+  `not checked:`. It said that the package has no server.
 - `skills list` and the other skill readers stopped with "ambiguous skill namespace" where
   scitex-app or scitex-ui is installed next to scitex-sdk, their successor. The successor is
   taken now, and a log line says so. The registry names it in `superseded_by`. Two unrelated
   packages with one name are still an error.
+- `skills install` and `skills sync` take the pages of the successor too. They installed those of
+  the retired scitex-app and scitex-ui. Pages of the retired package that are already shown are
+  removed, unless a person changed them.
 - `ecosystem audit-mcp-tools --behavioral` asks for `mcp install`. It asked for
   `mcp show-installation`, the old name that ends with code 2. A package that still has only
   the old name gets an error with `--behavioral`.
@@ -226,6 +232,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   `ephemeral_schema()` refuses any other server too. **For CI:** a workflow that starts a
   PostgreSQL service must set `SCITEX_TEST_PG_DSN`; with `SCITEX_STORE_DSN` alone the
   tests start their own cluster, or fail where the PostgreSQL server is not installed.
+  A managed port written in another way, such as `055432`, is refused as well.
 
 ## [0.74.0] - 2026-12-24
 

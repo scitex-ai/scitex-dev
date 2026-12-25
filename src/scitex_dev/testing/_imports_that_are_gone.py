@@ -73,8 +73,8 @@ def _pyproject(repo: Path) -> dict:
 def _outside_the_range(repo: Path) -> dict[str, str]:
     """``{import root: why}`` for sisters outside the range the package asks for.
 
-    A name missing there says nothing about the source: it is written for
-    another version, which may have it.
+    A name that is missing or present there says nothing about the source: it
+    is written for another version, which may have it or not.
     """
     project = _pyproject(repo).get("project", {})
     wanted = list(project.get("dependencies", []))
@@ -231,7 +231,7 @@ def imports_that_are_gone(
     needed = set()
     for key, items in sorted(by_key.items()):
         verdict, detail = verdicts[key]
-        if verdict == "gone" and items[0].root in outside:
+        if verdict != "unknown" and items[0].root in outside:
             verdict, detail = "unknown", outside[items[0].root]
         if verdict == "gone" and items[0].own and not _names(key, detail):
             why = outside.get(_split(detail)[0].split(".")[0])

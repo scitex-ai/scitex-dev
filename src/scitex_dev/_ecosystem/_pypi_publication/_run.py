@@ -63,15 +63,29 @@ def classify_repo(
             )
         if tag is None:
             return RepoResult(repo=name, klass=NO_TAG, dist=dist)
-        result = classify_release(
-            repo=name,
-            dist=dist,
-            tag=tag,
-            tag_date=github.read_tag_date(cfg.org, name, tag),
-            pypi_versions=fetch_pypi(dist),
-            now=now,
-            threshold_hours=cfg.threshold_hours,
-        )
+        tag_date = github.read_tag_date(cfg.org, name, tag)
+
+        def judge(dist: str) -> RepoResult:
+            return classify_release(
+                repo=name,
+                dist=dist,
+                tag=tag,
+                tag_date=tag_date,
+                pypi_versions=fetch_pypi(dist),
+                now=now,
+                threshold_hours=cfg.threshold_hours,
+            )
+
+        result = judge(dist)
+        if (
+            result.klass != OK
+            and name not in cfg.dist_overrides
+            and hasattr(github, "read_released")
+        ):
+            # The name of the default branch may be newer than the release.
+            released = read_dist_name(github.read_released(cfg.org, name, tag) or "")
+            if released and released != dist:
+                result = judge(released)
         if result.is_alert and hasattr(github, "why_unpublished"):
             result.detail += f"; {github.why_unpublished(cfg.org, name, tag)}"
         if result.klass == OK and hasattr(github, "read_untagged"):
