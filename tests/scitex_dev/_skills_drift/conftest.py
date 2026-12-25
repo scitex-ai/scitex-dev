@@ -69,6 +69,8 @@ def write_package(site, pages=PAGES):
     (root / "_skills/tinypkg").mkdir(parents=True)
     (root / "sub/_skills").mkdir(parents=True)
     (root / "sub/_skills/code.py").write_text("X = 1\n")
+    (root / "more/_skills/tinypkg-more").mkdir(parents=True)
+    (root / "more/_skills/tinypkg-more/SKILL.md").write_text("# More\n\nMore things.\n")
     (root / "__init__.py").write_text("def make():\n    return 1\n")
     (root / "_cli.py").write_text(COMMANDS)
     for name, text in pages.items():
@@ -81,6 +83,7 @@ def write_package(site, pages=PAGES):
     (info / "entry_points.txt").write_text(
         "[console_scripts]\ntinypkg = tinypkg._cli:main\n"
         "tinypkg-shell = tinypkg._cli:become\ntinypkg-server = tinypkg._cli:serve\n"
+        "[scitex_dev.skills]\ntinypkg = tinypkg\ntinypkg-more = tinypkg.more\n"
     )
 
 
