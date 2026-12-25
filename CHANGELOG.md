@@ -40,6 +40,11 @@ versions follow [Semantic Versioning](https://semver.org/).
     broken, or no package offers a check with that name. It also blocks when
     `.scitex/dev/config.yaml` is there and cannot be used, and names the file. Checks that are not
     enforced stay advice.
+  - The pre-push check compares with `origin/develop` or `origin/main` when `origin/HEAD` is missing, and
+    looks at every tracked file when origin has nothing. Before, it looked at none and passed. A file
+    that was renamed and changed counts too.
+- The version fixer replaces `__version__` in single quotes, with a type or with a comment, instead of adding
+  a second one. Forms it does not know are left alone and named.
 
 ## [0.76.0] - 2026-12-25
 
