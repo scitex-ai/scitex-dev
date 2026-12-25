@@ -164,8 +164,8 @@ def check_script_organization(checker) -> bool:
 
     Returns True iff at least one issue was added. The caller (``checker.
     get_issues``) gates this on ``"research" in config.project_types`` and
-    runs it BEFORE its ``is_script`` early-return, because files under
-    ``scripts/`` are excluded from ``is_script`` by design.
+    runs it BEFORE its ``is_script`` early-return, because that excludes
+    files by name (``settings.py``) which still need a place and a verb.
     """
     cfg = checker.config
     path = Path(checker.filepath)

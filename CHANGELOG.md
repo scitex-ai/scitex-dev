@@ -10,6 +10,19 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Linter, `project-type: research`: STX-S001, S002, S003, S005 and P010 now run for files under
+  `scripts/`, where a research project keeps its analysis. They were silent there, so such a
+  project looked clean (#1215). Packages are as before: their `scripts/` are utility scripts.
+  - S001, S002 and S003 are warnings in research projects, like S008, also for files outside
+    `scripts/`, where they were errors. Set them to `error` under
+    `[tool.scitex-dev.linter.per-rule-severity]` once the scripts are clean. P010 is an error
+    there, as all plot rules are.
+  - S002 leaves a helper module in `scripts/` alone that only defines names for other files.
+  - A script that must not be a session says so in its header:
+    `# stx-allow-file: STX-S001 (reason: ...)`.
+
 ## [0.75.0] - 2026-12-25
 
 ### Security

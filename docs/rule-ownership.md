@@ -307,9 +307,11 @@ Files that no longer report SK-601:
 The `general/03_interface/01_python-api/11_import-conventions.md` skill now
 documents the two scopes.
 
-Gap left as is: STX-S001 and S005 do not run on research scripts under
-`scripts/`, because `is_script` excludes script directories. Widening them
-would add findings, so that is a separate decision.
+Gap closed on 2026-12-25 (#1215): STX-S001, S002, S003, S005 and P010 did not
+run on research scripts under `scripts/`, because `is_script` excluded script
+directories in every project. It now does so only outside
+`project-type: research`. `tests/scitex_dev/linter/test_checker_research_rules_can_fire.py`
+asks every rule meant for research projects for a finding there.
 
 ## Open questions
 

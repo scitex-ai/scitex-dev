@@ -19,6 +19,7 @@ from ._emit import add_issue
 from ._issue import Issue
 from ._rules import lookup as _lk
 from ._source_helpers import _is_allowed_by_comment, is_script  # noqa: F401  (re-export)
+from ._source_helpers import only_defines_names
 from .rules import Rule
 
 
@@ -54,6 +55,7 @@ class SciTeXChecker(
         self._is_script = is_script(filepath, self.config)
         self._func_depth = 0  # >0 means inside a function body
         self._tree = None  # set by visit_Module; STX-S008 scans it post-visit
+        self._is_research_helper = False  # set by visit_Module, for STX-S002
         # STX-P010 — top-level figrecipe usage inside an @stx.session
         # module. Recorded during the visit (import + call sites) and
         # emitted in get_issues() ONCE the whole module is seen, because
@@ -91,6 +93,12 @@ class SciTeXChecker(
     def visit_Module(self, node: ast.Module) -> None:
         self._tree = node
         self.generic_visit(node)
+        # A module that analysis scripts import has no main() to guard.
+        self._is_research_helper = (
+            self.is_research_script()
+            and not (self._has_session_decorator or self._has_module_decorator)
+            and only_defines_names(node.body)
+        )
 
     # -- Assignment visitors --
 
@@ -329,18 +337,17 @@ class SciTeXChecker(
             self.issues, research_script=self.is_research_script()
         )
         # STX-S009 / STX-S010 — research script-organization (path/filename
-        # rules). They target files UNDER a configured script dir, which
-        # is_script() deliberately excludes, so they run BEFORE the is_script
-        # early-return and are gated on the research project-type instead.
+        # rules). They target files UNDER a configured script dir, also those
+        # is_script() excludes by name (`settings.py`), so they run BEFORE the
+        # is_script early-return, gated on the research project-type.
         if "research" in (getattr(self.config, "project_types", None) or ()):
             from ._rules._script_organization import check_script_organization
 
             check_script_organization(self)
 
         # STX-S008 — hard-coded analysis parameters. Runs for plain scripts
-        # AND research scripts: a research project's analysis code lives
-        # under `scripts/`, which is_script() excludes, so the research-script
-        # verdict (decided only after the whole module is seen) is needed too.
+        # AND research scripts: an `@stx.session` module in the `scripts/` of
+        # a package is one too, which only the whole module shows.
         from ._research_scope import is_test_file
 
         if (
@@ -362,7 +369,7 @@ class SciTeXChecker(
             self.issues = finalize_issues(self.issues, self.config)
             return self.issues
 
-        if not self._has_main_guard:
+        if not self._has_main_guard and not self._is_research_helper:
             self._add(_lk("STX-S002"), 1, 0, "")
 
         if self._has_main_guard and not (

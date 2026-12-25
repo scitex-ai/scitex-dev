@@ -6,10 +6,11 @@ unchanged — notably ``from .checker import _is_allowed_by_comment`` in
 ``_fm_checker`` and the public ``is_script`` in the linter API list.
 """
 
+import ast
 import re
 from pathlib import Path
 
-__all__ = ["is_script", "_is_allowed_by_comment", "_STX_ALLOW_RE"]
+__all__ = ["is_script", "only_defines_names", "_is_allowed_by_comment", "_STX_ALLOW_RE"]
 
 
 def is_script(filepath: str, config=None) -> bool:
@@ -43,12 +44,60 @@ def is_script(filepath: str, config=None) -> bool:
         ):
             return False
 
-    # Check if file is inside a script directory (e.g., scripts/)
-    # These are utility scripts called by shell, not SciTeX session scripts
+    # A research project keeps its analysis in the script directories, so the
+    # rules for scripts hold there. A utility script says so in its header
+    # (`# stx-allow-file:` with a reason).
+    if "research" in config.project_types:
+        return True
+
+    # In a package, a file inside a script directory (e.g., scripts/) is a
+    # utility script called by shell, not a SciTeX session script.
     for script_dir in config.script_dirs:
         if script_dir in parts:
             return False
 
+    return True
+
+
+def only_defines_names(body: list) -> bool:
+    """Whether top-level statements only define names for other files.
+
+    True for a helper module: imports, functions, classes, constants, also
+    inside ``if`` / ``try``, and ``sys.path`` set-up. False as soon as there is
+    a ``main()`` to run or a statement that does work when the file is run.
+    """
+    for node in body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if node.name == "main":
+                return False
+        elif isinstance(node, ast.If):
+            if not only_defines_names(node.body + node.orelse):
+                return False
+        elif isinstance(node, ast.Try):
+            handled = [n for handler in node.handlers for n in handler.body]
+            if not only_defines_names(
+                node.body + handled + node.orelse + node.finalbody
+            ):
+                return False
+        elif isinstance(node, ast.Expr):
+            text = isinstance(node.value, ast.Constant)
+            if not text and not ast.unparse(node).startswith("sys.path."):
+                return False
+        elif not isinstance(
+            node,
+            (
+                ast.Import,
+                ast.ImportFrom,
+                ast.ClassDef,
+                ast.Assign,
+                ast.AnnAssign,
+                ast.AugAssign,
+                ast.Pass,
+                ast.Raise,
+                ast.Delete,
+            ),
+        ):
+            return False
     return True
 
 
