@@ -194,6 +194,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   `ephemeral_schema()` refuses any other server too. **For CI:** a workflow that starts a
   PostgreSQL service must set `SCITEX_TEST_PG_DSN`; with `SCITEX_STORE_DSN` alone the
   tests start their own cluster, or fail where the PostgreSQL server is not installed.
+  A managed port written in another way, such as `055432`, is refused as well.
 
 ## [0.74.0] - 2026-12-24
 
