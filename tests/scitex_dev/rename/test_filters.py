@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -289,10 +290,13 @@ def test_json_mode_lists_skipped_paths(mixed_tree):
 @pytest.fixture(
     params=[b"line\nbreak.txt", b"caf\xe9.txt"], ids=["line-break", "not-utf8"]
 )
-def oddly_named_file(tmp_path, request) -> Path:
+def oddly_named_file(tmp_path, request) -> Iterator[Path]:
     path = tmp_path / os.fsdecode(request.param)
     path.write_text("old_name\n")
-    return path
+    yield path
+    # A GitHub runner cannot delete a name that is not UTF-8. It then stops cleaning, so one
+    # such file keeps the temporary files of every later job on that machine.
+    path.unlink()
 
 
 def test_rename_reaches_a_file_with_an_unusual_name(oddly_named_file):
