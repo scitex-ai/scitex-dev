@@ -109,6 +109,16 @@ def test_a_round_deletes_an_old_round(start, sac, results):
     assert not folder.exists()
 
 
+def test_progress_stays_out_of_the_standard_output(start, sac, capfd):
+    # Arrange
+    command = sac()
+    # Act
+    start(command)
+    shown = capfd.readouterr()
+    # Assert
+    assert (shown.out, "tinypkg 1.2.0" in shown.err) == ("", True)
+
+
 def test_a_reader_that_fails_gives_exit_3(start, sac):
     # Arrange
     command = sac(code=96)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import sys
 import time
 
 import scitex_logging as slogging
@@ -15,8 +16,9 @@ class CouldNotRun(Exception):
 
 
 def say(*words):
+    """Tell the progress on standard error; standard output is for the report."""
     line = " ".join(str(w) for w in (time.strftime("%H:%M:%S"), *words))
-    slogging.getPlainConsole(__name__).emit(line)
+    slogging.getPlainConsole(__name__).emit(line, stream=sys.stderr)
 
 
 def clean_environment(**extra):

@@ -78,6 +78,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   name of its command. Old folders without this file are kept, and one line says how many.
 - `ecosystem validate-skills-drift` also reads the skill pages that a subpackage brings, such as
   those of `scitex_dev.linter`. It read only the pages at the top of a package.
+- `ecosystem validate-skills-drift --json` prints only the JSON document on standard output. The
+  progress lines came before it; they go to standard error now.
 - Imports of own modules that had moved: ten in `dashboard/_routes.py`, whose routes answered
   with an error, and one in the export of skills from PyPI.
 - **TQ001 / TQ007**: a helper that a test defines itself, for example `def fail()`, is no longer taken for
