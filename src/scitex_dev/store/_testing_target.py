@@ -71,6 +71,8 @@ def refusal_reason(dsn: str, environ: Mapping[str, str] | None = None) -> str | 
         return "it does not name its host"
     for address in addresses:
         if address not in _LOOPBACK and not address.startswith("/"):
+            if "@" in address:
+                return "its password has an '@' that is not percent-encoded as %40"
             return f"host {address!r} is not on this machine"
 
     ports = str(parts.get("port") or env.get("PGPORT") or "5432").split(",")

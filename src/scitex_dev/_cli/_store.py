@@ -76,7 +76,10 @@ def register_store_commands(main_group):
                 "or deploy with the owner/migration DSN: it adds missing "
                 "optional declared fields, system columns and indexes in one "
                 "transaction per store, and never creates tables (provision "
-                "new stores instead). Exit status 1 when any store failed.",
+                "new stores instead). It waits at most 2 s for a lock, because "
+                "every reader waits behind it; SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S "
+                "sets another limit. A store without tables there is named and skipped. "
+                "Exit status 1 when any store failed, or when none was there.",
             ),
             examples=(
                 Example(
@@ -147,8 +150,11 @@ def register_store_commands(main_group):
 
         if all_namespaces and namespaces:
             raise click.UsageError("Pass --namespace or --all-namespaces, not both.")
+        try:
+            target = StoreTarget.postgres(dsn, pkg="scitex_dev", name="migration")
+        except ValueError as exc:
+            raise click.BadParameter(str(exc), param_hint="--dsn") from exc
         schemas = [schema for spec in schema_specs for schema in load_schemas(spec)]
-        target = StoreTarget.postgres(dsn, pkg="scitex_dev", name="migration")
         try:
             results = migrate_stores(
                 target,
@@ -173,6 +179,7 @@ def register_store_commands(main_group):
                             "missing_fields": list(r.before.missing_fields),
                             "missing_columns": list(r.before.missing_columns),
                             "missing_indexes": list(r.before.missing_indexes),
+                            "absent": r.absent,
                             "error": r.error,
                         }
                         for r in results
@@ -183,9 +190,14 @@ def register_store_commands(main_group):
         else:
             for result in results:
                 click.echo(result.describe())
-            if not results:
-                click.echo("no stores found")
-        if any(not result.ok for result in results):
+            seen = {result.schema for result in results}
+            for schema in schemas:
+                if schema.name not in seen:
+                    click.echo(f"absent   {schema.name}: it has no tables anywhere")
+        found = [result for result in results if not result.absent]
+        if not found:
+            click.echo("no stores found", err=True)
+        if any(not result.ok for result in found) or (results and not found):
             raise SystemExit(1)
 
     return store_group

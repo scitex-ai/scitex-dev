@@ -10,6 +10,27 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- Error messages, logs and `repr()` of the store code no longer show the password of a database
+  address. They show host, port and database of a well-formed address, and nothing of an address
+  that is damaged. This also covers the text of the database driver. `scitex-dev store migrate`
+  names a wrong `--dsn` as a usage error.
+
+### Fixed
+
+- Tables on which the login has no right are no longer reported as "does not exist", neither by
+  `Store()` nor by `migrate_store`. The error names the tables, their owner and the role that
+  asked. `SchemaDrift.hidden_tables` holds them.
+- `scitex-dev store migrate` and `migrate_store` wait at most 2 s for a lock, not 15 s. Every
+  reader of the table waits behind a migration that waits. When the time is over, nothing has
+  changed and the store is reported as failed; run it again. `SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S`
+  still sets another limit. Opening a store keeps its 15 s.
+- `scitex-dev store migrate` with several stores no longer fails because one of them has no tables.
+  It names that store as `absent` and goes on. It still exits 1 when none of the named stores is
+  there. `migrate_stores` returns such a store with `absent=True` and without an error;
+  `migrate_store` raises `StoreAbsentError`, a `StoreProvisionError`.
+
 ## [0.75.0] - 2026-12-25
 
 ### Added
