@@ -28,6 +28,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Both commands report a deletion or a fetch that failed, also on another host, and end with an
   exit code other than 0. A host that does not answer counts as an error. The number of deleted
   branches no longer includes the ones that could not be deleted.
+- A release with `gh` missing crashed, and an error of `gh` was taken for "no release yet". Both are
+  now reported as a failed step with the reason.
 - A crontab that could not be read (an error, a time-out) was taken for an empty one, and the next
   write deleted every line of the user. `dev cron install` and `remove`, `ecosystem dev cron
   install` and `uninstall`, and `creds install-cron` and `uninstall-cron` now stop with the reason

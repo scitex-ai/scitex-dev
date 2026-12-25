@@ -6,16 +6,40 @@ card events in memory. No GitHub, PyPI or message provider is contacted.
 
 from __future__ import annotations
 
+import os
 import shlex
 import subprocess
 from pathlib import Path
 
+import pytest
 
 from scitex_dev._release.publisher import (
     _detect_trigger,
     _emit_released_event,
     publish_release,
 )
+
+
+@pytest.fixture(autouse=True)
+def gh(tmp_path_factory):
+    """A `gh` program of the test, first on PATH; it knows no release."""
+    folder = tmp_path_factory.mktemp("gh")
+    program = folder / "gh"
+    program.write_text("#!/bin/sh\necho 'release not found' >&2\nexit 1\n")
+    program.chmod(0o755)
+    saved = os.environ["PATH"]
+    os.environ["PATH"] = f"{folder}{os.pathsep}{saved}"
+    try:
+        yield program
+    finally:
+        os.environ["PATH"] = saved
+
+
+def _release_repo(folder: Path) -> Path:
+    _mk_git_repo(folder)
+    _add_origin(folder)
+    _mk_workflow(folder, "name: Pub\non:\n  release:\n    types: [published]\n")
+    return folder
 
 
 def _mk_workflow(repo: Path, body: str) -> Path:
@@ -107,6 +131,38 @@ def test_publish_dry_run_describes_only_requested_tag(tmp_path):
     rep = publish_release(tmp_path, "1.2.3", dry_run=True)
     # Tag would be created, push would run, gh release would be created.
     assert "would: git push --no-follow-tags origin refs/tags/v1.2.3:refs/tags/v1.2.3" in rep.steps_run
+
+
+def test_a_release_that_is_not_there_would_be_created(tmp_path):
+    # Arrange
+    repo = _release_repo(tmp_path)
+    # Act
+    rep = publish_release(repo, "1.2.3", dry_run=True)
+    # Assert
+    assert "would: gh release create v1.2.3" in rep.steps_run
+
+
+def test_an_error_of_gh_is_not_taken_for_a_missing_release(tmp_path, gh):
+    # Arrange
+    repo = _release_repo(tmp_path)
+    gh.write_text("#!/bin/sh\necho 'HTTP 503' >&2\nexit 1\n")
+    # Act
+    rep = publish_release(repo, "1.2.3", dry_run=True)
+    # Assert
+    assert rep.failed == [("gh release view", "HTTP 503")]
+
+
+def test_a_missing_gh_is_reported_and_does_not_crash(tmp_path, gh):
+    # Arrange
+    repo = _release_repo(tmp_path)
+    git = subprocess.check_output(["which", "git"], text=True).strip()
+    gh.unlink()
+    (gh.parent / "git").symlink_to(git)
+    os.environ["PATH"] = str(gh.parent)
+    # Act
+    rep = publish_release(repo, "1.2.3", dry_run=True)
+    # Assert
+    assert rep.failed == [("gh release view", "'gh' not found on PATH")]
 
 
 def test_publish_dry_run_tags_trigger_rep_trigger_tags(tmp_path):

@@ -77,7 +77,11 @@ class Box:
         env = {
             "PATH": str(self.program.parent),
             "HOME": str(self.home),
-            "PYTHONPATH": str(Path(scitex_dev.__file__).resolve().parents[1]),
+            # The other packages may lie in a folder that only sys.path names.
+            "PYTHONPATH": os.pathsep.join(
+                [str(Path(scitex_dev.__file__).resolve().parents[1])]
+                + [entry for entry in sys.path if entry]
+            ),
         }
         return subprocess.run(
             [sys.executable, *args],

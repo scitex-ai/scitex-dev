@@ -88,13 +88,21 @@ def _git(
     )
 
 
-def _gh_release_exists(slug: str, version: str) -> bool:
-    r = subprocess.run(
-        ["gh", "release", "view", f"v{version}", "-R", slug, "--json", "tagName"],
-        capture_output=True,
-        text=True,
-    )
-    return r.returncode == 0
+def _gh_release_exists(slug: str, version: str) -> tuple[bool | None, str]:
+    """Whether the GitHub release is there; ``None`` and why, if unknown."""
+    try:
+        r = subprocess.run(
+            ["gh", "release", "view", f"v{version}", "-R", slug, "--json", "tagName"],
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError:
+        return None, "'gh' not found on PATH"
+    if r.returncode == 0:
+        return True, ""
+    if "release not found" in r.stderr:
+        return False, ""
+    return None, r.stderr.strip() or f"gh exited {r.returncode}"
 
 
 def _gh_repo_slug(repo: Path) -> str | None:
@@ -256,7 +264,11 @@ def publish_release(
         if not slug:
             rep.failed.append(("gh release", "could not derive owner/repo slug"))
             return rep
-        if _gh_release_exists(slug, version):
+        exists, why = _gh_release_exists(slug, version)
+        if exists is None:
+            rep.failed.append(("gh release view", why))
+            return rep
+        if exists:
             rep.skipped.append(f"gh release v{version} already exists")
         else:
             if dry_run:
