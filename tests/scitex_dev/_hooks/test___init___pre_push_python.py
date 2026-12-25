@@ -243,3 +243,47 @@ def test_crash_of_testmon_runs_the_same_tests_without_it(gate, tmp_path, plain):
 
 
 # EOF
+
+
+class TestWhichFilesAreLookedAt:
+    """The gate names how many files it compares; 0 would look like a pass."""
+
+    def test_the_new_module_is_counted(self, gate):
+        # Arrange
+        expected = "1 changed .py file(s) (range=origin/HEAD...HEAD)"
+        # Act
+        proc = gate()
+        # Assert
+        assert expected in proc.stderr, proc.stderr
+
+    def test_develop_is_used_when_origin_has_no_head(self, gate):
+        # Arrange
+        _git(gate.repo, "update-ref", "refs/remotes/origin/develop", "HEAD~1")
+        _git(gate.repo, "update-ref", "-d", "refs/remotes/origin/HEAD")
+        # Act
+        proc = gate()
+        # Assert
+        assert "1 changed .py file(s) (range=origin/develop...HEAD)" in proc.stderr
+
+    def test_every_file_counts_when_origin_has_nothing(self, gate):
+        # Arrange
+        _git(gate.repo, "update-ref", "-d", "refs/remotes/origin/HEAD")
+        # Act
+        proc = gate()
+        # Assert
+        assert "1 changed .py file(s) (range=all tracked files)" in proc.stderr
+
+    def test_a_renamed_and_changed_file_is_counted(self, gate):
+        # Arrange
+        package = gate.repo / "src" / "gate_demo_pkg"
+        (package / "old.py").write_text("A = 1\nB = 2\nC = 3\nD = 4\n")
+        _git(gate.repo, "add", "src")
+        _git(gate.repo, "commit", "-m", "old")
+        _git(gate.repo, "update-ref", "refs/remotes/origin/HEAD", "HEAD")
+        _git(gate.repo, "mv", "src/gate_demo_pkg/old.py", "src/gate_demo_pkg/new.py")
+        (package / "new.py").write_text("A = 1\nB = 2\nC = 3\nD = 5\n")
+        _git(gate.repo, "commit", "-am", "new")
+        # Act
+        proc = gate()
+        # Assert
+        assert "1 changed .py file(s)" in proc.stderr, proc.stderr

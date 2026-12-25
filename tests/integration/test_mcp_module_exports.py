@@ -122,7 +122,7 @@ def test_mcp_module_export_discovery(tmp_path, modules, expected):
         cwd=tmp_path,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=180,  # only against hanging; 30 s was too short on a busy runner
         check=True,
     )
     observed = json.loads(result.stdout)

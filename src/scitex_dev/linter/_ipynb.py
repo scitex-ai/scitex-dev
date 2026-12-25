@@ -13,6 +13,7 @@ back.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 # Rules that don't make sense per-cell in a notebook context.
@@ -27,27 +28,62 @@ _NOTEBOOK_SKIP_RULES = {
 }
 
 
+#: Cell magics whose body is still Python.
+_PYTHON_CELL_MAGICS = {
+    *("capture", "prun", "time", "timeit", "matplotlib"),
+    *("python", "python3", "pypy", "debug"),
+}
+_MAGIC_LINE = re.compile(r"^(\s*)(?:[%!].*|\?.*|[\w.]+\?{1,2}\s*)$")
+_MAGIC_VALUE = re.compile(r"^(\s*[\w., ]+=\s*)[%!].*$")
+
+
+def as_python(source: str) -> str | None:
+    """The cell without its IPython commands, line numbers unchanged.
+
+    ``None`` when the cell is written in another language (``%%bash``).
+    """
+    lines = source.split("\n")
+    first = next((n for n, line in enumerate(lines) if line.strip()), 0)
+    if lines[first].startswith("%%"):
+        if lines[first][2:].split(" ")[0].strip() not in _PYTHON_CELL_MAGICS:
+            return None
+    lines = [_MAGIC_LINE.sub(r"\1pass", line) for line in lines]
+    return "\n".join(_MAGIC_VALUE.sub(r"\1None", line) for line in lines)
+
+
 def lint_ipynb(path: Path, config=None) -> list:
     """Lint a Jupyter notebook by extracting code cells and running
     `lint_source` on each. Returns a flat list of Issue objects.
 
     Issue filepaths are of the form ``"/path/to/notebook.ipynb::cell-N"``.
     """
+    from ._unreadable import not_checked, problem_in
     from .checker import lint_source
 
     try:
-        nb = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        cells = json.loads(path.read_text(encoding="utf-8")).get("cells", []) or []
+    except OSError:
         return []
+    except (ValueError, AttributeError) as exc:
+        return [not_checked(f"not a notebook: {exc}")]
 
     issues: list = []
-    cells = nb.get("cells", []) or []
     for i, cell in enumerate(cells):
         if cell.get("cell_type") != "code":
             continue
         src_val = cell.get("source", "")
         source = "".join(src_val) if isinstance(src_val, list) else src_val
         if not source.strip():
+            continue
+        # Only a cell that is not plain Python is rewritten: a string may hold
+        # a line that begins with `%`.
+        if problem_in(source)[0]:
+            source = as_python(source)
+            if source is None:
+                continue
+        line, reason = problem_in(source)
+        if line:
+            issues.append(not_checked(f"cell {i}: {reason}", line))
             continue
         fake_path = f"{path}::cell-{i}"
         cell_issues = lint_source(source, filepath=fake_path, config=config)

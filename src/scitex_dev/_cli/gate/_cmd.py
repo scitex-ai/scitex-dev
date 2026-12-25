@@ -121,7 +121,7 @@ def _render_human(report) -> None:
     )
     click.secho(header, fg="red" if report.blocking else "green", bold=True)
     for o in report.outcomes:
-        if not o.ran:
+        if not o.ran and not o.blocked:
             click.echo(f"  - {o.id}: skipped ({o.skipped_reason})")
             continue
         # A check that ran and failed but is NOT enforced must never be

@@ -27,6 +27,7 @@ from functools import lru_cache
 from importlib import resources
 from pathlib import Path
 
+from .._project_parts import project_parts
 from ._base import Rule
 from ._lookup import lookup as _lk
 
@@ -180,7 +181,7 @@ def check_script_organization(checker) -> bool:
     if name in exempt or (name.startswith("__") and name.endswith("__.py")):
         return False
 
-    parts = path.parts
+    parts = project_parts(path)
     script_dirs = list(getattr(cfg, "script_dirs", None) or ["scripts"])
     idx = _script_dir_index(parts, script_dirs)
     if idx is None:

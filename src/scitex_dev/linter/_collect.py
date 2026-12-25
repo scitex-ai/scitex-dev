@@ -41,7 +41,11 @@ def collect_files(path: Path, recursive: bool = True, config=None) -> list:
     files: list = []
     for pattern in patterns:
         files.extend(
-            p for p in path.glob(pattern) if not any(s in p.parts for s in skip)
+            p
+            for p in path.glob(pattern)
+            # Below the folder that was asked for; what lies above it was
+            # the caller's choice.
+            if not skip.intersection(p.relative_to(path).parts)
         )
     return sorted(set(files))
 

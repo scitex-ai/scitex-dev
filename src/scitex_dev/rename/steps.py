@@ -18,6 +18,7 @@ from .filters import (
     is_src_excluded,
     should_exclude_path,
 )
+from .future import FutureTree, same_content
 from .io import (
     mkdir as _mkdir,
 )
@@ -241,10 +242,41 @@ def _iter_paths(root: Path, config: RenameConfig):
     return sorted(root.rglob("*")) if config.recursive else sorted(root.glob("*"))
 
 
+def target_inside(link: Path, target: str, root: Path) -> Path | None:
+    """The path a link points at, if it lies in *root*; None if outside."""
+    lexical = Path(os.path.normpath(link.parent / target))
+    if lexical.is_relative_to(root):
+        return lexical
+    real = Path(os.path.realpath(lexical.parent)) / lexical.name
+    return real if real.is_relative_to(root) else None
+
+
+def _future_target(
+    link: Path, target: str, config: RenameConfig, root: Path, future: FutureTree
+) -> str:
+    """What the link has to say after the rename to reach the same thing."""
+    inside = target_inside(link, target, root)
+    if inside is None:
+        return target  # nothing outside the directory is renamed
+    end = future.final_path(inside)
+    link_end = future.final_path(link)
+    replaced = _replace(target, config)
+    if end is None or link_end is None:
+        return replaced  # it points at nothing today
+    for candidate in (replaced, target):
+        if os.path.normpath(link_end.parent / candidate) == str(end):
+            return candidate
+    return str(end) if os.path.isabs(target) else os.path.relpath(end, link_end.parent)
+
+
 def update_symlink_targets(
-    config: RenameConfig, directory: str
+    config: RenameConfig, directory: str, future: FutureTree | None = None
 ) -> list[dict[str, Any]]:
-    """Step 1: Update symlink targets to point to future paths."""
+    """Step 1: Update symlink targets to point to future paths.
+
+    With *future* (see ``plan.plan_rename``) a target changes only if the thing
+    it points at really moves; links that point outside stay as they are.
+    """
     root = Path(directory)
     results = []
     idx = 0
@@ -258,7 +290,12 @@ def update_symlink_targets(
         target = os.readlink(str(path))
         if _contains(target, config):
             item_id = f"st-{idx:03d}"
-            new_target = _replace(target, config)
+            if future is None:
+                new_target = _replace(target, config)
+            else:
+                new_target = _future_target(path, target, config, root, future)
+            if new_target == target:
+                continue
 
             if not config.dry_run and not _should_skip(item_id, config.skip_ids):
                 _unlink_path(path, config.use_sudo)
@@ -342,25 +379,56 @@ def rename_file_names(config: RenameConfig, directory: str) -> list[dict[str, An
     return results
 
 
+def is_real_dir(path: Path) -> bool:
+    return path.is_dir() and not path.is_symlink()
+
+
 def _merge_directory(src: Path, dst: Path, use_sudo: bool = False) -> int:
     """Move all children from src into dst, then remove empty src.
 
-    Returns number of items moved.
+    Returns number of items moved. A file already in dst is never replaced:
+    an equal one makes the child superfluous, a different one is an error.
     """
     moved = 0
     for child in list(src.iterdir()):
         target = dst / child.name
-        if child.is_dir() and target.is_dir():
+        if is_real_dir(child) and is_real_dir(target):
             moved += _merge_directory(child, target, use_sudo)
-        else:
-            if target.exists():
-                _unlink_path(target, use_sudo)
+            continue
+        if not os.path.lexists(target):
             _rename_path(child, target, use_sudo)
-            moved += 1
+        elif same_content(child, target):
+            _unlink_path(child, use_sudo)
+        else:
+            raise FileExistsError(
+                f"{target} exists and differs from {child}; both are left as they are"
+            )
+        moved += 1
     # Remove src if now empty
     if src.exists() and not any(src.iterdir()):
         _rmdir(src, use_sudo)
     return moved
+
+
+def directories_to_rename(root: Path, config: RenameConfig) -> list[Path]:
+    """Directories whose name or path from *root* matches, deepest first."""
+    dirs = []
+    glob_iter = root.rglob("*") if config.recursive else root.glob("*")
+    for path in glob_iter:
+        if is_real_dir(path):
+            if should_exclude_path(path, config, root):
+                continue
+            rel_path = str(path.relative_to(root))
+            if _contains(path.name, config) or _contains(rel_path, config):
+                dirs.append(path)
+    return sorted(dirs, key=lambda p: (-len(p.parts), str(p)))
+
+
+def new_directory_path(path: Path, root: Path, config: RenameConfig) -> Path:
+    """The path a matching directory gets."""
+    if _contains(path.name, config):
+        return path.parent / _replace(path.name, config)
+    return root / _replace(str(path.relative_to(root)), config)
 
 
 def rename_directory_names(
@@ -378,30 +446,12 @@ def rename_directory_names(
     root = Path(directory)
     results = []
 
-    dirs = []
-    glob_iter = root.rglob("*") if config.recursive else root.glob("*")
-    for path in glob_iter:
-        if path.is_dir() and not path.is_symlink():
-            if should_exclude_path(path, config, root):
-                continue
-            rel_path = str(path.relative_to(root))
-            if _contains(path.name, config) or _contains(rel_path, config):
-                dirs.append(path)
-
-    dirs.sort(key=lambda p: len(p.parts), reverse=True)
-
-    for idx, dir_path in enumerate(dirs):
+    for idx, dir_path in enumerate(directories_to_rename(root, config)):
         item_id = f"d-{idx:03d}"
 
         if not dir_path.exists():
             continue  # already moved by parent merge
-        if _contains(dir_path.name, config):
-            new_name = _replace(dir_path.name, config)
-            new_path = dir_path.parent / new_name
-        else:
-            rel = str(dir_path.relative_to(root))
-            new_rel = _replace(rel, config)
-            new_path = root / new_rel
+        new_path = new_directory_path(dir_path, root, config)
         target_exists = os.path.lexists(new_path) and new_path != dir_path
 
         if not config.dry_run and not _should_skip(item_id, config.skip_ids):

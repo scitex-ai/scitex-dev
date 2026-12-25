@@ -26,14 +26,14 @@ def shquote(s: str) -> str:
     return "'" + s.replace("'", "'\"'\"'") + "'"
 
 
-def git(repo: Path, *args: str, default: str = "") -> str:
+def git(repo: Path, *args: str, default: str = "", timeout: float = 10) -> str:
     """Run `git -C <repo> <args>`; return stripped stdout or `default`."""
     try:
         out = subprocess.check_output(
             ["git", "-C", str(repo), *args],
             stderr=subprocess.DEVNULL,
             text=True,
-            timeout=10,
+            timeout=timeout,
         )
         return out.strip()
     except (

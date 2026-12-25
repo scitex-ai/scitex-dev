@@ -289,9 +289,13 @@ async def rename_handler(
     from dataclasses import asdict
 
     from ..rename import RenameConfig, bulk_rename
-    from ..rename.safety import has_uncommitted_changes
+    from ..rename.safety import UncommittedCheckError, has_uncommitted_changes
 
-    if confirm and not force and has_uncommitted_changes(directory):
+    try:
+        uncommitted = confirm and not force and has_uncommitted_changes(directory)
+    except UncommittedCheckError as exc:
+        return Result(success=False, error=str(exc), error_code="E009").to_json()
+    if uncommitted:
         return Result(
             success=False,
             error="Uncommitted changes detected. Commit or stash first.",
@@ -322,13 +326,19 @@ async def rename_handler(
             use_sudo=use_sudo,
         )
         result = bulk_rename(config)
+        if result.error:  # refused, nothing was changed
+            refused.append(result.error)
         return asdict(result)
 
+    refused: list[str] = []
     try:
-        return wrap_as_mcp(
+        answer = wrap_as_mcp(
             _rename,
             side_effects=["file_modify: renames files, directories, and content"],
         )
+        if refused:
+            return Result(success=False, error=refused[0]).to_json()
+        return answer
     finally:
         if use_sudo and sudo_password:
             from ..rename.io import set_sudo_password

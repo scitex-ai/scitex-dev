@@ -13,19 +13,38 @@ from pathlib import Path
 from typing import Any
 
 
-def has_uncommitted_changes(directory: str) -> bool:
-    """Check if git working tree has uncommitted changes."""
+class UncommittedCheckError(RuntimeError):
+    """git could not say whether there are uncommitted changes."""
+
+
+def has_uncommitted_changes(directory: str, timeout: float = 60) -> bool:
+    """Check if git working tree has uncommitted changes.
+
+    False outside a git repository. Inside one, a git that fails or takes too
+    long raises :class:`UncommittedCheckError`: "not known" is not "clean".
+    """
+    unknown = (
+        "Cannot tell whether there are uncommitted changes, so nothing was renamed"
+    )
     try:
         result = subprocess.run(
             ["git", "status", "--porcelain"],
             cwd=directory,
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=timeout,
         )
-        return bool(result.stdout.strip())
-    except (subprocess.SubprocessError, FileNotFoundError):
+    except FileNotFoundError:
         return False
+    except subprocess.TimeoutExpired as exc:
+        raise UncommittedCheckError(
+            f"{unknown}: git status took longer than {timeout:g} seconds."
+        ) from exc
+    if result.returncode != 0:
+        if not is_git_repo(directory):
+            return False
+        raise UncommittedCheckError(f"{unknown}: {result.stderr.strip()[:300]}")
+    return bool(result.stdout.strip())
 
 
 def is_git_repo(directory: str) -> bool:

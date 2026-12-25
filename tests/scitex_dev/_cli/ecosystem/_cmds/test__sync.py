@@ -281,3 +281,17 @@ def test_emit_pulled_events_is_silent_when_nothing_advanced():
     _emit_pulled_events(rows, emit_fn=fired.append)
     # Assert
     assert fired == []
+
+
+# -- origin cannot be reached ---------------------------------------------
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_a_missing_origin_is_not_synced(tmp_path, dry_run):
+    # Arrange
+    origin, clone = _make_origin_and_clone(tmp_path)
+    origin.rename(tmp_path / "moved.git")
+    # Act
+    row = _sync_one("demo", {"local_path": str(clone)}, dry_run=dry_run)
+    # Assert
+    assert row["action"] == "unreachable"

@@ -10,6 +10,58 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `rename-symbols` (also as a Python function and MCP tool) no longer loses files or breaks links.
+  It works out beforehand where every path ends up and changes nothing if two would meet:
+  - Several files that would get the same name are refused. Until now all but one were lost.
+  - Merging a directory into an existing one no longer replaces a different file there, also not
+    one that git ignores. Files with equal content are still merged.
+  - Links are changed only if the thing they point at really moves. Links to places outside the
+    directory stay as they are and are listed as skipped (`link_outside`).
+  - A git that fails, or needs more than 60 seconds, stops the rename. It used to count as
+    "no uncommitted changes".
+  - The MCP tool reports a refused rename as a failure, not as a success.
+- The scheduled job `worktree-gc` keeps an agent's worktree if anything in it, at any depth, changed
+  within the last three days. Until now only the time of the top folder counted. It also keeps one
+  that holds ignored files other than caches, another worktree, or a commit on no branch, tag or
+  remote: git deletes these without a word. The dry run gives the same answer.
+- `hooks enable-pre-commit` and `hooks enable-pre-push` no longer switch off hooks that already run
+  from `.git/hooks`. They name them and change nothing; `--force` goes on and says which ones stop.
+- "Could not look" is no longer reported as "fine":
+  - `ci verify` does not say READY when every check was skipped, or when GitHub said nothing about
+    the merge.
+  - `ecosystem sync` reports `unreachable` when origin does not answer, not `synced`. A checkout
+    whose `git status` fails is left alone.
+  - Committing on another host reports a host that cannot be reached as an error, not as "nothing to
+    commit". The commit message is passed on literally.
+  - The version check says `unknown` when PyPI did not answer, not `ok`.
+  - `gate` blocks when a check listed under `gate.enforce` gives no answer: its package is missing or
+    broken, or no package offers a check with that name. It also blocks when
+    `.scitex/dev/config.yaml` is there and cannot be used, and names the file. Checks that are not
+    enforced stay advice.
+  - The pre-push check compares with `origin/develop` or `origin/main` when `origin/HEAD` is missing, and
+    looks at every tracked file when origin has nothing. Before, it looked at none and passed. A file
+    that was renamed and changed counts too.
+- `linter validate-files`:
+  - A file that is not valid Python, or not UTF-8, is an error (`STX-U001`) instead of "clean": no rule
+    could look into it.
+  - Only folders inside the project decide whether a file is a library, a script or a test. A checkout below
+    `/data/src` or `/data/test` lost rules, and one below a folder `venv` had "no Python files".
+  - An unknown key in `[tool.scitex-dev.linter]` is named and ignored. It stopped the linter for the whole
+    project. A `pyproject.toml` that cannot be read is named too, and the settings of a parent folder are
+    no longer taken instead.
+  - Notebook cells with IPython commands (`%matplotlib inline`, `!pip …`, `obj?`) are checked. Before, one such line
+    took the whole cell out. Cells in another language (`%%bash`) are left out as before.
+  - `# stx-allow: some-word` without a rule id allows nothing. It switched off every rule on its line,
+    as only `# stx-allow` alone should. (No finding in 71 checkouts was hidden that way.)
+- A stored audit result is no longer used when the checkout has new files that git does not know yet.
+- The version fixer replaces `__version__` in single quotes, with a type or with a comment, instead of adding
+  a second one. Forms it does not know are left alone and named.
+- The version warning told an up-to-date install that it is behind when another install of the same
+  user had been checked before, and went on after an upgrade until the next check. It now speaks only
+  about the install that runs, at the version that was checked.
+
 ## [0.76.0] - 2026-12-25
 
 ### Fixed

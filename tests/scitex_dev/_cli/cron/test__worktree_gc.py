@@ -253,6 +253,7 @@ def _gc_call_stale(tmp_path):
         now_epoch=time.time(),
         max_age_seconds=86400.0,
         git_runner=runner,
+        goes_with_it=lambda _repo, _path: None,
         dry_run=False,
     )
     return out, runner
@@ -293,6 +294,7 @@ def _gc_call_dry_run(tmp_path):
         now_epoch=time.time(),
         max_age_seconds=86400.0,
         git_runner=runner,
+        goes_with_it=lambda _repo, _path: None,
         dry_run=True,
     )
     return out, runner
@@ -339,6 +341,7 @@ def _gc_call_git_refusal(tmp_path):
         now_epoch=time.time(),
         max_age_seconds=86400.0,
         git_runner=runner,
+        goes_with_it=lambda _repo, _path: None,
         dry_run=False,
     )
     return out, wt
@@ -411,6 +414,7 @@ def _run_once_managed_and_protected(tmp_path):
         roots=[str(tmp_path)],
         max_age_days=1.0,
         git_runner=runner,
+        goes_with_it=lambda _repo, _path: None,
         out=out_buf,
     )
     return result, runner, managed, protected

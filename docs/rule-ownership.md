@@ -51,6 +51,7 @@ engine emitted it, and it now moves to scitex-session.
 | STX-I002 | `from scipy import stats` / `from scipy.stats import …` | `stx.stats`: **scitex-stats** | **b** → scitex-stats |
 | STX-I003 | `import pickle` | `stx.io`: **scitex-io** | **b** → scitex-io |
 | STX-EX001 | malformed file-level `stx-allow-file` pragma | engine pragma | a |
+| STX-U001 | file or notebook cell that is not valid Python, so no rule ran | engine | a |
 | STX-S002 | missing `if __name__ == "__main__"` guard | generic script structure | c |
 | STX-S009 | research script sits flat under `scripts/` | research layout (project type) | c |
 | STX-S010 | research script name does not start with a verb | research layout (project type) | c |

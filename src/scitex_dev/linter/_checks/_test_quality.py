@@ -9,6 +9,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from .._project_parts import project_parts
+
 
 class TestQualityMixin:
     """TQ detection helpers. Expects host ``filepath`` / ``source_lines``."""
@@ -46,7 +48,7 @@ class TestQualityMixin:
 
     def _tq001_is_test_file(self) -> bool:
         """True iff the current file looks like a pytest test file."""
-        parts = Path(self.filepath).parts
+        parts = project_parts(self.filepath)
         name = Path(self.filepath).name
         return (
             name == "conftest.py"

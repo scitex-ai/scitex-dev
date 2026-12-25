@@ -251,3 +251,23 @@ class TestEveryFailingCheckIsListed:
 
 
 # EOF
+
+
+class TestNothingPassed:
+    """READY needs at least one check that really ran and passed."""
+
+    def test_only_skipped_checks_are_no_pass(self):
+        # Arrange
+        checks = _to_checks([_row("pytest", "skipped", HEAD)], HEAD)
+        # Act
+        verdict = _decide("o/r#1", HEAD, checks, CLEAN)
+        # Assert
+        assert verdict.readiness is Readiness.CANNOT_DETERMINE
+
+    def test_no_answer_about_the_merge_is_no_pass(self):
+        # Arrange
+        checks = _to_checks([_row("pytest", "success", HEAD)], HEAD)
+        # Act
+        verdict = _decide("o/r#1", HEAD, checks, {})
+        # Assert
+        assert verdict.readiness is Readiness.CANNOT_DETERMINE

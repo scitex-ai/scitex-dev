@@ -46,7 +46,7 @@ class FixResult:
     repo: Path
     package: str
     init_py: Path
-    action: str  # "rewrote" | "already_dynamic" | "no_literal" | "no_init"
+    action: str  # "rewrote" | "inserted" | "already_dynamic" | "left_alone" | "no_init"
     old_value: str | None = None
     failed_reason: str | None = None
 
@@ -106,8 +106,13 @@ def fix_version(repo: Path, dry_run: bool = False) -> FixResult:
             action="already_dynamic",
         )
 
-    # Find a top-level `__version__ = "..."` literal.
-    pattern = re.compile(r'^__version__\s*=\s*"([^"]+)"\s*$', re.MULTILINE)
+    # Find a top-level `__version__ = "..."` literal, in either kind of
+    # quotes, with or without a type and a comment.
+    pattern = re.compile(
+        r"""^__version__(?:[ \t]*:[^=\n]+)?[ \t]*=[ \t]*(["'])([^"'\n]+)\1"""
+        r"""[ \t]*(?:\#[^\n]*)?$""",
+        re.MULTILINE,
+    )
     m = pattern.search(text)
     block = CANONICAL_BLOCK.format(dist=pkg)
     if m:
@@ -120,7 +125,19 @@ def fix_version(repo: Path, dry_run: bool = False) -> FixResult:
             package=pkg,
             init_py=init_py,
             action="rewrote",
-            old_value=m.group(1),
+            old_value=m.group(2),
+        )
+
+    # Set in some other way: a second block above it would have no effect.
+    if re.search(
+        r"^(?:__version__\s*[:=]|from\s.+\b__version__\b)", text, re.MULTILINE
+    ):
+        return FixResult(
+            repo=repo,
+            package=pkg,
+            init_py=init_py,
+            action="left_alone",
+            failed_reason="__version__ is set in a form this tool does not know",
         )
 
     # `__version__` is absent entirely — insert the canonical block. We place
