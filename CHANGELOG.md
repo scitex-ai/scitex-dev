@@ -72,6 +72,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `ecosystem test-releases` and `ecosystem validate-skills-drift` delete only old result folders
+  that they made themselves. They went by the name of the folder, so with `--results` on a shared
+  folder they could delete other data. Each run now writes the file `.scitex-dev-run` with the
+  name of its command. Old folders without this file are kept, and one line says how many.
 - Imports of own modules that had moved: ten in `dashboard/_routes.py`, whose routes answered
   with an error, and one in the export of skills from PyPI.
 - **TQ001 / TQ007**: a helper that a test defines itself, for example `def fail()`, is no longer taken for

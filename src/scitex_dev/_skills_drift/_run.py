@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .._release_tester._shell import CouldNotRun, say
-from .._release_tester._slurm import STAMP, delete_old_results
+from .._release_tester._slurm import delete_old_results, new_run_folder
 from ._cards import maintainer_of, write_card
 from ._install import collect, install
 from ._queue import State, choose, read_guide
@@ -18,6 +18,7 @@ from ._report import count_kinds, merge, write_page
 
 RESULTS = "~/.scitex/dev/runtime/skills-drift"
 KEEP_DAYS = 90
+COMMAND = "validate-skills-drift"
 FAILURES = (CouldNotRun, OSError, ValueError, subprocess.SubprocessError)
 
 
@@ -55,9 +56,8 @@ class Round:
     def _run(self, waiting, limit):
         now = datetime.now(timezone.utc)
         self.state = State(self.results)
-        delete_old_results(self.results, now, KEEP_DAYS)
-        self.folder = self.results / now.strftime(STAMP)
-        self.folder.mkdir()
+        delete_old_results(self.results, now, COMMAND, KEEP_DAYS)
+        self.folder = new_run_folder(self.results, now, COMMAND)
         cards, looked = self._send_waiting_cards(), []
         for release in waiting:
             if sum(p["state"] != "no skill pages" for p in looked) >= limit:

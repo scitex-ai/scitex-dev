@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from scitex_dev._release_tester._shell import CouldNotRun
+from scitex_dev._release_tester._slurm import new_run_folder
 from scitex_dev._skills_drift._install import collect
 from scitex_dev._skills_drift._queue import State
 from scitex_dev._skills_drift._reader import Reader
@@ -86,6 +87,26 @@ def test_an_inspected_version_is_remembered(start, sac, results):
     start(command)
     # Assert
     assert State(results).get("tinypkg")["inspected"] == "1.2.0"
+
+
+def test_a_round_keeps_an_old_folder_that_it_did_not_make(start, sac, results):
+    # Arrange
+    folder = results / "20200101T000000Z"
+    folder.mkdir(parents=True)
+    # Act
+    start(sac())
+    # Assert
+    assert folder.is_dir()
+
+
+def test_a_round_deletes_an_old_round(start, sac, results):
+    # Arrange
+    old = datetime(2020, 1, 1, tzinfo=timezone.utc)
+    folder = new_run_folder(results, old, "validate-skills-drift")
+    # Act
+    start(sac())
+    # Assert
+    assert not folder.exists()
 
 
 def test_a_reader_that_fails_gives_exit_3(start, sac):
