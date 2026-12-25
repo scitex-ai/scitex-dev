@@ -12,6 +12,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The tests of `rename-symbols` remove the file whose name is not UTF-8. A GitHub runner cannot delete
+  such a name and then stops cleaning, so the temporary files of all later jobs stayed on our machines.
 - `rename-symbols` (also as a Python function and MCP tool) no longer loses files or breaks links.
   It works out beforehand where every path ends up and changes nothing if two would meet:
   - Several files that would get the same name are refused. Until now all but one were lost.
