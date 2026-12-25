@@ -107,6 +107,7 @@ from ._mcp_bridge import (  # noqa: E402
     _check_bridge_pattern,
     _resolve_mcp_server,
     as_warnings_in_recent_places,
+    broken_modules,
     missing_sdk,
     BRIDGE_OWNER,  # noqa: F401  -- re-export for test importers
     BRIDGE_RULE_OWNED,  # noqa: F401  -- re-export for test importers
@@ -163,14 +164,15 @@ def _audit_one_mcp(
         # Umbrella + protocol-server packages aren't user-facing MCP standalones.
         return "skip-not-standalone", []
 
+    broken: dict[str, str] = {}
     with _isolated_streams():
-        mcp_instance = _resolve_mcp_server(package)
+        mcp_instance = _resolve_mcp_server(package, broken=broken)
 
     out: list[Violation] = []
 
     # Without a server there is nothing that the umbrella could mount.
     if mcp_instance is None:
-        reason = missing_sdk()
+        reason = missing_sdk() or broken_modules(broken)
         if reason is not None and not_checked is not None:
             not_checked.append(reason)
         return "no-mcp-server", []

@@ -53,6 +53,7 @@ from typing import Final
 
 from ._errors import StoreTargetError
 from ._local import local_store_dsn, refuse_if_managed_node
+from ._mask import mask_address
 from ._target import Backend, StoreTarget
 
 __all__ = [
@@ -341,7 +342,7 @@ def host_store(
         if override.startswith(("postgres://", "postgresql://")):
             return StoreTarget.postgres(override, pkg=pkg, name=name)
         raise StoreTargetError(
-            f"{STORE_DSN_ENV}={override!r} is not a Postgres DSN. It must "
+            f"{STORE_DSN_ENV}={mask_address(override)} is not a Postgres DSN. It must "
             "start with 'postgres://' or 'postgresql://'.\n"
             "\n"
             "A filesystem path is not accepted here, or anywhere: runtime "

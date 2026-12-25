@@ -19,9 +19,9 @@ config or hardcoding a host-specific path.
 ## Why this exists
 
 A host-specific absolute path
-(`/data/gpfs/projects/punim0264/ywatanabe/.scitex`, Spartan-only) was
+(`/data/projects/PROJECT/USER/.scitex`, on one cluster only) was
 committed as a literal git-tracked SYMLINK at `src/.scitex` in the
-shared dotfiles repo. Every non-Spartan host that checks out that
+shared dotfiles repo. Every other host that checks out that
 commit gets a DANGLING symlink at `~/.scitex` — the path where the
 ENTIRE fleet's config/runtime state lives — which already silently
 broke config delivery to a NAS host. Resolving host paths through this

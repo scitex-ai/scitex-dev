@@ -35,6 +35,7 @@ from enum import Enum
 
 from ._errors import StoreTargetError
 from ._locator import PostgresDsn, StoreLocator
+from ._mask import mask_address
 
 __all__ = ["Backend", "StoreTarget"]
 
@@ -69,7 +70,7 @@ class StoreTarget:
         if isinstance(self.locator, str):
             raise StoreTargetError(
                 f"StoreTarget.locator must be a PostgresDsn, not a str "
-                f"({self.locator!r}). A string locator is the bug this type "
+                f"({mask_address(self.locator)}). A string locator is the bug this type "
                 "exists to prevent: it is indistinguishable from a path to "
                 "every API that takes one, and a DSN passed to Path() "
                 "silently becomes a directory tree named after the database. "

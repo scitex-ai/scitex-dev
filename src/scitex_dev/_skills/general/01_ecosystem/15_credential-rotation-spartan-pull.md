@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Credential Rotation — Spartan Replica Pull Contract
-  [DETAILS] The replica/compute side of the two-tier credential model (14). Spartan is a no-persistent-listen host → PULL model: `sac accounts pull-token --account <label|auto> --out ~/.claude/.credentials.json [--master ywata-note-win]` fetches the access-only envelope via SSH-fanout to the primary, split-writes the oauth artifact + `.credentials.meta.json` atomically, and prints `{account, expires_at}` for the caller's re-pull scheduler. clew wires the receive side. sac owns the command (mechanism); this documents the CONTRACT. Pull at capsule-start, re-pull with backoff under 1h-to-expiry, fail-loud + starvation card if the primary is unreachable at expiry. NOTE: the option is spelled `--master` because that is the published flag name; renaming it is sac's migration, not a doc edit (§1).
+  [DETAILS] The replica/compute side of the two-tier credential model (14). Spartan is a no-persistent-listen host → PULL model: `sac accounts pull-token --account <label|auto> --out ~/.claude/.credentials.json [--master PRIMARY_HOST]` fetches the access-only envelope via SSH-fanout to the primary, split-writes the oauth artifact + `.credentials.meta.json` atomically, and prints `{account, expires_at}` for the caller's re-pull scheduler. clew wires the receive side. sac owns the command (mechanism); this documents the CONTRACT. Pull at capsule-start, re-pull with backoff under 1h-to-expiry, fail-loud + starvation card if the primary is unreachable at expiry. NOTE: the option is spelled `--master` because that is the published flag name; renaming it is sac's migration, not a doc edit (§1).
 tags: [scitex-general-ecosystem-credential-rotation-spartan-pull]
 ---
 
@@ -24,7 +24,7 @@ identically.
 sac accounts pull-token \
   --account <label|auto> \
   --out ~/.claude/.credentials.json \
-  [--master ywata-note-win]
+  [--master PRIMARY_HOST]
 ```
 
 > **`--master` is the published flag name — do NOT rewrite it to `--primary`
@@ -57,7 +57,7 @@ sac accounts pull-token \
   lowest-quota, non-expired account. `--account <label>` → **exclusive** request
   (strict — mint FAILS if `<label>` is unhealthy; never substitutes). Both
   policies are decided **on the primary** (14 §2) — the replica only asks.
-- `--master` defaults to the fleet primary (`ywata-note-win`); explicit override
+- `--master` defaults to the fleet primary; explicit override
   for testing / a relocated primary.
 
 ## 2. What it does (the contract)

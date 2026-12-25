@@ -45,7 +45,9 @@
 #
 # CONTRACT: git invokes pre-push with `<remote> <url>` argv and a list
 # of refs on stdin (we don't consume stdin; the gate is the same for
-# every ref). Exit 0 = allow the push. Non-zero = abort.
+# every ref). The import check reads the commit HEAD; audit, ruff and
+# tests read the files on disk. Another branch that is pushed is not
+# checked. Exit 0 = allow the push. Non-zero = abort.
 #
 # BYPASS: `git push --no-verify` still works (we deliberately do not
 # try to forbid it — operator emergency hatch). `SCITEX_DEV_SKIP_PREPUSH=1
@@ -374,12 +376,18 @@ for line in sys.stdin.read().splitlines():
     else
         N_TARGETS=$(echo "$IMPORT_TARGETS" | wc -l | tr -d ' ')
         echo_info "[3/4] import-smoke ($N_TARGETS module(s))"
-        # src/ of THIS tree comes first on the path. An editable install can
-        # point at another checkout, and the check would then test that one.
+        # src/ as committed in HEAD: a fix or a new file that is not
+        # committed must not hide a broken commit. It comes first on the
+        # path, because an editable install can point at another checkout.
         # A module that cannot be imported is a real bug — block the push.
-        ( cd "$REPO_ROOT" && \
-            PYTHONPATH="$REPO_ROOT/src${PYTHONPATH:+:$PYTHONPATH}" \
-            timeout "$DEADLINE_SECONDS" "$GATE_PY" -c "
+        if SMOKE_DIR="$(mktemp -d)"; then
+            GIT_INDEX_FILE="$SMOKE_DIR/index" git -C "$REPO_ROOT" \
+                read-tree --prefix=src/ HEAD:src >&2 && \
+            GIT_INDEX_FILE="$SMOKE_DIR/index" git -C "$REPO_ROOT" \
+                checkout-index --all --quiet --prefix="$SMOKE_DIR/" >&2 && \
+            ( cd "$REPO_ROOT" && \
+                PYTHONPATH="$SMOKE_DIR/src${PYTHONPATH:+:$PYTHONPATH}" \
+                timeout "$DEADLINE_SECONDS" "$GATE_PY" -c "
 import importlib, sys
 modules = [m for m in '''$IMPORT_TARGETS'''.strip().splitlines() if m]
 failed = []
@@ -393,7 +401,11 @@ if failed:
         print(f'IMPORT FAIL: {m}: {etype}: {msg}', file=sys.stderr)
     sys.exit(1)
 " >&2 )
-        IMPORT_SMOKE_RC=$?
+            IMPORT_SMOKE_RC=$?
+            rm -rf "$SMOKE_DIR"
+        else
+            IMPORT_SMOKE_RC=1
+        fi
         if [[ "$IMPORT_SMOKE_RC" -ne 0 ]]; then
             echo_error "import-smoke failed (rc=$IMPORT_SMOKE_RC)"
         else

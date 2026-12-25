@@ -69,7 +69,7 @@ can die with the session.
 ## Known capacity
 
 As of 2026-08-18, **do not quote a fleet total.** Measured: 8 handymen on
-compute-03. Reported but unqueryable: 4 on `scitex-laptop-01`, a host absent
+one host. Reported but unqueryable: 4 on another, a host absent
 from the registry entirely. Three hosts did not answer. Cross-host a2a is
 broken, so reachable-from-elsewhere capacity is smaller than running capacity.
 

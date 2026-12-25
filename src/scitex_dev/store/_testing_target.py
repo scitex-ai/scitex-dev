@@ -30,8 +30,8 @@ TEST_PG_DSN_ENV: Final[str] = "SCITEX_TEST_PG_DSN"
 #: A loopback address is no proof of a disposable server: a pooler, a replica
 #: or a user's own local store also listens there. They all use this port; the
 #: next one is the server behind the pooler (docs/adr/0013).
-_MANAGED_PORTS: Final[frozenset[str]] = frozenset(
-    {str(DEFAULT_TCP_PORT), str(DEFAULT_TCP_PORT + 1)}
+_MANAGED_PORTS: Final[frozenset[int]] = frozenset(
+    {DEFAULT_TCP_PORT, DEFAULT_TCP_PORT + 1}
 )
 
 _LOOPBACK: Final[frozenset[str]] = frozenset({"localhost", "127.0.0.1", "::1"})
@@ -39,6 +39,18 @@ _LOOPBACK: Final[frozenset[str]] = frozenset({"localhost", "127.0.0.1", "::1"})
 #: libpq takes these from the environment even when the DSN names a host, and
 #: they send the connection somewhere else.
 _REDIRECTING_VARS: Final[tuple[str, ...]] = ("PGHOSTADDR", "PGSERVICE")
+
+
+def _is_managed(port: str) -> bool:
+    """Whether libpq would connect to a port of the managed store.
+
+    Compared as a number: libpq also accepts ``055432``, ``+55432`` and spaces
+    around it. What is no number it refuses itself.
+    """
+    try:
+        return int(port) in _MANAGED_PORTS
+    except ValueError:
+        return False
 
 
 def refusal_reason(dsn: str, environ: Mapping[str, str] | None = None) -> str | None:
@@ -71,12 +83,14 @@ def refusal_reason(dsn: str, environ: Mapping[str, str] | None = None) -> str | 
         return "it does not name its host"
     for address in addresses:
         if address not in _LOOPBACK and not address.startswith("/"):
+            if "@" in address:
+                return "its password has an '@' that is not percent-encoded as %40"
             return f"host {address!r} is not on this machine"
 
     ports = str(parts.get("port") or env.get("PGPORT") or "5432").split(",")
     for port in ports:
-        if port in _MANAGED_PORTS:
-            return f"port {port} belongs to the managed store"
+        if _is_managed(port):
+            return f"port {int(port)} belongs to the managed store"
     return None
 
 

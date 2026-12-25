@@ -18,6 +18,7 @@ from scitex_dev.store._testing_target import refusal_reason
         "postgresql://postgres@/postgres?host=/tmp/run&port=5432",
         "postgresql://postgres@%2Ftmp%2Frun/postgres",
         "host=127.0.0.1 port=5432 dbname=ci",
+        "host=127.0.0.1,localhost port=5432, dbname=ci",
     ],
 )
 def test_a_disposable_server_on_this_machine_is_accepted(dsn):
@@ -37,6 +38,10 @@ def test_a_disposable_server_on_this_machine_is_accepted(dsn):
         ("host=localhost hostaddr=192.0.2.7", {}, "not on this machine"),
         ("postgresql://u@127.0.0.1:55432/s", {}, "managed store"),
         ("postgresql://u@127.0.0.1:55433/s", {}, "managed store"),
+        ("postgresql://u@127.0.0.1:055432/s", {}, "managed store"),
+        ("postgresql://u@127.0.0.1:%2055433/s", {}, "managed store"),
+        ("host=localhost port=+55432", {}, "managed store"),
+        ("postgresql://u@localhost/s", {"PGPORT": "055432"}, "managed store"),
         ("postgresql://u@/s?host=/home/u/run&port=55432", {}, "managed store"),
         ("postgresql://u@localhost/s", {"PGPORT": "55432"}, "managed store"),
         ("postgresql:///s", {}, "does not name its host"),

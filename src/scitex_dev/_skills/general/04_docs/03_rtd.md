@@ -17,7 +17,7 @@ API base: `https://app.readthedocs.org/api/v3/` (the historical
 ## Token
 
 ```bash
-source /home/ywatanabe/.bash.d/secrets/000_ENV_READ_THE_DOCS.src
+source ~/path/to/your/read-the-docs-token.src
 # Exports READ_THE_DOCS_TOKEN and the alias RTD_TOKEN.
 ```
 

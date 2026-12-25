@@ -74,8 +74,21 @@ _AUDITED_PATHS = _FIRST_PATHS + _RECENT_PATHS
 _AUDITED_ATTRIBUTES = ("mcp", "server", "app")
 
 
+def _is_absent(error: BaseException, module: str) -> bool:
+    """Whether ``error`` says that ``module`` itself, or a parent, is not there."""
+    missing = getattr(error, "name", None)
+    return (
+        isinstance(error, ModuleNotFoundError)
+        and bool(missing)
+        and f"{module}.".startswith(f"{missing}.")
+    )
+
+
 def _resolve_mcp_server(
-    package: str, paths=_AUDITED_PATHS, attributes=_AUDITED_ATTRIBUTES
+    package: str,
+    paths=_AUDITED_PATHS,
+    attributes=_AUDITED_ATTRIBUTES,
+    broken: dict[str, str] | None = None,
 ):
     """Locate a `FastMCP` instance for `package`.
 
@@ -83,7 +96,10 @@ def _resolve_mcp_server(
     exports. Accept only an exported FastMCP instance, including lazy exports;
     return None when no supported module exposes one. ``paths`` and
     ``attributes`` ask the same question with the places of the umbrella.
+    ``broken`` collects ``{module: error}`` for each module that is there and
+    does not load, or does not hand out its server.
     """
+    broken = {} if broken is None else broken
     try:
         from fastmcp import FastMCP  # local import to keep the module light
     except ImportError:
@@ -91,20 +107,24 @@ def _resolve_mcp_server(
 
     import_name = _import_name(package)
     for submodule in paths:
+        module = f"{import_name}.{submodule}"
         try:
-            mod = importlib.import_module(f"{import_name}.{submodule}")
-        except BaseException:
+            mod = importlib.import_module(module)
+        except BaseException as error:
             # `BaseException` (not just `Exception`) — some packages call
             # `sys.exit(1)` at module-import time when their preconditions
             # fail (e.g. scitex-orochi when telegram-bot env vars are unset).
             # SystemExit derives from BaseException, so a plain `except Exception`
             # would let it propagate and kill the audit run.
+            if not _is_absent(error, module):
+                broken[module] = _one_line(error)
             continue
         for attr in attributes:
             try:
                 obj = getattr(mod, attr, None)
-            except (ImportError, SystemExit):
+            except (ImportError, SystemExit) as error:
                 # Lazy exports can enforce optional dependencies at access time.
+                broken[module] = _one_line(error)
                 continue
             if isinstance(obj, FastMCP):
                 return obj
@@ -116,6 +136,18 @@ def missing_sdk(sdk: str = "fastmcp") -> str | None:
     if importlib.util.find_spec(sdk) is None:
         return f"every MCP rule: the package `{sdk}` is not installed here"
     return None
+
+
+def _one_line(error: BaseException) -> str:
+    return f"{type(error).__name__}: {' '.join(str(error).split())}"[:200]
+
+
+def broken_modules(broken: dict[str, str]) -> str | None:
+    """Why "no server" cannot be said for a package with ``broken`` modules."""
+    if not broken:
+        return None
+    each = "; ".join(f"`{module}` ({error})" for module, error in broken.items())
+    return f"every MCP rule: no server was found, but this does not load: {each}"
 
 
 def as_warnings_in_recent_places(

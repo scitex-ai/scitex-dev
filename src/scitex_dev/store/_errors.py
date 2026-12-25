@@ -23,6 +23,7 @@ __all__ = [
     "SchemaError",
     "SchemaEvolutionError",
     "SchemaLockTimeoutError",
+    "StoreAbsentError",
     "StoreDivergedError",
     "StoreError",
     "StoreIdentityMismatchError",
@@ -42,6 +43,13 @@ class StoreError(Exception):
 
 class StoreProvisionError(StoreError):
     """A privileged Store owner/default-ACL migration was refused or failed."""
+
+
+class StoreAbsentError(StoreProvisionError):
+    """The store has no tables in this namespace, so there is nothing to migrate.
+
+    Not raised for tables that exist and that the role may not see.
+    """
 
 
 class SchemaError(StoreError):

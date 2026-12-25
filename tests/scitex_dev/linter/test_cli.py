@@ -79,6 +79,21 @@ def test_validate_files_exits_with_the_worst_of_several_paths(two_trees, order):
     assert (result.exit_code, "test_x.py" in result.output) == (2, True)
 
 
+@pytest.mark.parametrize("paths", [(".", "pkg/task.py"), ("pkg/task.py", ".")])
+def test_validate_files_uses_the_nearest_path_in_any_order(tmp_path, paths):
+    # Arrange
+    table = "[tool.scitex-dev.linter]\n"
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pyproject.toml").write_text(table + 'disable = ["STX-S002"]\n')
+    (tmp_path / "pkg/pyproject.toml").write_text(table + 'severity = "info"\n')
+    (tmp_path / "pkg/task.py").write_text("x = 1\n")
+    named = [str(tmp_path / path) for path in paths]
+    # Act
+    result = CliRunner().invoke(main_group, ["validate-files", *named])
+    # Assert
+    assert "STX-S002" in result.output, result.output
+
+
 def test_the_old_name_of_mcp_install_leads_to_mcp_install():
     # Arrange
     from scitex_dev.linter.cli import _rewrite_argv

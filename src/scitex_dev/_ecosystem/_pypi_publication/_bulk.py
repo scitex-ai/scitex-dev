@@ -8,7 +8,10 @@ This source reads names, newest tags, their dates and ``pyproject.toml`` at
 once and then answers every question from memory.
 
 Limits, on purpose: only the ``TAGS`` newest ``v*`` tags of a repository are
-read, and ``pyproject.toml`` comes from the default branch.
+read, and ``pyproject.toml`` comes from the default branch. A package may have
+been renamed there since its last release, so the audit asks for the file at
+the tag (:meth:`BulkSource.read_released`) before it accepts another answer
+than "published".
 """
 
 from __future__ import annotations
@@ -18,7 +21,7 @@ import subprocess
 from collections.abc import Callable
 from datetime import datetime
 
-from ._fetch import parse_github_datetime, read_version
+from ._fetch import GhCliSource, parse_github_datetime, read_version
 from ._model import RepoInfo
 
 #: GitHub gave up (HTTP 502) on 100 repositories with their tags at once.
@@ -98,8 +101,10 @@ class BulkSource:
         self,
         ask: Callable[[dict], dict] = ask_gh,
         get: Callable[[str], dict] = get_json,
+        read: Callable[..., str | None] | None = None,
     ) -> None:
         self._ask, self._get = ask, get
+        self._read = read or GhCliSource().read_file
         self._repos: dict[str, dict] = {}
 
     def list_repos(self, org: str) -> list[RepoInfo]:
@@ -134,6 +139,10 @@ class BulkSource:
         if path != "pyproject.toml":
             raise ValueError(f"BulkSource reads pyproject.toml only, not {path!r}")
         return (self._repos[repo]["object"] or {}).get("text")
+
+    def read_released(self, org: str, repo: str, tag: str) -> str | None:
+        """``pyproject.toml`` as it was released: one request."""
+        return self._read(org, repo, "pyproject.toml", tag)
 
     def read_tag_date(self, org: str, repo: str, tag: str) -> datetime:
         target = self._tags(repo)[tag]

@@ -19,6 +19,7 @@ def collected(tiny_python, tmp_path_factory):
     "file",
     [
         "skills/tinypkg/SKILL.md",
+        "skills/tinypkg-more/SKILL.md",
         "src/_cli.py",
         "src/sub/_skills/code.py",
         "cli/tinypkg.txt",
