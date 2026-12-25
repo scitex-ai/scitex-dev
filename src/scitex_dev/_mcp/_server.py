@@ -165,9 +165,11 @@ async def dev_ecosystem_sync_remote(
 ) -> str:
     """Sync editable installs to remote SSH hosts (mba, spartan, nas, …).
 
-    Steps per package: ahead-check (if safe), git stash, git pull, pip
-    install -e ., git stash pop. Skips packages whose remote working
-    copy has unpushed commits so we never clobber work.
+    Steps per package: ahead-check (if safe), set uncommitted edits
+    aside, git pull, put those edits back, pip install -e . . Skips
+    packages whose remote working copy has unpushed commits so we never
+    clobber work. Read the status of each package: a failed pull or a
+    conflict is an "error" that says where the edits are.
 
     Parameters match scitex_dev.sync.sync_all. Pass confirm=True to
     execute; default is dry-run preview.
