@@ -168,18 +168,32 @@ def get_git_branch(path: Path) -> str | None:
 
 
 def get_pypi_version(package: str) -> str | None:
-    """Fetch latest version from PyPI API."""
-    try:
-        import urllib.request
+    """Fetch latest version from PyPI API. None also when PyPI did not answer."""
+    return ask_pypi(package)[0]
 
-        url = f"https://pypi.org/pypi/{package}/json"
+
+def ask_pypi(
+    package: str, index: str = "https://pypi.org/pypi"
+) -> tuple[str | None, str]:
+    """``(latest version, problem)``.
+
+    ``(None, "")`` is an answer: PyPI has no such package. With a problem
+    nothing is known about the version.
+    """
+    import urllib.error
+    import urllib.request
+
+    try:
+        url = f"{index}/{package}/json"
         with urllib.request.urlopen(url, timeout=5) as response:
             import json
 
             data = json.loads(response.read().decode())
-            return data.get("info", {}).get("version")
-    except Exception:
-        return None
+            return data.get("info", {}).get("version"), ""
+    except urllib.error.HTTPError as exc:
+        return None, "" if exc.code == 404 else f"HTTP {exc.code}"
+    except Exception as exc:
+        return None, f"{type(exc).__name__}: {exc}"
 
 
 def _normalize_version(v: str | None) -> str | None:
@@ -277,11 +291,17 @@ def _determine_status(info: dict[str, Any]) -> tuple[str, list[str]]:
     if behind:
         issues.append(f"{behind} commit(s) behind remote")
 
+    remote_error = info.get("remote", {}).get("error")
     if issues:
+        if remote_error:
+            issues.append(f"PyPI not compared: {remote_error}")
         return "mismatch", issues
 
     if not toml_ver:
         return "unavailable", ["package not found locally"]
+
+    if remote_error:
+        return "unknown", [f"PyPI not compared: {remote_error}"]
 
     return "ok", []
 
@@ -348,7 +368,9 @@ def list_versions(packages: list[str] | None = None) -> dict[str, Any]:
                 info["git"]["error"] = git_status["error"]
 
         # Remote sources
-        info["remote"]["pypi"] = get_pypi_version(pypi_name)
+        info["remote"]["pypi"], problem = ask_pypi(pypi_name)
+        if problem:
+            info["remote"]["error"] = problem
 
         # Determine status
         status, issues = _determine_status(info)

@@ -16,6 +16,7 @@ Safety model (same as sync.py):
 
 from __future__ import annotations
 
+import shlex
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -184,13 +185,20 @@ def remote_commit(
         if not confirm:
             cmd = f"cd {base} && git status --short"
             r = _run_ssh(target, cmd)
-            dirty_files = r.get("output", "").strip() if r["status"] == "ok" else ""
+            if r["status"] != "ok":
+                results[name] = r  # not reached is not "nothing to commit"
+                continue
+            dirty_files = r.get("output", "").strip()
             if not dirty_files:
                 results[name] = {"status": "clean", "message": "nothing to commit"}
                 continue
 
             msg = message or f"chore({name}): sync from {host}"
-            commit_cmds = [f"cd {base}", "git add -A", f'git commit -m "{msg}"']
+            commit_cmds = [
+                f"cd {base}",
+                "git add -A",
+                f"git commit -m {shlex.quote(msg)}",
+            ]
             if push:
                 commit_cmds.append("git push origin $(git rev-parse --abbrev-ref HEAD)")
             results[name] = {
@@ -202,13 +210,16 @@ def remote_commit(
 
         # Execute: check if dirty first
         status_r = _run_ssh(target, f"cd {base} && git status --short")
-        dirty = status_r.get("output", "").strip() if status_r["status"] == "ok" else ""
+        if status_r["status"] != "ok":
+            results[name] = status_r
+            continue
+        dirty = status_r.get("output", "").strip()
         if not dirty:
             results[name] = {"status": "clean", "message": "nothing to commit"}
             continue
 
         msg = message or f"chore({name}): sync from {host}"
-        cmds = [f"cd {base}", "git add -A", f'git commit -m "{msg}"']
+        cmds = [f"cd {base}", "git add -A", f"git commit -m {shlex.quote(msg)}"]
         if push:
             cmds.append("git push origin $(git rev-parse --abbrev-ref HEAD)")
         results[name] = _run_ssh(target, " && ".join(cmds))

@@ -29,16 +29,26 @@ from ._sync_helpers import git, parse_package_filter, resolve_repo, selected_pac
 from ...._core.streams import render_rich
 
 
+#: What :func:`git` returns here when the command itself failed.
+_FAILED = "__FAIL__"
+
+
 def _is_dirty(repo) -> bool:
-    """True if the checkout has uncommitted tracked changes (staged or not)."""
-    return bool(git(repo, "status", "--porcelain", "--untracked-files=no"))
+    """True if the checkout has uncommitted tracked changes (staged or not).
+
+    True as well when git cannot say: such a checkout is left alone.
+    """
+    return bool(
+        git(repo, "status", "--porcelain", "--untracked-files=no", default=_FAILED)
+    )
 
 
 def _sync_one(pkg: str, info: dict, *, dry_run: bool) -> dict:
     """Bring one checkout's develop current (ff-only); never clobber local work.
 
     Returns a row: {package, action, behind, detail}. ``action`` ∈
-    missing / off-develop / dirty / diverged / synced / pulled / would-pull.
+    missing / off-develop / dirty / unreachable / diverged / synced / pulled /
+    would-pull.
     """
     repo = resolve_repo(pkg, info)
     if not repo.is_dir():
@@ -58,12 +68,19 @@ def _sync_one(pkg: str, info: dict, *, dry_run: bool) -> dict:
             "package": pkg,
             "action": "dirty",
             "behind": 0,
-            "detail": "uncommitted changes",
+            "detail": "uncommitted changes, or git status failed",
         }
 
     # Refresh origin/develop. In dry-run we still fetch (read-only network) so
     # the behind-count is accurate; only the merge is withheld.
-    git(repo, "fetch", "origin", "develop")
+    # Without a fetch the last known origin/develop says nothing about today.
+    if git(repo, "fetch", "origin", "develop", default=_FAILED, timeout=120) == _FAILED:
+        return {
+            "package": pkg,
+            "action": "unreachable",
+            "behind": 0,
+            "detail": "origin/develop could not be fetched",
+        }
     local = git(repo, "rev-parse", "refs/heads/develop")
     remote = git(repo, "rev-parse", "refs/remotes/origin/develop")
     if not remote:
@@ -102,9 +119,9 @@ def _sync_one(pkg: str, info: dict, *, dry_run: bool) -> dict:
     # The only mutation: a fast-forward. Cannot lose work (no merge commit, no
     # rebase); fails loudly if it somehow can't ff (treated as diverged).
     out = git(
-        repo, "merge", "--ff-only", "refs/remotes/origin/develop", default="__FAIL__"
+        repo, "merge", "--ff-only", "refs/remotes/origin/develop", default=_FAILED
     )
-    if out == "__FAIL__":
+    if out == _FAILED:
         return {
             "package": pkg,
             "action": "diverged",
@@ -157,6 +174,7 @@ _ACTION_STYLE = {
     "dirty": ("yellow", "dirty (skipped)"),
     "diverged": ("red", "diverged (skipped)"),
     "missing": ("red", "missing"),
+    "unreachable": ("red", "origin not reached"),
 }
 
 
@@ -246,7 +264,7 @@ def register(ecosystem):
             color, label = _ACTION_STYLE.get(row["action"], ("white", row["action"]))
             if row["action"] in ("pulled", "would-pull"):
                 n_pulled += 1
-            elif row["action"] in ("dirty", "off-develop", "diverged", "missing"):
+            elif row["action"] != "synced":
                 n_skipped += 1
             behind = str(row["behind"]) if row["behind"] else "-"
             table.add_row(
@@ -259,6 +277,6 @@ def register(ecosystem):
         verb = "would pull" if dry_run else "pulled"
         render_rich(
             f"[bold]{n_pulled}[/bold] {verb}, [bold]{n_skipped}[/bold] skipped "
-            f"(dirty/off-develop/diverged/missing).",
+            f"(dirty/off-develop/diverged/missing/origin not reached).",
             __name__,
         )

@@ -316,7 +316,21 @@ def _decide(
             checks=checks,
         )
 
-    if mergeable == "UNKNOWN" or merge_state == "UNKNOWN":
+    if not any(c.passed for c in current):
+        return MergeReadiness(
+            readiness=Readiness.CANNOT_DETERMINE,
+            pr=qualified,
+            head_sha=head,
+            reasons=(
+                f"none of the {len(current)} check(s) on {head[:7]} passed: every "
+                "one was skipped. Nothing was tested, so this is NOT a pass.",
+                *(f"(informational) {c.describe()}" for c in skipped),
+            ),
+            checks=checks,
+        )
+
+    # An empty answer is not "mergeable" either.
+    if mergeable != "MERGEABLE" or merge_state in ("", "UNKNOWN"):
         return MergeReadiness(
             readiness=Readiness.CANNOT_DETERMINE,
             pr=qualified,

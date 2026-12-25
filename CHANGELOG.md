@@ -28,6 +28,18 @@ versions follow [Semantic Versioning](https://semver.org/).
   remote: git deletes these without a word. The dry run gives the same answer.
 - `hooks enable-pre-commit` and `hooks enable-pre-push` no longer switch off hooks that already run
   from `.git/hooks`. They name them and change nothing; `--force` goes on and says which ones stop.
+- "Could not look" is no longer reported as "fine":
+  - `ci verify` does not say READY when every check was skipped, or when GitHub said nothing about
+    the merge.
+  - `ecosystem sync` reports `unreachable` when origin does not answer, not `synced`. A checkout
+    whose `git status` fails is left alone.
+  - Committing on another host reports a host that cannot be reached as an error, not as "nothing to
+    commit". The commit message is passed on literally.
+  - The version check says `unknown` when PyPI did not answer, not `ok`.
+  - `gate` blocks when a check listed under `gate.enforce` gives no answer: its package is missing or
+    broken, or no package offers a check with that name. It also blocks when
+    `.scitex/dev/config.yaml` is there and cannot be used, and names the file. Checks that are not
+    enforced stay advice.
 
 ## [0.76.0] - 2026-12-25
 
