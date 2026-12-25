@@ -51,6 +51,7 @@
 <li class="toctree-l1 current"><a class="current reference internal" href="#">API Reference</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#module-scitex_dev.cli">CLI entry point</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#scitex_dev.cli.docs_click_group"><code class="docutils literal notranslate"><span class="pre">docs_click_group()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#scitex_dev.cli.install_package_skills"><code class="docutils literal notranslate"><span class="pre">install_package_skills()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#scitex_dev.cli.register_docs_subcommand"><code class="docutils literal notranslate"><span class="pre">register_docs_subcommand()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#scitex_dev.cli.register_skills_subcommand"><code class="docutils literal notranslate"><span class="pre">register_skills_subcommand()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#scitex_dev.cli.skills_click_group"><code class="docutils literal notranslate"><span class="pre">skills_click_group()</span></code></a></li>
@@ -113,12 +114,21 @@
 <li class="toctree-l2"><a class="reference internal" href="#module-scitex_dev._release">Release</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#module-scitex_dev.testing">Testing helpers</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#scitex_dev.testing.ForeignImportError"><code class="docutils literal notranslate"><span class="pre">ForeignImportError</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#scitex_dev.testing.GoneImportsReport"><code class="docutils literal notranslate"><span class="pre">GoneImportsReport</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#scitex_dev.testing.GoneImportsReport.gone"><code class="docutils literal notranslate"><span class="pre">GoneImportsReport.gone</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#scitex_dev.testing.GoneImportsReport.not_checked"><code class="docutils literal notranslate"><span class="pre">GoneImportsReport.not_checked</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#scitex_dev.testing.GoneImportsReport.not_checked_text"><code class="docutils literal notranslate"><span class="pre">GoneImportsReport.not_checked_text()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#scitex_dev.testing.GoneImportsReport.resolved"><code class="docutils literal notranslate"><span class="pre">GoneImportsReport.resolved</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#scitex_dev.testing.GoneImportsReport.unneeded_exceptions"><code class="docutils literal notranslate"><span class="pre">GoneImportsReport.unneeded_exceptions</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="#scitex_dev.testing.PackageNotImportableError"><code class="docutils literal notranslate"><span class="pre">PackageNotImportableError</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#scitex_dev.testing.assert_imports_tree_under_test"><code class="docutils literal notranslate"><span class="pre">assert_imports_tree_under_test()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#scitex_dev.testing.assert_path_inside_tree"><code class="docutils literal notranslate"><span class="pre">assert_path_inside_tree()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#scitex_dev.testing.audit_all_for_package"><code class="docutils literal notranslate"><span class="pre">audit_all_for_package()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#scitex_dev.testing.classify_audit_outcome"><code class="docutils literal notranslate"><span class="pre">classify_audit_outcome()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#scitex_dev.testing.could_not_run_evidence"><code class="docutils literal notranslate"><span class="pre">could_not_run_evidence()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#scitex_dev.testing.imports_that_are_gone"><code class="docutils literal notranslate"><span class="pre">imports_that_are_gone()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#scitex_dev.testing.make_pytest_configure"><code class="docutils literal notranslate"><span class="pre">make_pytest_configure()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="#scitex_dev.testing.resolve_package_path"><code class="docutils literal notranslate"><span class="pre">resolve_package_path()</span></code></a></li>
 </ul>
@@ -197,6 +207,31 @@ deliberately avoids paying.</p>
 <dl class="simple">
 <dt>Usage::</dt><dd><p>from scitex_dev.cli import docs_click_group
 cli.add_command(docs_click_group(package=”scitex-writer”))</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="scitex_dev.cli.install_package_skills">
+<span class="sig-prename descclassname"><span class="pre">scitex_dev.cli.</span></span><span class="sig-name descname"><span class="pre">install_package_skills</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">package</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">link</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">no_link</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">as_json</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">harness_links</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></span><a class="reference internal" href="_modules/scitex_dev/_core/dispatch/_skills_install.html#install_package_skills"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_dev.cli.install_package_skills" title="Link to this definition"></a></dt>
+<dd><p>Install <code class="docutils literal notranslate"><span class="pre">package</span></code>’s skills into <code class="docutils literal notranslate"><span class="pre">~/.scitex/skills/&lt;pkg&gt;/public/</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>package</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Distribution name, e.g. <code class="docutils literal notranslate"><span class="pre">&quot;scitex-io&quot;</span></code>.</p></li>
+<li><p><strong>link</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – Symlink skill files to the editable source (live edits).</p></li>
+<li><p><strong>no_link</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – Copy even when the package is editable.</p></li>
+<li><p><strong>dry_run</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – Print the planned installs and links; change nothing.</p></li>
+<li><p><strong>as_json</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – Emit the <code class="docutils literal notranslate"><span class="pre">scitex-skills-layout/1</span></code> JSON report.</p></li>
+<li><p><strong>harness_links</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – Link each skill into <code class="docutils literal notranslate"><span class="pre">~/.agents/skills</span></code> and <code class="docutils literal notranslate"><span class="pre">~/.claude/skills</span></code>
+(through the hub).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Process exit code (0 on success).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -640,6 +675,9 @@ native/umbrella counterparts in the registry.</p>
 <ul class="simple">
 <li><p><cite>audit_all_for_package</cite> — assert <cite>audit-all &lt;pkg&gt;</cite> exits 0.</p></li>
 <li><p><cite>classify_audit_outcome</cite> — grade a run PASS / FAIL / UNKNOWN.</p></li>
+<li><p><cite>imports_that_are_gone</cite> — list imports of sister packages and of the
+package’s own modules that no longer resolve, also those inside a
+function or a <cite>try</cite>.</p></li>
 </ul>
 <p><cite>classify_audit_outcome</cite> is public because “the audit could not run” is a
 verdict other tooling needs to be able to ASK FOR, not a private detail of
@@ -655,6 +693,48 @@ shape.</p>
 <dt class="sig sig-object py" id="scitex_dev.testing.ForeignImportError">
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">scitex_dev.testing.</span></span><span class="sig-name descname"><span class="pre">ForeignImportError</span></span><a class="reference internal" href="_modules/scitex_dev/testing/_import_vantage.html#ForeignImportError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_dev.testing.ForeignImportError" title="Link to this definition"></a></dt>
 <dd><p>The package under test resolves outside the tree under test.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="scitex_dev.testing.GoneImportsReport">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">scitex_dev.testing.</span></span><span class="sig-name descname"><span class="pre">GoneImportsReport</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">gone</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict[str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">str]</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">not_checked</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict[str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">str]</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unneeded_exceptions</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resolved</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/scitex_dev/testing/_imports_that_are_gone.html#GoneImportsReport"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_dev.testing.GoneImportsReport" title="Link to this definition"></a></dt>
+<dd><p>Result of <a class="reference internal" href="#scitex_dev.testing.imports_that_are_gone" title="scitex_dev.testing.imports_that_are_gone"><code class="xref py py-func docutils literal notranslate"><span class="pre">imports_that_are_gone()</span></code></a>.</p>
+<p>The keys are <code class="docutils literal notranslate"><span class="pre">module</span></code> or <code class="docutils literal notranslate"><span class="pre">module:name</span></code>.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="scitex_dev.testing.GoneImportsReport.gone">
+<span class="sig-name descname"><span class="pre">gone</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#scitex_dev.testing.GoneImportsReport.gone" title="Link to this definition"></a></dt>
+<dd><p>where they stand and what is missing.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Dead imports</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="scitex_dev.testing.GoneImportsReport.not_checked">
+<span class="sig-name descname"><span class="pre">not_checked</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#scitex_dev.testing.GoneImportsReport.not_checked" title="Link to this definition"></a></dt>
+<dd><p>Imports nothing can be said about here, and why. NOT passed.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="scitex_dev.testing.GoneImportsReport.not_checked_text">
+<span class="sig-name descname"><span class="pre">not_checked_text</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></span><a class="reference internal" href="_modules/scitex_dev/testing/_imports_that_are_gone.html#GoneImportsReport.not_checked_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_dev.testing.GoneImportsReport.not_checked_text" title="Link to this definition"></a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">not_checked</span></code> by reason, in one line; empty when all was checked.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="scitex_dev.testing.GoneImportsReport.resolved">
+<span class="sig-name descname"><span class="pre">resolved</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#scitex_dev.testing.GoneImportsReport.resolved" title="Link to this definition"></a></dt>
+<dd><p>Imports that were tried and work.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="scitex_dev.testing.GoneImportsReport.unneeded_exceptions">
+<span class="sig-name descname"><span class="pre">unneeded_exceptions</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#scitex_dev.testing.GoneImportsReport.unneeded_exceptions" title="Link to this definition"></a></dt>
+<dd><p>Declared exceptions that are not needed any more.</p>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py exception">
@@ -859,6 +939,41 @@ contains. An auditor is entitled to report
 <li><p>A line whose text BEFORE the marker labels it a warning/info notice is a
 degraded-but-running announcement. See <code class="xref py py-data docutils literal notranslate"><span class="pre">_NOTICE_TOKENS</span></code>.</p></li>
 </ul>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="scitex_dev.testing.imports_that_are_gone">
+<span class="sig-prename descclassname"><span class="pre">scitex_dev.testing.</span></span><span class="sig-name descname"><span class="pre">imports_that_are_gone</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/os.html#os.PathLike" title="(in Python v3.15)"><span class="pre">PathLike</span></a></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">600</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#scitex_dev.testing.GoneImportsReport" title="scitex_dev.testing._imports_that_are_gone.GoneImportsReport"><span class="pre">GoneImportsReport</span></a></span></span><a class="reference internal" href="_modules/scitex_dev/testing/_imports_that_are_gone.html#imports_that_are_gone"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#scitex_dev.testing.imports_that_are_gone" title="Link to this definition"></a></dt>
+<dd><p>Try every import of a sister package or an own module in <code class="docutils literal notranslate"><span class="pre">repo/src</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>repo</strong> (<em>path</em>) – The repository: the folder with <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> and <code class="docutils literal notranslate"><span class="pre">src/</span></code>.</p></li>
+<li><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>) – Seconds the imports may take together.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><p>A sister that is not installed, or not in the version that
+<code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> asks for, is in <code class="docutils literal notranslate"><span class="pre">not_checked</span></code>, never counted as
+passed. So is an own module that fails for another gone import: that
+one is in <code class="docutils literal notranslate"><span class="pre">gone</span></code>. Exceptions come from <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="p">[</span><span class="n">tool</span><span class="o">.</span><span class="n">scitex_dev</span><span class="o">.</span><span class="n">imports_that_are_gone</span><span class="p">]</span>
+<span class="s2">"figrecipe.old:name"</span> <span class="o">=</span> <span class="s2">"why this import may stay"</span>
+</pre></div>
+</div>
+</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#scitex_dev.testing.GoneImportsReport" title="scitex_dev.testing.GoneImportsReport">GoneImportsReport</a></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError" title="(in Python v3.15)"><strong>FileNotFoundError</strong></a> – There is no <code class="docutils literal notranslate"><span class="pre">src/</span></code> folder to read.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – An exception has no reason.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(in Python v3.15)"><strong>RuntimeError</strong></a> – The process that imports crashed or took too long.</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
