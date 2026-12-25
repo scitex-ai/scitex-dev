@@ -33,13 +33,18 @@ def _line_marker(name: str) -> str:
     return f"{LINE_MARKER_PREFIX}{name}"
 
 
-def _is_line_of(line: str, name: str) -> bool:
-    """Is ``line`` the managed line of the job ``name``, by its whole name?
+def ends_with_marker(line: str, marker: str) -> bool:
+    """Does ``line`` carry exactly this ``marker``, with the whole job name?
 
     ``endswith``, not ``in``: the marker of ``one`` is also a part of the
-    marker of ``one-b``.
+    marker of ``one-b``. Shared with the single lines of ``_cli.cron``.
     """
-    return line.rstrip().endswith(_line_marker(name))
+    return line.rstrip().endswith(marker)
+
+
+def _is_line_of(line: str, name: str) -> bool:
+    """Is ``line`` the managed line of the job ``name``?"""
+    return ends_with_marker(line, _line_marker(name))
 
 
 def build_cron_line(job: _jobs.JobSpec) -> str:

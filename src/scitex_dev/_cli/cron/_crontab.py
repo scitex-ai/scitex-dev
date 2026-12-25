@@ -261,11 +261,13 @@ def _without_managed(text: str, names: Iterable[str]) -> tuple[str, int]:
     comments. The output preserves a trailing newline only if the input
     had one and at least one non-managed line remains.
     """
+    from ...jobs._cron_block import ends_with_marker
+
     targets = {managed_marker(n) for n in names}
     kept: list[str] = []
     removed = 0
     for line in text.splitlines():
-        if any(t in line for t in targets):
+        if any(ends_with_marker(line, t) for t in targets):
             removed += 1
             continue
         kept.append(line)

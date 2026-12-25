@@ -426,6 +426,23 @@ def test_a_job_is_not_reported_as_there_because_of_a_longer_name():
     assert state is None
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        ("dev", "cron", "remove", "ci-watch", "--yes"),
+        ("dev", "cron", "install", "ci-watch", "--yes"),
+    ],
+)
+def test_a_single_managed_line_with_a_longer_name_stays(box, command):
+    # Arrange
+    longer = "2 * * * * b # scitex-dev cron: ci-watch-more\n"
+    box.put("1 * * * * a # scitex-dev cron: ci-watch\n" + longer)
+    # Act
+    box.run(*command)
+    # Assert
+    assert longer in box.table()
+
+
 # -- the preview of one selected job ----------------------------------------
 
 

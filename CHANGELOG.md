@@ -21,7 +21,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `ecosystem dev cron install --name <job>` removed all other managed jobs. It now replaces or adds
   the line of that job only, and with `--dry-run` it shows the crontab that would result.
 - `ecosystem dev cron uninstall --name one`, `enable one` and `disable one` also changed the line of
-  a job named `one-b`. They now match the whole name.
+  a job named `one-b`, and so did `dev cron install one` and `remove one`. They now match the whole
+  name.
 - A managed crontab block without its END line made `ecosystem dev cron install`, `uninstall` and
   `ecosystem up` delete everything below it. They now say that the block is damaged and leave the
   crontab as it is, also when there is a second BEGIN line. `ecosystem up` still goes on to the
