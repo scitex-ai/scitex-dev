@@ -1,18 +1,19 @@
 """Implementation of `scitex-dev lint format-files`.
 
 Handles both ``.py`` and ``.ipynb`` so the click handler in
-``cli.py`` stays small. Notebooks are dispatched through
-``fixer.fix_file`` (which round-trips JSON); ``.py`` files reuse
-``fix_source`` so ``--diff`` keeps working.
+``cli.py`` stays small. Both go through
+``fixer.fix_file``, which also replaces the file.
 
 Returns an exit code:
 - ``0`` — clean (no changes needed) or fixes applied
-- ``1`` — `--check` mode found files that would be changed
+- ``1`` — `--check` mode found files that would be changed, or a file could
+  not be read
 - ``2`` — bad path
 
 With ``as_json``, stdout is one JSON object: ``path``, ``files`` (one entry
 per checked file: ``file``, ``changed``, ``written``, and ``diff`` when asked
-for), ``changed`` (how many files) and ``error``.
+for, and ``not_fixed`` with ``line`` and ``reason`` of each place that was left as
+it is), ``changed`` (how many files) and ``error``.
 """
 
 from __future__ import annotations
@@ -28,7 +29,8 @@ import click
 def run(path: str, check: bool, diff: bool, dry_run: bool, as_json: bool) -> int:
     from ._collect import collect_files
     from .config import load_config
-    from .fixer import fix_file, fix_source
+    from ._safe_edit import read_source
+    from .fixer import fix_file
 
     rows: list[dict] = []
 
@@ -60,34 +62,37 @@ def run(path: str, check: bool, diff: bool, dry_run: bool, as_json: bool) -> int
         _emit_json()
         return 0
 
-    changed = 0
+    changed = left_count = unread = 0
     writes = not (check or dry_run)
     for f in files:
-        if f.suffix == ".ipynb":
-            _, did_change = fix_file(str(f), write=writes, config=config)
-            rows.append(
-                {
-                    "file": str(f),
-                    "changed": did_change,
-                    "written": did_change and writes,
-                }
+        notes: list = []
+        try:
+            before = read_source(f)[0]
+            fixed, did_change = fix_file(
+                str(f), write=writes, config=config, not_fixed=notes
             )
-            if did_change:
-                changed += 1
-                verb = "Fixed" if writes else "Would fix"
-                _say(f"{verb} {f}")
-            continue
-
-        original = f.read_text(encoding="utf-8")
-        fixed = fix_source(original, filepath=str(f), config=config)
-        row = {"file": str(f), "changed": fixed != original, "written": False}
+        except ValueError as exc:  # not UTF-8, or a damaged notebook
+            unread += 1
+            notes, did_change = [(0, f"cannot be read: {exc}")], False
+        row = {
+            "file": str(f),
+            "changed": did_change,
+            "written": did_change and writes,
+        }
         rows.append(row)
-        if fixed == original:
+        if notes:
+            left_count += len(notes)
+            row["not_fixed"] = [
+                {"line": line, "reason": reason} for line, reason in sorted(notes)
+            ]
+        for line, reason in sorted(notes):
+            _say(f"Not fixed {f}:{line}: {reason}" if line else f"Not fixed {f}: {reason}")
+        if not did_change:
             continue
         changed += 1
-        if diff:
+        if diff and f.suffix != ".ipynb":
             d = difflib.unified_diff(
-                original.splitlines(keepends=True),
+                before.splitlines(keepends=True),
                 fixed.splitlines(keepends=True),
                 fromfile=str(f),
                 tofile=str(f),
@@ -96,16 +101,15 @@ def run(path: str, check: bool, diff: bool, dry_run: bool, as_json: bool) -> int
                 row["diff"] = "".join(d)
             else:
                 sys.stdout.writelines(d)
-        if not writes:
-            _say(f"Would fix {f}")
-        else:
-            f.write_text(fixed, encoding="utf-8")
-            row["written"] = True
-            _say(f"Fixed {f}")
+        _say(f"{'Fixed' if writes else 'Would fix'} {f}")
 
     _emit_json()
+    if left_count:
+        _say(f"\n{left_count} place(s) not fixed: see above")
+    if unread:
+        return 1
     if changed == 0:
-        _say("All files clean")
+        _say("No file changed" if left_count else "All files clean")
         return 0
     if check:
         _say(f"\n{changed} file(s) would be changed")

@@ -15,6 +15,17 @@ versions follow [Semantic Versioning](https://semver.org/).
 - A checkout whose git state could not be read (a busy machine, a damaged repository) was
   reported as clean with nothing to push. `get_git_status`, the versions of other hosts and
   the dashboard now say "not checked"; `list_versions` names the reason as an issue.
+- `linter format-files` could change what a program does, or break it, without a word. It dropped the
+  options of `pd.read_csv`, `np.load` and `savefig`, return types and comments in signatures, and
+  other code on the line of `plt.show()`; it damaged lines with Japanese or other non-English
+  text; it put an import above `from __future__`. It now writes a change only when the result
+  compiles, differs in nothing else and keeps every comment. Each place it leaves alone is printed as
+  `Not fixed FILE:LINE: reason` (`not_fixed` with `--json`; new argument `not_fixed` of `fix_source`
+  and `fix_file`). Calls that do not show their file type, such as `np.load(path)`, are now left alone
+  too.
+- `linter format-files` replaces a file as a whole, so a crash cannot leave half of it. Windows line
+  ends and the letters of a notebook stay as they are. A file that cannot be read is named, the
+  others are still done, and the command ends with 1.
 
 ## [0.75.0] - 2026-12-25
 
