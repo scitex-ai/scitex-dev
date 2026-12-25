@@ -25,7 +25,9 @@ required fields and retyped columns are refused as at runtime.
 
 All DDL for one store runs in one transaction under the same advisory key
 runtime opens use, followed by a second catalogue read; a failure rolls the
-whole store back.
+whole store back. It waits at most 2 s for a lock, or as long as
+``SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S`` says: while it waits, every reader of
+the table waits behind it.
 """
 
 from __future__ import annotations
@@ -34,9 +36,10 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ._errors import StoreError, StoreProvisionError
+from ._dialect._postgres_bounds import MIGRATION_LOCK_TIMEOUT_S
+from ._errors import StoreAbsentError, StoreError, StoreProvisionError
 from ._policy import Schema
-from ._schema_drift import SchemaDrift, observe_schema_drift
+from ._schema_drift import SchemaDrift, observe_schema_drift, refuse_hidden_tables
 from ._schema_evolution import SchemaEvolution
 from ._target import StoreTarget
 
@@ -55,7 +58,9 @@ class StoreMigrationResult:
     ``before`` is the drift observed under the lock; ``applied`` is True
     only when DDL ran and the post-observation found nothing missing.
     ``error`` is set (and nothing applied) when :func:`migrate_stores`
-    recorded a per-store failure instead of raising.
+    recorded a per-store failure instead of raising. ``absent`` is True when
+    it found no tables of the store there, which is not a failure: a deployment
+    does not use every store that a package declares.
     """
 
     schema: str
@@ -64,6 +69,7 @@ class StoreMigrationResult:
     applied: bool
     dry_run: bool = False
     error: str = ""
+    absent: bool = False
 
     @property
     def ok(self) -> bool:
@@ -73,6 +79,8 @@ class StoreMigrationResult:
         where = f"{self.schema} in {self.namespace}"
         if self.error:
             return f"FAILED   {where}: {self.error}"
+        if self.absent:
+            return f"absent   {where}: it has no tables there, nothing to migrate"
         if self.before.current:
             return f"current  {where}"
         verb = "would add" if self.dry_run else "added"
@@ -172,8 +180,9 @@ def migrate_store(
     Raises
     ------
     StoreProvisionError
-        The store does not exist there (provision it instead), some of its
-        tables are missing, or the acting role does not own its tables.
+        The store does not exist there (:class:`~._errors.StoreAbsentError`;
+        provision it instead), some of its tables are missing, or the acting
+        role does not own its tables or has no right on them.
     SchemaEvolutionError
         A missing field is an identity/required field, or a column's
         physical type disagrees with the declaration.
@@ -194,13 +203,27 @@ def migrate_store(
                 connection.execute(_sql("SET LOCAL search_path TO {}", namespace))
             if owner_role is not None:
                 connection.execute(_sql("SET LOCAL ROLE {}", owner_role))
-            where = str(
-                _value(connection.execute("SELECT current_schema()").fetchone())
-            )
-            with dialect.schema_lock(connection, schema):
+            found = _value(connection.execute("SELECT current_schema()").fetchone())
+            if found is None and namespace is not None:
+                raise StoreProvisionError(
+                    f"Store {schema.name!r}: the role "
+                    f"{dialect.current_role(connection)!r} may not use the namespace "
+                    f"{namespace!r}, so nothing in it could be checked. Run the "
+                    "migration as the owner, or pass owner_role= (CLI: --owner-role)."
+                )
+            where = str(found)
+            with dialect.schema_lock(connection, schema, MIGRATION_LOCK_TIMEOUT_S):
                 drift = observe_schema_drift(connection, dialect, schema)
+                refuse_hidden_tables(
+                    connection,
+                    dialect,
+                    schema,
+                    drift,
+                    "Run the migration as the owner, or pass owner_role= "
+                    "(CLI: --owner-role) naming the owner this login may SET ROLE to.",
+                )
                 if not drift.rows_exist:
-                    raise StoreProvisionError(
+                    raise StoreAbsentError(
                         f"Store {schema.name!r} does not exist in {where!r}; "
                         "migrate_store only evolves deployed stores. Create it "
                         "with provision_store_acl() or provision_tenant_store()."
@@ -273,7 +296,8 @@ def migrate_stores(
     neither, the connection's own schema. A failing store is recorded in its
     result's ``error`` and the rest still run, so one broken tenant cannot
     block a deploy from migrating the others -- the caller decides what a
-    failure means (the CLI exits non-zero).
+    failure means (the CLI exits non-zero). A store without tables there is
+    recorded as ``absent``, not as a failure.
     """
     if all_namespaces and namespaces:
         raise StoreError("Pass namespaces or all_namespaces, not both.")
@@ -297,6 +321,7 @@ def migrate_stores(
                     )
                 )
             except StoreError as exc:
+                absent = isinstance(exc, StoreAbsentError)
                 results.append(
                     StoreMigrationResult(
                         schema=schema.name,
@@ -304,7 +329,8 @@ def migrate_stores(
                         before=SchemaDrift(table="", rows_exist=False),
                         applied=False,
                         dry_run=dry_run,
-                        error=str(exc),
+                        error="" if absent else str(exc),
+                        absent=absent,
                     )
                 )
     return results

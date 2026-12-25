@@ -71,7 +71,7 @@ about their prompts.
 
 ### The worker's host must have the repo
 
-Measured 2026-08-18: `scitex-compute-03` runs **eight handymen** and has **no
+Measured 2026-08-18: one host runs **eight handymen** and has **no
 `scitex-dev` checkout** — no venv, no `~/proj/scitex-dev`, bare system Python.
 A task sent there was undoable before it was written.
 

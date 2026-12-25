@@ -8,7 +8,6 @@ tags: [scitex-general-interface-python-api-TODO]
 <!-- ---
 !-- Timestamp: 2026-04-30 15:30:00
 !-- Author: ywatanabe
-!-- File: /home/ywatanabe/proj/scitex-python/src/scitex/_skills/general/03_interface/01_python-api/TODO.md
 !-- --- -->
 
 # Python API skill — open TODOs

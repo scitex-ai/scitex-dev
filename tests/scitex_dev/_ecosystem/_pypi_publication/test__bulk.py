@@ -6,8 +6,13 @@ from datetime import datetime, timezone
 
 import pytest
 
-from scitex_dev._ecosystem._pypi_publication import BulkSource
+from scitex_dev._ecosystem._pypi_publication import (
+    BulkSource,
+    load_config,
+    run_audit,
+)
 from scitex_dev._ecosystem._pypi_publication._bulk import describe_run
+from scitex_dev._ecosystem._pypi_publication._model import UNPUBLISHED
 
 
 def node(name, tags=(), pyproject=None, **more):
@@ -100,6 +105,65 @@ def test_a_repository_without_branch_tags_or_pyproject_is_empty_not_an_error():
     found = source.list_tags("org", "a"), source.read_file("org", "a", "pyproject.toml", "main")
     # Assert
     assert found == ([], None)
+
+
+class PyPI(dict):
+    """dist -> versions; a name that is not there is a 404 (None)."""
+
+    __call__ = dict.get
+
+
+@pytest.fixture
+def renamed():
+    """Audit repository `a`: released as `old`, then renamed to `new` on HEAD."""
+
+    def audit(pypi, asked):
+        def read(org, repo, path, ref):
+            asked.append((repo, path, ref))
+            return "[project]\nname='old'"
+
+        github = Pages([node("a", [ANNOTATED], "[project]\nname='new'")])
+        no_runs = {"workflow_runs": []}
+        source = BulkSource(github, get=lambda _: no_runs, read=read)
+        now = datetime(2026, 12, 25, tzinfo=timezone.utc)
+        (row,) = run_audit(load_config(), source, PyPI(pypi), now=now)
+        return row
+
+    return audit
+
+
+@pytest.mark.parametrize(
+    "pypi, verdict",
+    [
+        ({"old": ["1.0.0"]}, (UNPUBLISHED, "old")),
+        ({"old": ["1.1.0"]}, ("ok", "old")),
+        ({"old": ["1.1.0"], "new": ["0.1.0"]}, ("ok", "old")),
+        ({}, ("no-pypi", "old")),
+    ],
+)
+def test_a_release_is_looked_up_under_the_name_it_was_released_with(
+    renamed, pypi, verdict
+):
+    # Arrange
+    asked = []
+    # Act
+    row = renamed(pypi, asked)
+    # Assert
+    assert (row.klass, row.dist) == verdict
+
+
+@pytest.mark.parametrize(
+    "published, requests", [("1.1.0", 0), ("1.0.0", 1)]
+)
+def test_the_file_at_the_tag_is_read_only_for_a_release_not_found(
+    renamed, published, requests
+):
+    # Arrange
+    asked = []
+    # Act
+    renamed({"new": [published]}, asked)
+    # Assert
+    assert asked == [("a", "pyproject.toml", "v1.1.0")] * requests
 
 
 def test_an_error_of_github_is_raised_and_not_an_empty_organisation():

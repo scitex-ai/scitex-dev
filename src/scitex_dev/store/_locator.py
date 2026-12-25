@@ -47,7 +47,8 @@ something path-shaped either. The real connection string is available as
 from __future__ import annotations
 
 from dataclasses import dataclass
-from urllib.parse import parse_qs, urlsplit
+
+from ._mask import mask_address
 
 __all__ = ["PostgresDsn", "StoreLocator"]
 
@@ -65,7 +66,7 @@ class PostgresDsn:
     def __post_init__(self) -> None:
         if not (self.dsn.startswith("postgres://") or self.dsn.startswith("postgresql://")):
             raise ValueError(
-                f"Postgres DSN {self.dsn!r} must start with 'postgres://' or "
+                f"Postgres DSN {mask_address(self.dsn)} must start with 'postgres://' or "
                 "'postgresql://'. A bare host name would be parsed as a path "
                 "by some drivers and silently connect somewhere else."
             )
@@ -103,6 +104,10 @@ class PostgresDsn:
             "storage engine, the per-host PostgreSQL on 55432."
         )
 
+    def __repr__(self) -> str:
+        """As ``str()``: the generated repr would show the password."""
+        return f"PostgresDsn({self.safe()})"
+
     def __str__(self) -> str:
         """A credential-free summary, so logs cannot leak a password."""
         return self.safe()
@@ -127,24 +132,7 @@ class PostgresDsn:
         The real connection string is reached BY NAME (``locator.dsn``),
         which is what the docstring on ``StoreTarget.dsn`` already says.
         """
-        parts = urlsplit(self.dsn)
-        # Socket DSNs carry the directory in `?host=`; TCP DSNs in the
-        # authority. Check both, so the summary describes what is actually
-        # being connected to rather than only the TCP shape.
-        host = parts.hostname
-        if not host:
-            host = parse_qs(parts.query).get("host", [""])[0]
-        port = parts.port
-        if not port:
-            port = parse_qs(parts.query).get("port", [""])[0] or None
-        database = parts.path.lstrip("/") or "?"
-
-        bits = [f"db={database}"]
-        if host:
-            bits.insert(0, f"host={host}")
-        if port:
-            bits.append(f"port={port}")
-        return f"postgres[{' '.join(bits)}]"
+        return mask_address(self.dsn)
 
 
 #: A store's location. There is one storage engine, so there is one locator

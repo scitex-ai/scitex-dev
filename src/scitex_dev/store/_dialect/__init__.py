@@ -407,10 +407,12 @@ class Dialect(ABC):
     ) -> list[tuple[str, str]]:
         """``(table, owner)`` for each existing table this role cannot ALTER.
 
-        Asked before any runtime DDL so a least-privilege login gets a typed
-        refusal instead of a server error mid-migration. The base answer is
-        "none": a backend without table ownership lets its opener evolve.
+        Asked before any runtime DDL. Without table ownership: none.
         """
+        return []
+
+    def hidden_tables(self, connection: Any, tables: Sequence[str]) -> list:
+        """``(table, owner)`` for each table that exists unseen by this role."""
         return []
 
     def current_role(self, connection: Any) -> str:
@@ -447,7 +449,7 @@ class Dialect(ABC):
         return False
 
     def schema_lock(
-        self, connection: Any, schema: Schema
+        self, connection: Any, schema: Schema, default_timeout_s: float = 15.0
     ) -> AbstractContextManager[None]:
         """Serialise ``create_sql`` across concurrent Store constructors.
 

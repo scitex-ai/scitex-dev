@@ -13,7 +13,7 @@ the "banned synonyms" column lists words that have already caused drift.
 
 | Domain | Use | Meaning | Banned synonyms |
 |---|---|---|---|
-| Credentials | **primary / replica** | `primary` = the host whose store is the origin of a credential (scitex-nas-03 for Claude OAuth); `replica` = a host that receives a materialized copy | master/slave, canonical/copy, source/dest |
+| Credentials | **primary / replica** | `primary` = the host whose store is the origin of a credential; `replica` = a host that receives a materialized copy | master/slave, canonical/copy, source/dest |
 | Roles (agents, processes) | **controller / worker** | `controller` supervises and dispatches; `worker` executes | master/slave, lead/follower (`lead` survives only as the existing agent's name) |
 | DB replication (`scitex_dev.store`) | **node / origin** | every host is a `node`; a row's `origin` is the node that authored it (HLC tie-breaker). Deliberately NOT primary/replica: the store is multi-writer, no node outranks another | primary/replica (wrong model here), master |
 | Job kinds (`JobSpec`) | **service / timer / cron** | `service` = long-running unit; `timer` = periodic systemd unit; `cron` = crontab line. This is the KIND, the CLI group, and the vocabulary — all three | daemon, systemd, periodic (as kind names) |

@@ -11,7 +11,7 @@ OAuth `refresh_token`s are **single-use / rotating**: each refresh mints a new
 access token AND a new refresh token, invalidating the old one. So when **more
 than one host refreshes the SAME account**, whichever refreshes first
 invalidates the other host's refresh token → that host's credential dies and its
-quota stalls. Real incident: one account dual-homed on WSL (`ywata-note-win`) +
+quota stalls. Real incident: one account dual-homed on WSL +
 Spartan, both running a refresh timer, constant mutual invalidation. The fix
 mirrors scitex-todo's primary/replica SSoT and the fleet multi-host-connect
 mesh: **one writer, many read-only replicas.**
@@ -26,7 +26,7 @@ mesh: **one writer, many read-only replicas.**
 
 ## 1. The two-tier model
 
-- **PRIMARY host** (`ywata-note-win`) — the **SOLE refresher per account**,
+- **PRIMARY host** — the **SOLE refresher per account**,
   fleet-wide. It refreshes, mints access-only artifacts, and selects accounts.
 - **REPLICA / compute hosts** — **READ-ONLY**. They PULL a short-lived
   access-only artifact from the primary and **NEVER refresh** — they

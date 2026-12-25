@@ -24,6 +24,7 @@ baseline ref are capped to ``warning`` (visible, non-blocking). See
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -72,7 +73,8 @@ def _do_check(
     min_sev = SEVERITY_ORDER[severity]
     categories = set(category.split(",")) if category else None
 
-    # file -> configuration of the path it was found under
+    # file -> (depth, configuration) of the path it was found under. A file under
+    # several paths takes the deepest one, so their order does not matter.
     files = {}
     for path in paths:
         target = Path(path)
@@ -83,8 +85,10 @@ def _do_check(
         found = _collect_files(target, config=config)
         if not found:
             click.echo(f"No Python files found in {path}", err=True)
+        depth = len(Path(os.path.abspath(target)).parts)
         for f in found:
-            files.setdefault(f, config)
+            if f not in files or depth > files[f][0]:
+                files[f] = (depth, config)
     if not files:
         return 0
 
@@ -95,7 +99,7 @@ def _do_check(
     # applied one is listed in the output (text block / JSON `_meta`),
     # whether or not the file has remaining findings.
     exemptions = []
-    for f, config in files.items():
+    for f, (_, config) in files.items():
         exemptions.extend((str(f), ex) for ex in file_exemptions(f))
         issues = lint_file(str(f), config=config)
         if new_only:

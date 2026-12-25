@@ -18,6 +18,7 @@ from scitex_dev._ecosystem._core import (
     is_mcp_mountable,
     mountable_peers,
     successor_among,
+    without_retired,
 )
 
 
@@ -197,6 +198,15 @@ def test_two_packages_with_one_successor_do_not_replace_each_other():
     found = successor_among(*pair)
     # Assert
     assert found is None
+
+
+def test_only_a_package_whose_successor_is_there_is_left_out():
+    # Arrange
+    installed = {"scitex-app", "scitex-sdk", "scitex-io"}
+    # Act
+    found = without_retired(installed), without_retired({"scitex-app", "scitex-io"})
+    # Assert
+    assert found == ({"scitex-sdk", "scitex-io"}, {"scitex-app", "scitex-io"})
 
 
 def test_every_successor_is_registered():

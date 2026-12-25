@@ -12,6 +12,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [0.75.0] - 2026-12-25
 
+### Security
+
+- Error messages, logs and `repr()` of the store code no longer show the password of a database
+  address. They show host, port and database of a well-formed address, and nothing of an address
+  that is damaged. This also covers the text of the database driver. `scitex-dev store migrate`
+  names a wrong `--dsn` as a usage error.
+
 ### Added
 
 - `scitex_dev.testing.imports_that_are_gone(repo)` lists every import of an installed sister
@@ -60,7 +67,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   runs every 15 minutes instead of daily, a tag missing from PyPI is a finding after 1 hour
   instead of 24, and the card goes to the agent that owns the repository (`card.owners` in the
   configuration). It reads 25 repositories with one GraphQL request; it made 3 to 5 requests for
-  each repository before.
+  each repository before. For a release that is not on PyPI it makes one request more, for the
+  name the package had at the tag: the name on the default branch may be a newer one.
   The card names the job at which the release stopped. A version that is on the default branch
   for more than 1 hour without a tag is a finding too: its release never started.
 - `scitex-dev dev skills sync` also installs the skills of installed packages that are not
@@ -72,6 +80,25 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Tables on which the login has no right are no longer reported as "does not exist", neither by
+  `Store()` nor by `migrate_store`. The error names the tables, their owner and the role that
+  asked. `SchemaDrift.hidden_tables` holds them.
+- `scitex-dev store migrate` and `migrate_store` wait at most 2 s for a lock, not 15 s. Every
+  reader of the table waits behind a migration that waits. When the time is over, nothing has
+  changed and the store is reported as failed; run it again. `SCITEX_STORE_SCHEMA_LOCK_TIMEOUT_S`
+  still sets another limit. Opening a store keeps its 15 s.
+- `scitex-dev store migrate` with several stores no longer fails because one of them has no tables.
+  It names that store as `absent` and goes on. It still exits 1 when none of the named stores is
+  there. `migrate_stores` returns such a store with `absent=True` and without an error;
+  `migrate_store` raises `StoreAbsentError`, a `StoreProvisionError`.
+- `ecosystem test-releases` and `ecosystem validate-skills-drift` delete only old result folders
+  that they made themselves. They went by the name of the folder, so with `--results` on a shared
+  folder they could delete other data. Each run now writes the file `.scitex-dev-run` with the
+  name of its command. Old folders without this file are kept, and one line says how many.
+- `ecosystem validate-skills-drift` also reads the skill pages that a subpackage brings, such as
+  those of `scitex_dev.linter`. It read only the pages at the top of a package.
+- `ecosystem validate-skills-drift --json` prints only the JSON document on standard output. The
+  progress lines came before it; they go to standard error now.
 - Imports of own modules that had moved: ten in `dashboard/_routes.py`, whose routes answered
   with an error, and one in the export of skills from PyPI.
 - **TQ001 / TQ007**: a helper that a test defines itself, for example `def fail()`, is no longer taken for
@@ -89,10 +116,15 @@ versions follow [Semantic Versioning](https://semver.org/).
   `not_checked`.
 - `ecosystem audit-mcp-tools` also finds a server in `_server` or `_mcp._server`, as in
   scitex-dev itself. Its errors are warnings there (`§6w` and the like) and say what to do.
+- `ecosystem audit-mcp-tools` names a server module that does not load, with its error, under
+  `not checked:`. It said that the package has no server.
 - `skills list` and the other skill readers stopped with "ambiguous skill namespace" where
   scitex-app or scitex-ui is installed next to scitex-sdk, their successor. The successor is
   taken now, and a log line says so. The registry names it in `superseded_by`. Two unrelated
   packages with one name are still an error.
+- `skills install` and `skills sync` take the pages of the successor too. They installed those of
+  the retired scitex-app and scitex-ui. Pages of the retired package that are already shown are
+  removed, unless a person changed them.
 - `ecosystem audit-mcp-tools --behavioral` asks for `mcp install`. It asked for
   `mcp show-installation`, the old name that ends with code 2. A package that still has only
   the old name gets an error with `--behavioral`.
@@ -132,10 +164,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `scitex-dev ci verify` no longer says READY while a workflow of the commit still waits
   and has not created its jobs. It names the waiting workflow. A commit with more than one
   page of checks gets an answer too; it always ended in "cannot determine".
-- The pre-push gate tests the tree that is pushed. The import check used `python3` from the
-  PATH without the `src/` of this tree: it failed where the package is only in `.venv`, and
-  it passed on another checkout. It now takes `SCITEX_DEV_PYTHON`, else `.venv/bin/python`,
-  else `python3`, and `src/` comes first. The test step has its own limit of 600 seconds
+- The import check of the pre-push gate tests the commit that is checked out (`HEAD`). It used
+  `python3` from the PATH without the `src/` of this repository: it failed where the package is
+  only in `.venv`, and it passed on another checkout. It now takes `SCITEX_DEV_PYTHON`, else
+  `.venv/bin/python`, else `python3`, and `src/` as committed comes first, so a fix or a new
+  file that is not committed no longer hides a broken commit. The audit, ruff and the tests
+  still read the files on disk, and another branch that is pushed is not checked. The test step has its own limit of 600 seconds
   (`SCITEX_DEV_PREPUSH_SCOPE_TIMEOUT`); 60 seconds blocked pushes without a failed test.
   When pytest crashes with testmon, the same tests run once without it.
 - `skills list`, `skills get` and `skills export` print their result at every log level,
@@ -156,7 +190,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - The linter knows scripts written for `scitex_session` without the `scitex` package:
   `import scitex_session as sess` with `@sess.session` counts as a session, the rules S001,
   S003, S004 and S006 accept either package, and S005 does not ask for `import scitex`.
-  `linter validate-files` takes several paths. S010 accepts numbered names (`01_plot.py`).
+  `linter validate-files` takes several paths; a file under more than one of them is
+  checked with the settings of the deepest one, in any order of the paths. S010 accepts numbered names (`01_plot.py`).
   Where scitex-session itself brings these rules, that package needs the same change.
 - Tests: git commands in the release tests may take 60 seconds, not 5. They failed when the
   disk of the host was busy.
@@ -194,6 +229,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   `ephemeral_schema()` refuses any other server too. **For CI:** a workflow that starts a
   PostgreSQL service must set `SCITEX_TEST_PG_DSN`; with `SCITEX_STORE_DSN` alone the
   tests start their own cluster, or fail where the PostgreSQL server is not installed.
+  A managed port written in another way, such as `055432`, is refused as well.
 
 ## [0.74.0] - 2026-12-24
 
