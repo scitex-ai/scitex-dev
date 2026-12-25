@@ -66,6 +66,23 @@ versions follow [Semantic Versioning](https://semver.org/).
 - A checkout whose git state could not be read (a busy machine, a damaged repository) was
   reported as clean with nothing to push. `get_git_status`, the versions of other hosts and
   the dashboard now say "not checked"; `list_versions` names the reason as an issue.
+- Sync could take the stash entry of another session: it always ran `git stash pop`, also when it
+  had set nothing aside. `sync_host`, `sync_all` and `pull_local` now take back only their own entry,
+  found by its commit id. Entries of others are not touched.
+- A conflict while putting your edits back was reported as `ok`, and after a failed pull the edits
+  stayed in the stash without a word. Both are now failures that say where the edits are; after a
+  failed pull they are put back. The edits also come back before `pip install`, so a failing install
+  cannot keep them. `ecosystem sync-remote` and `ecosystem validate-versions --apply` end with 1
+  when a package was not synced.
+- `sync_to_hpc` deleted every file of the project folder on the host that was not in the local
+  project, such as results, `.env` or other worktrees. It deletes nothing now, and keeps each file it
+  replaces below `.pytest-hpc-output/replaced/`. A test file you deleted locally therefore stays on
+  the host; delete it there by hand.
+- `ensure_dotscitex_managed_by_git` moved the journal of an SQLite database (`*.db-wal`, `*.db-shm`)
+  away from its `.db`: other programs could no longer open it, and saved rows could go missing. The
+  journal stays now and is listed as `database_journals_kept`. If an earlier version moved one, stop
+  the programs that use the database, remove the link beside the `.db`, and move the file back from
+  `<package>/runtime/`.
 
 ## [0.75.0] - 2026-12-25
 

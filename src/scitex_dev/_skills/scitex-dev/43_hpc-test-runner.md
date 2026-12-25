@@ -27,8 +27,10 @@ sync_to_hpc(config: 'TestConfig') -> 'bool'
 ```
 
 Auto-detects Git root and project name. Target: `{hpc_host}:{remote_base}/{project}/`.
-The implementation uses `rsync --delete`: unmatched destination files outside
-its exclusion list can be removed. Inspect the destination before using it.
+Nothing on the host is removed: files that exist only there stay, and a host file
+that differs from the one here is first kept below
+`.pytest-hpc-output/replaced/<time>/`. So a test file you deleted or renamed here is
+still there and still runs; delete it on the host by hand.
 
 ## run_hpc_srun
 
@@ -110,7 +112,7 @@ from scitex_dev import TestConfig, sync_to_hpc, run_hpc_sbatch, watch_hpc_job
 
 config = TestConfig(module="", fast=True, hpc_cpus=8)  # intentional whole suite
 
-# 1. Inspect the destination first: sync uses rsync --delete.
+# 1. Copy the project; files that exist only on the host stay
 if not sync_to_hpc(config):
     raise RuntimeError("Project sync failed; no job submitted")
 

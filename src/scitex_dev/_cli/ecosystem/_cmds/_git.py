@@ -417,7 +417,7 @@ def register(ecosystem):
     @click.option(
         "--no-install", is_flag=True, help="Skip pip install -e . after git pull."
     )
-    @click.option("--no-stash", is_flag=True, help="Skip git stash / stash pop wrap.")
+    @click.option("--no-stash", is_flag=True, help="Do not set uncommitted edits aside.")
     @click.option("--json", "as_json", is_flag=True, help="Output as structured JSON.")
     def ecosystem_sync_remote(
         hosts, package, dry_run, unsafe, no_install, no_stash, as_json
@@ -428,10 +428,10 @@ def register(ecosystem):
         ``--dry-run`` preview, ``--apply`` to execute). This alias will
         be removed in the next major release.
 
-        Each package on each host is: ahead-check -> git stash -> git
-        pull -> pip install -e . -> git stash pop. Packages whose
-        remote working copy has unpushed commits are skipped by
-        default (safety).
+        Each package on each host is: ahead-check -> set uncommitted
+        edits aside -> git pull -> put those edits back -> pip install
+        -e . . Packages whose remote working copy has unpushed commits
+        are skipped by default (safety). Exits 1 when a package failed.
 
         Examples:
 
@@ -447,19 +447,31 @@ def register(ecosystem):
             err=True,
         )
         from ..._utils import wrap_as_cli
-        from ...._sync import sync_all
+        from ...._sync import failed_packages, sync_all
 
         host_list = list(hosts) if hosts else None
         if host_list == ["all"]:
             host_list = None
         pkgs = list(package) if package else None
-        wrap_as_cli(
-            sync_all,
-            as_json=as_json,
-            hosts=host_list,
-            packages=pkgs,
-            stash=not no_stash,
-            install=not no_install,
-            safe=not unsafe,
-            confirm=not dry_run,
-        )
+        results: dict = {}
+
+        def _sync(**kwargs):
+            results.update(sync_all(**kwargs))
+            return results
+
+        try:
+            wrap_as_cli(
+                _sync,
+                as_json=as_json,
+                hosts=host_list,
+                packages=pkgs,
+                stash=not no_stash,
+                install=not no_install,
+                safe=not unsafe,
+                confirm=not dry_run,
+            )
+        except SystemExit as done:
+            failed = failed_packages(results)
+            if failed:
+                click.echo(f"error: not synced: {', '.join(failed)}", err=True)
+            raise SystemExit(done.code or (1 if failed else 0)) from None

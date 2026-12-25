@@ -243,6 +243,13 @@ def register(ecosystem):
             ctx.exit(
                 0 if summ["matching"] == summ["total"] and summ["total"] > 0 else 1
             )
+        if mode == "apply":
+            from ...._sync import failed_packages
+
+            failed = failed_packages(result["results"])
+            if failed:
+                click.echo(f"error: not synced: {', '.join(failed)}", err=True)
+                ctx.exit(1)
         ctx.exit(0)
 
     # Deprecated alias for the original §1 noun-verb fix (packages →
