@@ -26,8 +26,9 @@ class WorkflowRun:
     name: str
     status: str  # queued, in_progress, completed
     conclusion: str | None  # success, failure, cancelled, None if running
-    branch: str
+    branch: str  # for a run started by a tag: the tag
     url: str
+    commit: str = ""
 
     @property
     def ok(self) -> bool:
@@ -75,7 +76,9 @@ def _gh_json(args: list[str], timeout: int = 15) -> list[dict[str, Any]]:
         timeout=timeout,
     )
     if result.returncode != 0:
-        raise RuntimeError(result.stderr.strip())
+        raise RuntimeError(
+            result.stderr.strip() or f"gh failed with exit code {result.returncode}"
+        )
     return json.loads(result.stdout) if result.stdout.strip() else []
 
 
@@ -98,6 +101,12 @@ def get_workflow_runs(
     Returns
     -------
     list[WorkflowRun]
+        Newest first. Empty only when GitHub answered that there is none.
+
+    Raises
+    ------
+    RuntimeError
+        When ``gh`` fails (not logged in, no such repository, network).
     """
     args = [
         "run",
@@ -107,15 +116,10 @@ def get_workflow_runs(
         "--limit",
         str(limit),
         "--json",
-        "databaseId,name,status,conclusion,headBranch,url",
+        "databaseId,name,status,conclusion,headBranch,headSha,url",
     ]
     if workflow:
         args.extend(["-w", workflow])
-
-    try:
-        data = _gh_json(args)
-    except Exception:
-        return []
 
     return [
         WorkflowRun(
@@ -125,9 +129,16 @@ def get_workflow_runs(
             conclusion=r.get("conclusion"),
             branch=r.get("headBranch", ""),
             url=r.get("url", ""),
+            commit=r.get("headSha", ""),
         )
-        for r in data
+        for r in _gh_json(args)
     ]
+
+
+def _targets(packages: list[str] | None, config: DevConfig | None) -> list:
+    """The configured packages that were asked for; None = all of them."""
+    found = (config or load_config()).packages
+    return [p for p in found if p.name in packages] if packages else found
 
 
 def check_ci(
@@ -146,16 +157,10 @@ def check_ci(
     Returns
     -------
     dict[str, CIStatus]
-        {package_name: CIStatus}
+        {package_name: CIStatus}. When ``gh`` failed for a package, its
+        ``error`` says why; empty ``runs`` alone means there are none.
     """
-    if config is None:
-        config = load_config()
-
-    targets = (
-        [p for p in config.packages if p.name in packages]
-        if packages
-        else config.packages
-    )
+    targets = _targets(packages, config)
 
     results: dict[str, CIStatus] = {}
     for pkg in targets:
@@ -191,7 +196,8 @@ def check_pypi_publish(
     Returns
     -------
     WorkflowRun | None
-        Latest run, or None if no runs found.
+        Latest run, or None if no runs found. It may belong to an older
+        release; see :func:`wait_for_workflow` for the run of one tag.
     """
     runs = get_workflow_runs(repo, workflow=workflow, limit=1)
     return runs[0] if runs else None
@@ -202,8 +208,15 @@ def wait_for_workflow(
     workflow: str = "publish-pypi.yml",
     timeout: int = 600,
     poll_interval: int = 30,
+    *,
+    tag: str | None = None,
+    commit: str | None = None,
 ) -> WorkflowRun | None:
-    """Wait for a workflow to complete.
+    """Wait until the workflow run of one tag or commit is complete.
+
+    Right after a tag is pushed its run does not exist yet, and the newest
+    run is the one of the release before. So the caller has to name what is
+    waited for, and any other run is ignored.
 
     Parameters
     ----------
@@ -215,18 +228,42 @@ def wait_for_workflow(
         Max seconds to wait (default 600 = 10 min).
     poll_interval : int
         Seconds between polls (default 30).
+    tag : str | None
+        Tag whose run is wanted (e.g. "v1.2.3").
+    commit : str | None
+        Full commit id whose run is wanted. With ``tag``, both must match.
 
     Returns
     -------
     WorkflowRun | None
         Final run state, or None on timeout.
+
+    Raises
+    ------
+    ValueError
+        When neither ``tag`` nor ``commit`` is given.
+    RuntimeError
+        When ``gh`` still failed at the last question before the timeout.
     """
+    if not tag and not commit:
+        raise ValueError("wait_for_workflow needs the tag or the commit to wait for")
     deadline = time.time() + timeout
+    failure: Exception | None = None
     while time.time() < deadline:
-        run = check_pypi_publish(repo, workflow)
-        if run and not run.running:
-            return run
+        failure = None
+        try:
+            runs = get_workflow_runs(repo, workflow=workflow, limit=30)
+        except Exception as e:  # one failed question need not end the wait
+            failure, runs = e, []
+        for run in runs:
+            if (tag and run.branch != tag) or (commit and run.commit != commit):
+                continue
+            if run.status == "completed":
+                return run
+            break  # the newest run of this tag is still going
         time.sleep(poll_interval)
+    if failure is not None:
+        raise RuntimeError(f"cannot read the runs of {repo}: {failure}") from failure
     return None
 
 
@@ -235,8 +272,10 @@ def wait_all_pypi(
     config: DevConfig | None = None,
     timeout: int = 600,
     poll_interval: int = 30,
+    *,
+    tags: dict[str, str] | None = None,
 ) -> dict[str, WorkflowRun | None]:
-    """Wait for all PyPI publish workflows to complete.
+    """Wait for the PyPI publish workflow of each package's tag to complete.
 
     Parameters
     ----------
@@ -248,29 +287,35 @@ def wait_all_pypi(
         Max seconds to wait per package.
     poll_interval : int
         Seconds between polls.
+    tags : dict[str, str]
+        {package_name: tag to wait for}, one for every package with a
+        github_repo.
 
     Returns
     -------
     dict[str, WorkflowRun | None]
         {package_name: final WorkflowRun or None on timeout}
-    """
-    if config is None:
-        config = load_config()
 
-    targets = (
-        [p for p in config.packages if p.name in packages]
-        if packages
-        else config.packages
-    )
+    Raises
+    ------
+    ValueError
+        When a package has no tag in ``tags``.
+    """
+    targets = _targets(packages, config)
+
+    targets = [p for p in targets if p.github_repo]
+    tags = tags or {}
+    untagged = [p.name for p in targets if not tags.get(p.name)]
+    if untagged:
+        raise ValueError(f"no tag to wait for given for: {', '.join(untagged)}")
 
     results: dict[str, WorkflowRun | None] = {}
     for pkg in targets:
-        if not pkg.github_repo:
-            continue
         results[pkg.name] = wait_for_workflow(
             pkg.github_repo,
             timeout=timeout,
             poll_interval=poll_interval,
+            tag=tags[pkg.name],
         )
 
     return results
@@ -293,8 +338,17 @@ def get_failing_packages(
     -------
     list[str]
         Names of packages whose latest CI run failed.
+
+    Raises
+    ------
+    RuntimeError
+        When the runs of a package could not be read: an empty list would
+        say that nothing is failing.
     """
     statuses = check_ci(packages, config)
+    unread = [f"{n}: {st.error}" for n, st in statuses.items() if st.repo and st.error]
+    if unread:
+        raise RuntimeError(f"CI status could not be read ({'; '.join(unread)})")
     return [name for name, st in statuses.items() if st.failed]
 
 
@@ -360,14 +414,7 @@ def verify_all_pypi_configs(
     dict
         {package_name: {repo, workflow_exists, needs_first_publish}}
     """
-    if config is None:
-        config = load_config()
-
-    targets = (
-        [p for p in config.packages if p.name in packages]
-        if packages
-        else config.packages
-    )
+    targets = _targets(packages, config)
 
     results: dict[str, dict[str, Any]] = {}
     for pkg in targets:

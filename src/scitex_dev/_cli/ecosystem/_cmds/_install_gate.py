@@ -321,14 +321,26 @@ def register(ecosystem):
     # "auto-generate stub tests"); the actual behaviour is "install the
     # audit-conformance gate". Kept hidden for one minor release so
     # external scripts/CI that call the old name don't break.
-    @ecosystem.command("write-audit-test", hidden=True)
+    @ecosystem.command(
+        "write-audit-test",
+        hidden=True,
+        cls=SpecCommand,
+        help_spec=CliHelp(
+            summary="(deprecated) Use `install-audit-gate`.",
+            examples=(
+                Example(
+                    "{prog} ecosystem install-audit-gate scitex-io --dry-run",
+                    "The new name.",
+                ),
+            ),
+        ),
+    )
     @click.argument("distribution")
     @click.option("--force", is_flag=True)
     @click.option("--dry-run", is_flag=True)
     @click.option("--yes", "-y", is_flag=True)
     @click.pass_context
     def ecosystem_write_audit_test_deprecated(ctx, distribution, force, dry_run, yes):
-        """(deprecated) Use `install-audit-gate`."""
         click.secho(
             "warning: `scitex-dev ecosystem write-audit-test` is deprecated; "
             "use `scitex-dev ecosystem install-audit-gate` (same behaviour, "

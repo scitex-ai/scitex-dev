@@ -133,3 +133,47 @@ def test_origin_without_develop_skips_the_check(tmp_path):
     rep = publish_release(work, "1.2.3", dry_run=True)
     # Assert
     assert any("ancestry check skipped" in s for s in rep.skipped)
+
+
+def _off_develop_with_an_origin_that_cannot_be_fetched(tmp_path):
+    """HEAD is not on develop; pushes still reach the origin."""
+    origin, work = _clone_with_develop_and_main(tmp_path)
+    _git(work, "remote", "set-url", "origin", str(tmp_path / "gone.git"))
+    _git(work, "remote", "set-url", "--push", "origin", str(origin))
+    return origin, work
+
+
+def test_no_tag_reaches_origin_when_it_cannot_be_fetched(tmp_path):
+    # Arrange
+    origin, work = _off_develop_with_an_origin_that_cannot_be_fetched(tmp_path)
+    # Act
+    publish_release(work, "1.2.3", dry_run=False, emit_fn=lambda *a, **k: None)
+    # Assert
+    assert _remote_tags(origin) == ""
+
+
+def test_no_local_tag_is_made_when_origin_cannot_be_fetched(tmp_path):
+    # Arrange
+    _origin, work = _off_develop_with_an_origin_that_cannot_be_fetched(tmp_path)
+    # Act
+    publish_release(work, "1.2.3", dry_run=False, emit_fn=lambda *a, **k: None)
+    # Assert
+    assert _git(work, "tag", "--list") == ""
+
+
+def test_an_origin_that_cannot_be_fetched_is_the_named_failure(tmp_path):
+    # Arrange
+    _origin, work = _off_develop_with_an_origin_that_cannot_be_fetched(tmp_path)
+    # Act
+    rep = publish_release(work, "1.2.3", dry_run=True)
+    # Assert
+    assert any("origin cannot be read" in why for _step, why in rep.failed)
+
+
+def test_an_unreachable_origin_is_not_said_to_have_no_develop(tmp_path):
+    # Arrange
+    _origin, work = _off_develop_with_an_origin_that_cannot_be_fetched(tmp_path)
+    # Act
+    rep = publish_release(work, "1.2.3", dry_run=True)
+    # Assert
+    assert not any("no develop" in line for line in rep.skipped)

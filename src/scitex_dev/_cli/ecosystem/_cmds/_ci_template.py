@@ -118,13 +118,8 @@ def register(ecosystem) -> None:
         python_versions_json,
         skip_required_check_gate,
     ):
-        if dry_run and yes:
-            click.echo(
-                "error: --dry-run and --yes are mutually exclusive",
-                err=True,
-            )
-            raise SystemExit(2)
-        # Without --yes, behave as dry-run (no FS mutation).
+        # Without --yes, behave as dry-run (no FS mutation); an explicit
+        # --dry-run also wins over --yes.
         effective_dry_run = dry_run or not yes
         python_versions = None
         if python_versions_json:

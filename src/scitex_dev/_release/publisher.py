@@ -148,13 +148,23 @@ SYNC_DEVELOP_FIRST = "sync main->develop first"
 def _develop_ancestry(repo: Path, commit: str) -> tuple[bool | None, str]:
     """Is ``commit`` on origin/develop? ``None`` when origin has no develop.
 
+    ``None`` needs an answer from origin. When origin does not answer, or
+    develop cannot be fetched, nothing is known about the commit, so the
+    result is ``False`` and no tag is made.
+
     Tag-triggered publish workflows refuse a tag whose commit is not on the
     develop history, and by then the tag is already public. Checking before
     the push keeps a refused release from leaving a dangling public tag.
     """
-    fetch = _git(repo, "fetch", "-q", "origin", "develop")
-    if fetch.returncode != 0:
+    # Exit 2 of `ls-remote --exit-code` means: origin answered, no such ref.
+    asked = _git(repo, "ls-remote", "--exit-code", "origin", "refs/heads/develop")
+    if asked.returncode == 2:
         return None, "origin has no develop branch; ancestry check skipped"
+    if asked.returncode != 0:
+        return False, f"origin cannot be read: {asked.stderr.strip()}"
+    fetch = _git(repo, "fetch", "-q", "origin", "refs/heads/develop")
+    if fetch.returncode != 0:
+        return False, f"origin/develop cannot be fetched: {fetch.stderr.strip()}"
     r = _git(repo, "merge-base", "--is-ancestor", commit, "FETCH_HEAD")
     if r.returncode == 0:
         return True, ""
