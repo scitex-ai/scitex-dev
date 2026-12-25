@@ -93,6 +93,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   scitex-app or scitex-ui is installed next to scitex-sdk, their successor. The successor is
   taken now, and a log line says so. The registry names it in `superseded_by`. Two unrelated
   packages with one name are still an error.
+- `skills install` and `skills sync` take the pages of the successor too. They installed those of
+  the retired scitex-app and scitex-ui. Pages of the retired package that are already shown are
+  removed, unless a person changed them.
 - `ecosystem audit-mcp-tools --behavioral` asks for `mcp install`. It asked for
   `mcp show-installation`, the old name that ends with code 2. A package that still has only
   the old name gets an error with `--behavioral`.

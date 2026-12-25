@@ -30,7 +30,7 @@ from ...._ecosystem._skills.layout import (
     short_name,
     skills_root,
 )
-from ....skill_registry import SCHEMA, SkillRegistryError
+from ....skill_registry import MANIFEST_NAME, SCHEMA, SkillRegistryError
 from ._helpers import _require_untracked_destination
 from ._projection_finalize import install_result_dict
 
@@ -43,8 +43,11 @@ def _claims(root: Path):
     A namespace declared by several distributions (e.g. one package vendoring
     another's skills) goes to the distribution of the same name; the others
     skip it. Without such an owner the namespace is skipped by all of them.
+    Before that a retired package gives way to its successor, as in
+    ``discover_skill_packages``; it stays in ``keep`` with nothing left.
     Either way the collision is reported as a conflict, never fatal.
     """
+    from ...._ecosystem._core import without_retired
     from ...._core.provider_metadata import read_provider_metadata
     from ...._ecosystem._skills.installed_providers import _enabled_state
 
@@ -56,10 +59,13 @@ def _claims(root: Path):
     keep: dict[str, set[str]] = {}
     conflicts: list[LayoutAction] = []
     for name, dists in sorted(declared.items()):
-        if len(dists) == 1:
-            (owner,) = dists
+        living = without_retired(dists)
+        for retired in dists - living:
+            keep.setdefault(retired, set())
+        if len(living) == 1:
+            (owner,) = living
         else:
-            owner = name if name in dists else None
+            owner = name if name in living else None
         if owner is not None:
             keep.setdefault(owner, set()).add(name)
         if len(dists) > 1:
@@ -121,7 +127,8 @@ def _owners(package, source, root):
                 LayoutAction("conflict", root / short_name(owner), None, str(error))
             )
             continue
-        if listed:
+        # Nothing left, but shown pages of before: they have to go.
+        if listed or (root / short_name(owner) / PUBLIC / MANIFEST_NAME).is_file():
             owners[owner] = sorted(listed)
             discovery[owner] = discover
     if wanted is not None and not owners:
@@ -176,7 +183,7 @@ def run_layout_install(
             continue
         finalized, exported = install_projection(
             target,
-            package=owner,
+            package=owner if owners[owner] or source == "pypi" else None,
             clean=clean,
             source=source,
             link=link,

@@ -10,6 +10,7 @@ from pathlib import Path
 import click
 import pytest
 from click.testing import CliRunner
+from scitex_dev._cli.skills._manage._layout_install import _owners
 from scitex_dev._cli.skills._manage._sync_cmd import register
 
 ONE = "scitex-synctest-one"
@@ -313,6 +314,58 @@ def test_skill_of_two_packages_names_both(site, sync):
     result = sync(ONE)
     # Assert
     assert (result.exit_code, f"declared by {ONE}, {TWO}" in result.output) == (0, True)
+
+
+@pytest.fixture
+def pair(site, tmp_path):
+    """`site`, where only the test installs scitex-app and scitex-sdk."""
+    names = ("scitex_app", "scitex_sdk", "scitex_ui")
+    for at, entry in enumerate(sys.path):
+        folder = Path(entry or ".")
+        if any(any(folder.glob(f"{name}-*.dist-info")) for name in names):
+            view = tmp_path / f"path-{at}"
+            view.mkdir()
+            for item in folder.iterdir():
+                if not item.name.startswith(names):
+                    (view / item.name).symlink_to(item)
+            sys.path[at] = str(view)
+    return site  # which puts sys.path back
+
+
+@pytest.fixture
+def successor(pair, sync):
+    """The page agents read when scitex-sdk is installed next to scitex-app."""
+
+    def shown(*, retired_first: bool) -> tuple[int, str]:
+        pair.package("scitex-app", "scitex-app")
+        if retired_first:
+            sync("scitex-app")
+        pair.package("scitex-sdk", "scitex-sdk", "scitex-app")
+        result = sync(None)
+        page = pair.home / ".agents" / "skills" / "scitex-app" / "SKILL.md"
+        return result.exit_code, page.read_text().splitlines()[-1]
+
+    return shown
+
+
+@pytest.mark.parametrize("retired_first", [False, True])
+def test_the_successor_of_a_retired_package_brings_the_page(successor, retired_first):
+    # Arrange
+    expected = (0, "# scitex-app of scitex-sdk")
+    # Act
+    shown = successor(retired_first=retired_first)
+    # Assert
+    assert shown == expected
+
+
+def test_install_takes_the_successor_like_sync(pair):
+    # Arrange
+    pair.package("scitex-app", "scitex-app")
+    pair.package("scitex-sdk", "scitex-sdk", "scitex-app")
+    # Act
+    owners, _, _ = _owners("scitex-app", "installed", pair.shown)
+    # Assert
+    assert owners == {"scitex-sdk": ["scitex-app", "scitex-sdk"]}
 
 
 def test_skill_of_two_packages_without_an_owner_fails(site, sync):
