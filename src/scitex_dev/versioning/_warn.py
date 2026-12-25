@@ -23,6 +23,7 @@ THREE RULES THIS MODULE CANNOT BREAK
 3. **Never cry wolf.** Only a cached finding that is positively STALE speaks.
    Missing / expired / corrupt cache, unparseable version, offline refresher
    -> UNKNOWN -> **say nothing at all**.
+   A finding made for another install is not about this one: silent too.
 
 Rules 2 and 3 are why this is a warning and not a hard failure by default.
 ``<PREFIX>_SEVERITY=error`` is the single knob that tightens it, once the
@@ -87,6 +88,56 @@ def warning_lines(config, findings) -> list[str]:
     return lines
 
 
+#: Checks that judge ONE install. The others judge the package as published,
+#: so their verdict holds for every install that reads the cache.
+_PER_INSTALL_CHECKS = frozenset({"install-currency", "running-vs-installed"})
+
+
+def _running_module_file(module: str) -> str | None:
+    """The file of the code that runs now, or ``None`` when it has none."""
+    from importlib.util import find_spec
+
+    loaded = sys.modules.get(module)
+    path = getattr(loaded, "__file__", None)
+    if path is None:
+        spec = find_spec(module)
+        path = spec.origin if spec is not None else None
+    return os.path.realpath(path) if path and os.path.exists(path) else None
+
+
+def _is_about_this_install(config, finding, running: str | None) -> bool:
+    """Was ``finding`` made for the install that is speaking right now?
+
+    The cache is one file per user, and a machine holds several installs. The
+    refresher of one of them must not make another one say it is behind; nor
+    may an answer from before an upgrade outlive it in the same folder.
+
+    A finding that names no origin, and one read by code that has no file,
+    cannot be compared. Both speak as before.
+    """
+    if finding.check not in _PER_INSTALL_CHECKS:
+        return True
+    origin = finding.data.get("origin")
+    if not origin or running is None:
+        return True
+    origin = os.path.realpath(origin)
+    if running != origin:
+        # An editable install is recorded by the root of its checkout. An
+        # environment inside that checkout is still another install.
+        inside = running.startswith(origin.rstrip(os.sep) + os.sep)
+        if not inside or "site-packages" in running[len(origin):].split(os.sep):
+            return False
+    judged = finding.data.get("installed")
+    if finding.data.get("install_kind") != "wheel" or not judged:
+        return True
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version(config.dist) == judged
+    except PackageNotFoundError:
+        return True
+
+
 def warn_if_stale(config, stream=None) -> int:
     """Emit the staleness banner to stderr. Returns an exit code.
 
@@ -120,6 +171,11 @@ def warn_if_stale(config, stream=None) -> int:
             return 0
 
         stale = report.stale
+        if stale:
+            running = _running_module_file(config.module)
+            stale = tuple(
+                f for f in stale if _is_about_this_install(config, f, running)
+            )
         if not stale:
             if debug:
                 write_stream(

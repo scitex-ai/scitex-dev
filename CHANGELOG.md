@@ -58,6 +58,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - A stored audit result is no longer used when the checkout has new files that git does not know yet.
 - The version fixer replaces `__version__` in single quotes, with a type or with a comment, instead of adding
   a second one. Forms it does not know are left alone and named.
+- The version warning told an up-to-date install that it is behind when another install of the same
+  user had been checked before, and went on after an upgrade until the next check. It now speaks only
+  about the install that runs, at the version that was checked.
 
 ## [0.76.0] - 2026-12-25
 
