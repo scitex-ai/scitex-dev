@@ -35,7 +35,7 @@ CURRENT = {
     "required_status_checks": {
         "strict": True,
         "contexts": ["audit", "by-hand"],
-        "checks": [{"context": "audit", "app_id": 1}, {"context": "by-hand"}],
+        "checks": [{"context": "audit", "app_id": 1}, {"context": "by-hand", "app_id": None}],
     },
     "required_pull_request_reviews": {
         "url": "u",
@@ -154,7 +154,8 @@ def test_the_minimal_baseline_keeps_the_required_checks(tmp_path, github):
     # Act
     _run(tmp_path, github, "--branch", "develop", "--deletion-only", "--yes")
     # Assert
-    kept = {"strict": True, "contexts": ["audit", "by-hand"]}
+    checks = [{"context": "audit", "app_id": 1}, {"context": "by-hand", "app_id": -1}]
+    kept = {"strict": True, "checks": checks}
     assert _sent(github)[0][1]["required_status_checks"] == kept
 
 
@@ -174,8 +175,19 @@ def test_no_published_check_keeps_the_required_checks(tmp_path, github):
     # Act
     _run(tmp_path, github, "--branch", "develop", "--yes")
     # Assert
-    kept = {"strict": True, "contexts": ["audit", "by-hand"]}
+    checks = [{"context": "audit", "app_id": 1}, {"context": "by-hand", "app_id": -1}]
+    kept = {"strict": True, "checks": checks}
     assert _sent(github)[0][1]["required_status_checks"] == kept
+
+
+def test_a_check_of_the_policy_stays_tied_to_its_app(tmp_path, github):
+    # Arrange — "audit" is published, so the policy itself names it.
+    _protect_develop(github)
+    # Act
+    _run(tmp_path, github, "--branch", "develop", "--yes")
+    # Assert
+    tied = {"strict": False, "checks": [{"context": "audit", "app_id": 1}]}
+    assert _sent(github)[0][1]["required_status_checks"] == tied
 
 
 def test_review_rules_are_sent_along(tmp_path, github):

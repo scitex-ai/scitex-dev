@@ -20,7 +20,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   and `ecosystem clone` no longer makes the target folder.
 - `ecosystem update-branch-protection` sends nothing for a repository when the present settings
   cannot be read, and exits 1. Before, a failed question counted as "no checks", and the required
-  checks were wiped. An empty list never replaces required checks that are set. Review rules, push
+  checks were wiped. An empty list never replaces required checks that are set, and a check
+  that only one GitHub App may report stays tied to it. Review rules, push
   restrictions and switches the policy does not rule are kept instead of being removed; the
   minimal `--deletion-only` rule no longer weakens a stronger one. `unset-branch-protection` also
   exits 1 when it cannot read whether a branch exists.

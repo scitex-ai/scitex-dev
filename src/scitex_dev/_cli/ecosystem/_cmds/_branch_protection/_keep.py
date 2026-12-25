@@ -36,15 +36,30 @@ def _actors(found: dict) -> dict[str, list[str]]:
     return {kind: [a[key] for a in found.get(kind) or []] for kind, key in keys}
 
 
-def _required_checks(current: dict) -> Optional[dict]:
-    """The required checks set today, or ``None`` when there are none."""
+def _required_checks(wanted: Optional[dict], current: dict) -> Optional[dict]:
+    """The required checks to send, or ``None`` when there are none.
+
+    The names come from ``wanted``, or from ``current`` when it has none. A
+    check tied to one GitHub App today stays tied: by name alone, any app
+    could report it green. GitHub takes ``checks`` or ``contexts``, not both.
+    """
     found = current.get("required_status_checks") or {}
-    contexts = found.get("contexts") or [
-        check["context"] for check in found.get("checks") or []
-    ]
-    if not contexts:
-        return None
-    return {"strict": bool(found.get("strict")), "contexts": contexts}
+    apps = {c["context"]: c.get("app_id") for c in found.get("checks") or []}
+    names = (wanted or {}).get("contexts")
+    strict = bool((wanted if names else found).get("strict"))
+    names = names or found.get("contexts") or list(apps)
+    if not names:
+        return wanted
+    if all(apps.get(name) is None for name in names):
+        return {"strict": strict, "contexts": names}
+    checks: list[dict[str, Any]] = []
+    for name in names:
+        check: dict[str, Any] = {"context": name}
+        if name in apps:
+            # -1 says "any app"; without app_id GitHub would pick one.
+            check["app_id"] = -1 if apps[name] is None else apps[name]
+        checks.append(check)
+    return {"strict": strict, "checks": checks}
 
 
 def _reviews(current: dict) -> Optional[dict]:
@@ -63,14 +78,15 @@ def keep_current(body: dict, current: dict, *, keep_switches: bool) -> dict:
     """``body`` plus what ``current`` (the GET answer) has and it would remove.
 
     Required checks of ``body`` win when it names any; an empty or missing
-    list never replaces an existing one. With ``keep_switches`` also
+    list never replaces an existing one, and a check keeps the GitHub App it
+    is tied to. With ``keep_switches`` also
     ``enforce_admins`` and the linear history stay on: the minimal baseline
     must not weaken a stronger rule.
     """
     merged = dict(body)
-    if not (body.get("required_status_checks") or {}).get("contexts"):
-        kept = _required_checks(current)
-        merged["required_status_checks"] = kept or body["required_status_checks"]
+    merged["required_status_checks"] = _required_checks(
+        body["required_status_checks"], current
+    )
     merged["required_pull_request_reviews"] = _reviews(current)
     restrictions = current.get("restrictions")
     merged["restrictions"] = None if restrictions is None else _actors(restrictions)
