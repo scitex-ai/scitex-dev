@@ -10,6 +10,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The version warning told an up-to-date install that it is behind when another install of the same
+  user had been checked before, and went on after an upgrade until the next check. It now speaks only
+  about the install that runs, at the version that was checked.
+
 ## [0.76.0] - 2026-12-25
 
 ### Fixed

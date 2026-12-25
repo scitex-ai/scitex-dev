@@ -11,7 +11,10 @@ from __future__ import annotations
 
 import io
 import time
+from importlib.metadata import version
+from pathlib import Path
 
+import scitex_dev
 from scitex_dev.versioning._cache import write_cache
 from scitex_dev.versioning._config import VersioningConfig
 from scitex_dev.versioning._model import Currency, Finding, Report
@@ -205,6 +208,85 @@ def test_emit_once_is_silent_on_second_call(tmp_path, env):
     emit_once(CFG, stream=second)
     # Assert
     assert second.getvalue() == ""
+
+
+def _speak(tmp_path, env, *, check="install-currency", **data) -> str:
+    """What the warning says about one STALE finding with this evidence."""
+    finding = Finding(
+        check=check, state=Currency.STALE, summary="THE FINDING", data=data
+    )
+    cache = tmp_path / "f.json"
+    write_cache(CFG, Report(findings=(finding,), generated_at=time.time()), cache)
+    env(CFG.env_cache, str(cache))
+    env(CFG.env_quiet, None)
+    env(CFG.env_severity, None)
+    out = io.StringIO()
+    warn_if_stale(CFG, stream=out)
+    return out.getvalue()
+
+
+def test_a_finding_about_this_install_speaks(tmp_path, env):
+    # Arrange
+    origin = scitex_dev.__file__
+    # Act
+    said = _speak(tmp_path, env, origin=origin)
+    # Assert
+    assert "THE FINDING" in said
+
+
+def test_a_finding_about_another_install_is_silent(tmp_path, env):
+    # Arrange
+    other = tmp_path / "other-venv" / "scitex_dev" / "__init__.py"
+    # Act
+    said = _speak(tmp_path, env, origin=str(other))
+    # Assert
+    assert said == ""
+
+
+def test_this_install_reached_through_a_link_speaks(tmp_path, env):
+    # Arrange
+    link = tmp_path / "linked"
+    link.symlink_to(Path(scitex_dev.__file__).parent)
+    # Act
+    said = _speak(tmp_path, env, origin=str(link / "__init__.py"))
+    # Assert
+    assert "THE FINDING" in said
+
+
+def test_a_checkout_is_recognised_by_its_root(tmp_path, env):
+    # Arrange
+    root = Path(scitex_dev.__file__).parent.parent
+    # Act
+    said = _speak(tmp_path, env, origin=str(root), install_kind="editable")
+    # Assert
+    assert "THE FINDING" in said
+
+
+def test_an_answer_from_before_the_upgrade_is_silent(tmp_path, env):
+    # Arrange
+    data = {"install_kind": "wheel", "installed": "0.0.1"}
+    # Act
+    said = _speak(tmp_path, env, origin=scitex_dev.__file__, **data)
+    # Assert
+    assert said == ""
+
+
+def test_an_answer_about_the_present_version_speaks(tmp_path, env):
+    # Arrange
+    data = {"install_kind": "wheel", "installed": version("scitex-dev")}
+    # Act
+    said = _speak(tmp_path, env, origin=scitex_dev.__file__, **data)
+    # Assert
+    assert "THE FINDING" in said
+
+
+def test_a_finding_about_the_published_package_speaks_everywhere(tmp_path, env):
+    # Arrange
+    other = tmp_path / "other-venv" / "scitex_dev" / "__init__.py"
+    # Act
+    said = _speak(tmp_path, env, check="ghost-tag", origin=str(other))
+    # Assert
+    assert "THE FINDING" in said
 
 
 # EOF
