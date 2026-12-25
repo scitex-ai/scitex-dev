@@ -27,6 +27,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   `ecosystem up` delete everything below it. They now say that the block is damaged and leave the
   crontab as it is, also when there is a second BEGIN line. `ecosystem up` still goes on to the
   supervisor, as it does for every other crontab error.
+- A checkout whose git state could not be read (a busy machine, a damaged repository) was
+  reported as clean with nothing to push. `get_git_status`, the versions of other hosts and
+  the dashboard now say "not checked"; `list_versions` names the reason as an issue.
 
 ## [0.75.0] - 2026-12-25
 
