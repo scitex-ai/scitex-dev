@@ -20,6 +20,7 @@ from tests._child_env import with_loader_path
 
 _TOOLS = [
     *("bash", "basename", "cat", "cp", "dirname", "env", "git", "mkdir"),
+    *("mktemp", "rm"),
     *("readlink", "sh", "sleep", "timeout", "tr", "wc"),
 ]
 
@@ -115,10 +116,42 @@ class TestImportCheck:
         (other / "__init__.py").write_text("", encoding="utf-8")
         module = gate.repo / "src" / "gate_demo_pkg" / "__init__.py"
         module.write_text("raise RuntimeError('broken push')\n", encoding="utf-8")
+        _git(gate.repo, "commit", "-am", "broken")
         # Act
         proc = gate(PYTHONPATH=str(other.parent))
         # Assert
         assert "broken push" in proc.stderr, proc.stderr
+
+    def test_uncommitted_fix_does_not_hide_a_broken_commit(self, gate):
+        # Arrange
+        module = gate.repo / "src" / "gate_demo_pkg" / "__init__.py"
+        module.write_text("raise RuntimeError('broken push')\n", encoding="utf-8")
+        _git(gate.repo, "commit", "-am", "broken")
+        module.write_text("PUSHED = True\n", encoding="utf-8")
+        # Act
+        proc = gate()
+        # Assert
+        assert "broken push" in proc.stderr, proc.stderr
+
+    def test_module_that_was_not_committed_is_missed(self, gate):
+        # Arrange
+        package = gate.repo / "src" / "gate_demo_pkg"
+        (package / "__init__.py").write_text("from . import new\n", encoding="utf-8")
+        _git(gate.repo, "commit", "-am", "uses new")
+        (package / "new.py").write_text("", encoding="utf-8")
+        # Act
+        proc = gate()
+        # Assert
+        assert "IMPORT FAIL: gate_demo_pkg" in proc.stderr, proc.stderr
+
+    def test_uncommitted_mistake_does_not_stop_a_good_commit(self, gate):
+        # Arrange
+        module = gate.repo / "src" / "gate_demo_pkg" / "__init__.py"
+        module.write_text("raise RuntimeError('unfinished')\n", encoding="utf-8")
+        # Act
+        proc = gate()
+        # Assert
+        assert "import-smoke clean" in proc.stderr, proc.stderr
 
     def test_python_of_the_repository_is_preferred(self, gate, tmp_path):
         # Arrange
