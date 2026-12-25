@@ -19,7 +19,6 @@ engine calls before availability filtering; emission checks inspect returned
 issues. The detected dependency availability is never replaced.
 """
 
-from scitex_dev.linter._packages import detect
 from scitex_dev.linter._rules import ALL_RULES
 from scitex_dev.linter._rules import _session_figure as sf
 from scitex_dev.linter.checker import lint_source
@@ -132,16 +131,16 @@ def test_p010_suggestion_references_set_xyt_per_stx_fm010():
 # --------------------------------------------------------------------------- #
 
 
-def test_import_figrecipe_as_fr_inside_session_requests_p010(observe_lint):
+def test_import_figrecipe_as_fr_inside_session_requests_p010(observe_lint, is_emitted):
     # Arrange
     src = _session_module(imports="import figrecipe as fr\n")
     # Act
     requests, emitted = _p010_snapshot(src, observe_lint)
     # Assert
-    assert (len(requests), len(emitted)) == (1, 1 * int(detect()["scitex"]))
+    assert (len(requests), len(emitted)) == (1, 1 * is_emitted(requests[0]))
 
 
-def test_fr_subplots_call_inside_session_requests_p010(observe_lint):
+def test_fr_subplots_call_inside_session_requests_p010(observe_lint, is_emitted):
     # Arrange — import + a fr.subplots() call: two distinct fix sites.
     src = _session_module(
         imports="import figrecipe as fr\n",
@@ -150,10 +149,10 @@ def test_fr_subplots_call_inside_session_requests_p010(observe_lint):
     # Act
     requests, emitted = _p010_snapshot(src, observe_lint)
     # Assert
-    assert (len(requests), len(emitted)) == (2, 2 * int(detect()["scitex"]))
+    assert (len(requests), len(emitted)) == (2, 2 * is_emitted(requests[0]))
 
 
-def test_direct_figrecipe_subplots_call_inside_session_requests_p010(observe_lint):
+def test_direct_figrecipe_subplots_call_inside_session_requests_p010(observe_lint, is_emitted):
     # Arrange — unaliased `import figrecipe` then `figrecipe.subplots()`.
     src = _session_module(
         imports="import figrecipe\n",
@@ -162,19 +161,19 @@ def test_direct_figrecipe_subplots_call_inside_session_requests_p010(observe_lin
     # Act
     requests, emitted = _p010_snapshot(src, observe_lint)
     # Assert
-    assert (len(requests), len(emitted)) == (2, 2 * int(detect()["scitex"]))
+    assert (len(requests), len(emitted)) == (2, 2 * is_emitted(requests[0]))
 
 
-def test_from_figrecipe_import_inside_session_requests_p010(observe_lint):
+def test_from_figrecipe_import_inside_session_requests_p010(observe_lint, is_emitted):
     # Arrange
     src = _session_module(imports="from figrecipe import subplots\n")
     # Act
     requests, emitted = _p010_snapshot(src, observe_lint)
     # Assert
-    assert (len(requests), len(emitted)) == (1, 1 * int(detect()["scitex"]))
+    assert (len(requests), len(emitted)) == (1, 1 * is_emitted(requests[0]))
 
 
-def test_chained_figrecipe_call_inside_session_requests_p010(observe_lint):
+def test_chained_figrecipe_call_inside_session_requests_p010(observe_lint, is_emitted):
     # Arrange — `fr.figure()` is a figrecipe call; the chained `.savefig`
     # on the returned local is NOT (it does not resolve to figrecipe).
     src = _session_module(
@@ -184,17 +183,17 @@ def test_chained_figrecipe_call_inside_session_requests_p010(observe_lint):
     # Act
     requests, emitted = _p010_snapshot(src, observe_lint)
     # Assert
-    assert (len(requests), len(emitted)) == (2, 2 * int(detect()["scitex"]))
+    assert (len(requests), len(emitted)) == (2, 2 * is_emitted(requests[0]))
 
 
-def test_p010_message_points_at_injected_plt(observe_lint):
+def test_p010_message_points_at_injected_plt(observe_lint, is_emitted):
     # Arrange
     src = _session_module(imports="import figrecipe as fr\n")
     # Act
     requests, emitted = _p010_snapshot(src, observe_lint)
     # Assert
     assert (len(requests), "session-injected" in requests[0].message,
-            len(emitted)) == (1, True, int(detect()["scitex"]))
+            len(emitted)) == (1, True, is_emitted(requests[0]))
 
 
 # --------------------------------------------------------------------------- #
