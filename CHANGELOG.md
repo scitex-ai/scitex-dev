@@ -10,6 +10,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `scitex_dev.testing.isolation`: with `isolate_tests(globals())` in its `tests/conftest.py`, a package
+  keeps its tests on this machine and away from the keys of the person who runs them. Remote programs,
+  connections and name lookups are refused, and the test that tried fails and names the call. Nothing
+  changes for a package that does not make the call.
+
 ### Fixed
 
 - The tests of `rename-symbols` remove the file whose name is not UTF-8. A GitHub runner cannot delete

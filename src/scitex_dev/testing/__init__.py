@@ -12,6 +12,9 @@ Public re-exports:
 verdict other tooling needs to be able to ASK FOR, not a private detail of
 one assertion's wording.
 
+`scitex_dev.testing.isolation` is imported by its own name: it needs pytest and
+keeps the tests of a package on this machine once its conftest asks for it.
+
 Each ecosystem package drops a one-liner test that calls this helper
 so the package's local pytest run includes the same audit gates that
 CI used to run as a separate workflow. See the auto-generated
