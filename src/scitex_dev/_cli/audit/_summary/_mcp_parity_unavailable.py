@@ -70,7 +70,8 @@ def unchecked_tools(
 def format_unchecked_notice(package: str, tools: set[str]) -> str:
     """One visible line: what was not checked, and how to check it."""
     return (
-        f"  [unchecked] {package}: §6 could not check {len(tools)} MCP tool(s), "
+        f"INFO: audit [unchecked] {package}: §6 "
+        f"could not check {len(tools)} MCP tool(s), "
         "because the Python API of that name is None or does not load here, as "
         f"for a missing optional dependency: {sorted(tools)}. Install the extras of the "
         "package to check them"
