@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import sys
 
 import pytest
@@ -34,8 +35,13 @@ def _gate(root, extra=""):
 
 
 def test_backlog_alongside_one_masked_finding_passes(tmp_path):
+    # Arrange
+    root = tmp_path
+    # Act
+    run_gate = functools.partial(_gate, root)
+    # Assert
     with pytest.warns(UserWarning, match="1 violation"):
-        _gate(tmp_path)
+        run_gate()
 
 
 @pytest.mark.parametrize(
@@ -47,5 +53,10 @@ def test_backlog_alongside_one_masked_finding_passes(tmp_path):
     ],
 )
 def test_backlog_cannot_hide_a_failure(tmp_path, extra, report):
+    # Arrange
+    root = tmp_path
+    # Act
+    run_gate = functools.partial(_gate, root, extra)
+    # Assert
     with pytest.raises(AssertionError, match=report):
-        _gate(tmp_path, extra)
+        run_gate()
