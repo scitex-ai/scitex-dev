@@ -120,6 +120,48 @@ def test_a_remote_program_is_a_stand_in_that_notes_and_refuses(program, guarded)
     assert (child.out, child.reached) == (f"255 {program} nowhere.invalid", "")
 
 
+DATABASE_PROGRAMS = (
+    "psql pg_dump pg_restore pg_basebackup pg_isready createdb dropdb redis-cli "
+    "telnet socat ftp"
+).split()
+LIBPQ_NAMES = (
+    "PGHOST PGHOSTADDR PGPORT PGUSER PGDATABASE PGSERVICE PGSERVICEFILE "
+    "PGSYSCONFDIR PGPASSWORD PGPASSFILE"
+).split()
+
+
+@pytest.mark.parametrize("program", DATABASE_PROGRAMS)
+def test_a_database_or_relay_program_is_refused(program, guarded):
+    # Arrange
+    code = (
+        f"done = subprocess.run(['sh', '-c', '{program} nowhere.invalid'])\n"
+        "print(done.returncode, CALLS.read_text())"
+    )
+    # Act
+    child = guarded(code)
+    # Assert
+    assert child.out == f"255 {program} nowhere.invalid"
+
+
+@pytest.mark.parametrize("name", LIBPQ_NAMES)
+def test_a_libpq_setting_of_the_caller_is_gone(name, guarded):
+    # Arrange
+    code = f"print('{name}' in os.environ)"
+    # Act
+    child = guarded(code, **{name: "192.0.2.1"})
+    # Assert
+    assert child.out == "False"
+
+
+def test_a_libpq_setting_that_is_kept_stays(guarded):
+    # Arrange
+    code = "print(os.environ.get('PGHOST'))"
+    # Act
+    child = guarded(code, options="keep=['PGHOST']", PGHOST="192.0.2.1")
+    # Assert
+    assert child.out == "192.0.2.1"
+
+
 # Every way to start a listed program by its full path, or on a PATH of the test.
 _WAYS = {
     "popen": "subprocess.run, [REAL + '/ssh', 'x']",

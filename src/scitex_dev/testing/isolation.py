@@ -31,6 +31,8 @@ Known limits:
 - Only this interpreter is watched. A connection that a child interpreter or a program
   not listed opens is not seen. Neither is a listed program that a script file or a
   child starts by its full path.
+- A C library that opens its own connection (libpq, grpc) is not seen; only its
+  settings from the environment are taken away.
 - Shell commands are not parsed, only searched word by word. A path put together inside
   the shell, or a ``PATH`` set there, is not seen. A command that only names a listed
   program by its full path (``test -x /usr/bin/ssh``) is refused too.
@@ -82,7 +84,8 @@ __all__ = [
 #: apart, because it also copies on this machine.
 REMOTE_PROGRAMS = tuple(
     "ssh scp sftp autossh mosh curl wget gh nc ncat rclone docker podman kubectl "
-    "aws gcloud sbatch srun salloc squeue sacct sacctmgr scancel scontrol sinfo "
+    "aws gcloud psql pg_dump pg_restore pg_basebackup pg_isready createdb dropdb "
+    "redis-cli telnet socat ftp sbatch srun salloc squeue sacct sacctmgr scancel scontrol sinfo "
     "qsub qstat qdel qacct qrsh qalter".split()
 )
 
@@ -92,6 +95,9 @@ _KEY_LIKE = (
     r"|^(AWS|RCLONE|CLOUDSDK)_|^GIT_(SSH|CONFIG)|^RSYNC_RSH$|^PGPASSFILE$"
     r"|^(KUBECONFIG|NETRC|DOCKER_CONFIG|DOCKER_HOST|CONTAINER_HOST|GH_CONFIG_DIR)$"
     r"|^XDG_\w+_HOME$|^(BASH_ENV|ENV)$|^SCITEX_DIR$"
+    # libpq reads these itself and connects without Python seeing it.
+    r"|^PG(HOST|HOSTADDR|PORT|USER|DATABASE|SERVICE|SERVICEFILE|SYSCONFDIR"
+    r"|PASSWORD|PASSFILE)$"
 )
 
 _SYSTEM_DIRS = ("/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin")
