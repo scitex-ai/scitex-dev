@@ -358,7 +358,7 @@ def audit_project(
         # always-printed `_emit_deferred_reminder` precedent.
         for rule, cap in capability_skipped:
             click.echo(
-                f"  [capability] {distribution}: {rule} skipped "
+                f"INFO: audit [capability] {distribution}: {rule} skipped "
                 f"(declared capability: {cap})",
                 err=True,
             )

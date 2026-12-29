@@ -326,7 +326,10 @@ def _python_api_names(package: str) -> set[str]:
 
         # Visible, like the no-mcp notice: the comparison is incomplete here.
         for n, why in sorted(left_out.items()):
-            click.echo(f"  [left-out] {package}: §6 did not read {n} ({why})", err=True)
+            click.echo(
+                f"INFO: audit [left-out] {package}: §6 did not read {n} ({why})",
+                err=True,
+            )
     return out
 
 
@@ -358,7 +361,8 @@ def _check_api_parity(
         # swallow an info headline. The operator requires this skip to be
         # visible, not silent (directive 2026-06-22).
         click.echo(
-            f"  [capability] {package}: §6 skipped (declared capability: no-mcp)"
+            f"INFO: audit [capability] {package}: §6 skipped "
+            "(declared capability: no-mcp)"
             " — alias/no first-party MCP surface; parity does not apply to this"
             " package type",
             err=True,

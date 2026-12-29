@@ -156,7 +156,7 @@ def format_backlog_notice(
     """One visible line stating the remaining (recorded) §6 backlog."""
     backlog = len(set(missing) & baseline.missing)
     return (
-        f"  [ratchet] {package}: §6 parity backlog {backlog}/{n_apis} Python "
+        f"INFO: audit [ratchet] {package}: §6 parity backlog {backlog}/{n_apis} Python "
         f"APIs without an MCP tool, recorded in {MCP_PARITY_BASELINE_RELPATH} "
         "(may only shrink)"
     )
