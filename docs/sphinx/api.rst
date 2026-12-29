@@ -68,6 +68,9 @@ Testing helpers
    :members:
    :undoc-members:
 
+.. automodule:: scitex_dev.testing.isolation
+   :members: isolate_tests, REMOTE_PROGRAMS
+
 Linter
 ------
 

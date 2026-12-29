@@ -463,6 +463,10 @@ patch = ["subprocess"]
 source = ["scitex_dev"]
 concurrency = ["multiprocessing", "thread"]
 
+[tool.scitex_dev]
+# git's own variable; testing/isolation.py sets it to "file".
+env_allowlist = ["GIT_ALLOW_PROTOCOL"]
+
 [tool.scitex_dev.audit]
 # PS-168 — Per-package secret + env-var prefix in GitHub Actions workflows.
 # `GH_PERSONAL_ACCESS_TOKEN` is the ecosystem-wide cross-cutting PAT used
