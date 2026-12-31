@@ -301,31 +301,27 @@ def test_release_uses_only_fixed_github_hosted_machines():
     )
 
 
-@pytest.mark.parametrize("job", ["publish", "github-release"])
-@pytest.mark.parametrize("case", ["approved", "no-sums", "no-commit", "moved-tag", "changed-file", "extra-file"])
-def test_actual_release_guards_check_tag_and_all_inspected_bytes(tmp_path, job, case):
-    # Arrange
+APPROVED_FILE = b"owned artifact fixture"
+
+
+def run_release_guard(tmp_path, job, files, **changed):
+    """Run the workflow's own guard on an approved release with some values changed."""
     step = next(
         step for step in release_workflow()["jobs"][job]["steps"]
         if "sha256sum" in step.get("run", "") and "refs/tags/" in step["run"]
     )
     dist = tmp_path / "dist"
     dist.mkdir()
-    payload = b"owned artifact fixture"
-    (dist / "owned.whl").write_bytes(payload)
-    commit = "a" * 40
-    expected_sums = f"{hashlib.sha256(payload).hexdigest()}  owned.whl"
-    if case == "changed-file":
-        (dist / "owned.whl").write_bytes(b"replacement")
-    if case == "extra-file":
-        (dist / "extra.whl").write_bytes(payload)
+    for name, payload in files.items():
+        (dist / name).write_bytes(payload)
     environment = {
         "PATH": "/usr/bin:/bin",
-        "SUMS": "" if case == "no-sums" else expected_sums,
-        "COMMIT": "" if case == "no-commit" else commit,
-        "TAG_SHA": "b" * 40 if case == "moved-tag" else commit,
+        "SUMS": f"{hashlib.sha256(APPROVED_FILE).hexdigest()}  owned.whl",
+        "COMMIT": "a" * 40,
+        "TAG_SHA": "a" * 40,
         "TAG": "v0.62.3",
         "GITHUB_REPOSITORY": "scitex-ai/scitex-dev",
+        **changed,
     }
     # Replace GitHub network calls and release creation with owned fixtures.
     fixture = r"""gh() {
@@ -338,13 +334,39 @@ def test_actual_release_guards_check_tag_and_all_inspected_bytes(tmp_path, job, 
         esac
     }
     """
-    # Act
-    result = subprocess.run(
+    return subprocess.run(
         ["bash", "-c", fixture + step["run"]], cwd=tmp_path, env=environment,
         capture_output=True, text=True, timeout=10,
     )
+
+
+@pytest.mark.parametrize("job", ["publish", "github-release"])
+def test_actual_release_guard_accepts_the_inspected_files(tmp_path, job):
+    # Arrange
+    files = {"owned.whl": APPROVED_FILE}
+    # Act
+    result = run_release_guard(tmp_path, job, files)
     # Assert
-    assert (result.returncode == 0) is (case == "approved"), result.stderr
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("job", ["publish", "github-release"])
+@pytest.mark.parametrize(
+    "files,changed",
+    [
+        pytest.param({"owned.whl": APPROVED_FILE}, {"SUMS": ""}, id="no-sums"),
+        pytest.param({"owned.whl": APPROVED_FILE}, {"COMMIT": ""}, id="no-commit"),
+        pytest.param({"owned.whl": APPROVED_FILE}, {"TAG_SHA": "b" * 40}, id="moved-tag"),
+        pytest.param({"owned.whl": b"replacement"}, {}, id="changed-file"),
+        pytest.param({"owned.whl": APPROVED_FILE, "extra.whl": APPROVED_FILE}, {}, id="extra-file"),
+    ],
+)
+def test_actual_release_guard_refuses_any_other_release(tmp_path, job, files, changed):
+    # Arrange
+    # Act
+    result = run_release_guard(tmp_path, job, files, **changed)
+    # Assert
+    assert result.returncode != 0, result.stdout
 
 
 @pytest.mark.parametrize(

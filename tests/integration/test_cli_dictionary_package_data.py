@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 
@@ -109,3 +110,32 @@ def test_backend_ships_every_tracked_package_file_without_git_metadata(tmp_path)
     }
     # Assert
     assert len(expected) > 100 and expected - shipped == set()
+
+
+def test_source_distribution_carries_the_canonical_dictionary(tmp_path):
+    # Arrange
+    root = Path(__file__).resolve().parents[2]
+    # Act
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from setuptools import setup; setup()",
+            "egg_info",
+            "--egg-base",
+            str(tmp_path),
+            "sdist",
+            "--dist-dir",
+            str(tmp_path / "dist"),
+        ],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=True,
+    )
+    (archive,) = (tmp_path / "dist").glob("*.tar.gz")
+    with tarfile.open(archive) as opened:
+        names = {name.partition("/")[2] for name in opened.getnames()}
+    # Assert
+    assert ".scitex/dev/cli-audit-dict.yaml" in names
