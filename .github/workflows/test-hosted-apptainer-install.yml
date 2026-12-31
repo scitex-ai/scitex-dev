@@ -9,11 +9,8 @@ permissions:
 
 jobs:
   install:
-    runs-on: >-
-      ${{ fromJSON((vars.CI_CHECKS_RUNS_ON == '["ubuntu-latest"]'
-          || vars.CI_CHECKS_RUNS_ON == '["ubuntu-24.04"]')
-          && vars.CI_CHECKS_RUNS_ON || '["ubuntu-24.04"]') }}
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -24,3 +21,23 @@ jobs:
         run: |
           test "$RUNNER_KIND" = github-hosted
           bash .github/ci/install-hosted-apptainer.sh
+      - name: Build and execute a small SIF
+        run: |
+          set -euo pipefail
+          scratch=$(mktemp -d "$RUNNER_TEMP/scitex-dev-smoke-sif.XXXXXXXX")
+          mkdir "$scratch/build"
+          cat > "$scratch/smoke.def" <<'EOF'
+          Bootstrap: docker
+          From: alpine:3.22
+
+          %post
+              printf '%s\n' scitex-dev-sif-ok > /smoke-marker
+          EOF
+          image="$scratch/smoke.sif"
+          apptainer=$(command -v apptainer)
+          sudo env APPTAINER_TMPDIR="$scratch/build" "$apptainer" build \
+            --disable-cache "$image" "$scratch/smoke.def"
+          sudo chmod 0444 "$image"
+          marker=$("$apptainer" exec --cleanenv "$image" /bin/cat /smoke-marker)
+          test "$marker" = scitex-dev-sif-ok
+          printf '%s\n' "$marker"

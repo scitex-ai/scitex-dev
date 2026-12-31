@@ -2,21 +2,26 @@
 set -euo pipefail
 
 . /etc/os-release
-case "${ID:-}:${VERSION_CODENAME:-}" in
-  ubuntu:noble|ubuntu:resolute) ;;
-  *)
-    printf 'Unsupported OS for the Apptainer PPA: %s\n' "${PRETTY_NAME:-unknown}" >&2
-    exit 1
-    ;;
-esac
-version="1.6.1-1~$VERSION_CODENAME"
+if [[ "${ID:-}:${VERSION_ID:-}:$(dpkg --print-architecture)" != ubuntu:24.04:amd64 ]]; then
+  printf 'Apptainer installation requires Ubuntu 24.04 amd64\n' >&2
+  exit 1
+fi
+
+manifest=$(realpath "$(dirname "${BASH_SOURCE[0]}")/apptainer-1.6.1.sha256")
+release=https://github.com/apptainer/apptainer/releases/download/v1.6.1
+packages=(apptainer_1.6.1_amd64.deb apptainer-suid_1.6.1_amd64.deb)
+downloads=$(mktemp -d "$RUNNER_TEMP/scitex-dev-apptainer.XXXXXXXX")
+trap 'rm -rf -- "$downloads"' EXIT
+chmod 0755 "$downloads"
+cd "$downloads"
+
+for package in "${packages[@]}"; do
+  curl --fail --silent --show-error --location --retry 3 \
+    --output "$package" "$release/$package"
+done
+sha256sum --check --strict "$manifest"
 
 sudo apt-get -o Acquire::Retries=3 update
-if ! command -v add-apt-repository >/dev/null; then
-  sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends software-properties-common
-fi
-sudo add-apt-repository --yes --no-update ppa:apptainer/ppa
-sudo apt-get -o Acquire::Retries=3 update
-sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
-  "apptainer=$version" "apptainer-suid=$version"
+sudo apt-get -o Acquire::Retries=3 install -y \
+  "./${packages[0]}" "./${packages[1]}"
 apptainer version
