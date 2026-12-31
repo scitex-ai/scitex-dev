@@ -1,0 +1,26 @@
+name: Test hosted Apptainer installation
+
+on:
+  push:
+    branches: [test/hosted-apptainer-install]
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: >-
+      ${{ fromJSON((vars.CI_CHECKS_RUNS_ON == '["ubuntu-latest"]'
+          || vars.CI_CHECKS_RUNS_ON == '["ubuntu-24.04"]')
+          && vars.CI_CHECKS_RUNS_ON || '["ubuntu-24.04"]') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install the pinned Apptainer runtime
+        env:
+          RUNNER_KIND: ${{ runner.environment }}
+        run: |
+          test "$RUNNER_KIND" = github-hosted
+          bash .github/ci/install-hosted-apptainer.sh
