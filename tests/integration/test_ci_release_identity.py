@@ -351,7 +351,7 @@ def test_actual_release_guards_check_tag_and_all_inspected_bytes(tmp_path, job, 
     "case",
     ["approved", "external-head", "external-base", "different-merge", "retargeted", "no-cla"],
 )
-def test_proof_rejects_untrusted_pull_requests_and_checks(monkeypatch, case):
+def test_proof_rejects_untrusted_pull_requests_and_checks(tmp_path, case):
     # Arrange
     prove = release_workflow()["jobs"]["prove"]
     command = next(
@@ -360,8 +360,6 @@ def test_proof_rejects_untrusted_pull_requests_and_checks(monkeypatch, case):
     source = command.split("<<'P'\n", 1)[1].rsplit("\nP", 1)[0]
     repo = "scitex-ai/scitex-dev"
     commit, head, base, tree = ("a" * 40, "b" * 40, "c" * 40, "d" * 40)
-    monkeypatch.setenv("GITHUB_REPOSITORY", repo)
-    monkeypatch.setenv("COMMIT", commit)
     pull = {
         "number": 17,
         "merged_at": "2026-01-02T00:00:00Z",
@@ -394,25 +392,38 @@ def test_proof_rejects_untrusted_pull_requests_and_checks(monkeypatch, case):
         },
     }
 
-    def run_fixture(args, **_):
-        if tuple(args[:4]) == ("gh", "api", "--paginate", "--slurp"):
-            path = args[4].removeprefix(f"repos/{repo}/")
-            stdout = json.dumps([responses[path]])
-        else:
-            stdout = {
-                ("git", "rev-parse", f"{commit}^{{tree}}"): tree,
-                ("git", "rev-list", "--first-parent", f"{commit}^1"): base,
-                ("git", "merge-tree", "--write-tree", base, head): tree,
-            }[tuple(args)]
-        return subprocess.CompletedProcess(args, 0, stdout=stdout)
-
-    monkeypatch.setattr(subprocess, "run", run_fixture)
+    answers = {
+        json.dumps(["gh", "api", "--paginate", "--slurp", f"repos/{repo}/{path}"]): json.dumps([body])
+        for path, body in responses.items()
+    }
+    answers.update({
+        json.dumps(["git", "rev-parse", f"{commit}^{{tree}}"]): tree,
+        json.dumps(["git", "rev-list", "--first-parent", f"{commit}^1"]): base,
+        json.dumps(["git", "merge-tree", "--write-tree", base, head]): tree,
+    })
+    (tmp_path / "answers.json").write_text(json.dumps(answers))
+    # Recorded gh and git answers, served by real executables on PATH. An
+    # unrecorded question is an error, so the proof cannot ask anything else.
+    for tool in ("gh", "git"):
+        executable = tmp_path / tool
+        executable.write_text(
+            f"#!{sys.executable}\n"
+            "import json, pathlib, sys\n"
+            "here = pathlib.Path(__file__)\n"
+            "answers = json.loads((here.parent / 'answers.json').read_text())\n"
+            "print(answers[json.dumps([here.name, *sys.argv[1:]])])\n"
+        )
+        executable.chmod(0o755)
+    environment = {
+        "PATH": f"{tmp_path}:/usr/bin:/bin", "GITHUB_REPOSITORY": repo, "COMMIT": commit,
+    }
     # Act
-    try:
-        exec(compile(source, "release proof step", "exec"), {})
-    except SystemExit as failure:
-        verdict = str(failure.code)
-    else:
-        verdict = "accepted"
+    result = subprocess.run(
+        [sys.executable, "-c", source], cwd=tmp_path, env=environment,
+        capture_output=True, text=True, timeout=60,
+    )
     # Assert
-    assert (verdict == "accepted") is (case == "approved"), verdict
+    refused = result.returncode == 1 and "Traceback" not in result.stderr
+    assert (result.returncode == 0, refused) == (
+        case == "approved", case != "approved"
+    ), result.stderr

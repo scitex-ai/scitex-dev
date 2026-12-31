@@ -390,6 +390,13 @@ scitex_dev = [
     "_skills/**/*",
     "_hooks/*.sh",
     "ci/*.sh",  # Shared owned release-job lifecycle resource
+    # `ci runner ensure` and `fleet` stage launcher.sh from the installed copy.
+    "ci/runner/*.sh",
+    "ci/runner/containers/*.def",
+    "ci/runner/templates/*.hook",
+    "dashboard/static/*",
+    "_commands/**/*.md",
+    "store/*.md",
     "_release_tester/*.yaml",
     "_release_tester/unreleased/**/*",
     "_branding/*.yaml",

@@ -17,6 +17,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 - The linter reports Python files and notebook cells it cannot parse as
   `STX-U001`. It also checks Python notebook cells that use IPython commands.
 
+### Changed
+
+- The version is written in `pyproject.toml`; building from source no longer
+  needs Git tags or `setuptools-scm`.
+
 ### Fixed
 
 - `rename-symbols` checks for collisions before editing and preserves symlink

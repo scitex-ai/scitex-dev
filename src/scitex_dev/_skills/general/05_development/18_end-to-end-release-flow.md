@@ -19,8 +19,8 @@ instruction. Authorization and technical acceptance are separate requirements.
 
 Inspect the actual publication boundary. A local draft tag is reversible;
 a pushed tag is immutable and may trigger validation, publication, or both.
-Dev currently publishes through protected-main workflow dispatch after tag
-validation; see its [source-owned procedure](../../scitex-dev/18_full-update.md).
+Dev publishes when its version tag is pushed and proven; see its
+[source-owned procedure](../../scitex-dev/18_full-update.md).
 Do not infer PyPI behavior from a workflow filename or a tag existing.
 
 Before publication, establish:
