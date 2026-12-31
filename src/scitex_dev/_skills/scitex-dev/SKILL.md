@@ -41,7 +41,7 @@ interfaces:
 - [15_rename.md](15_rename.md) — bulk_rename, preview_rename, execute_rename
 - [16_docs-search.md](16_docs-search.md) — get_docs, build_docs, search_docs, search
 - [17_test-runner.md](17_test-runner.md) — TestConfig and local pytest selection
-- [18_full-update.md](18_full-update.md) — Source-owned release qualification and protected-main publication
+- [18_full-update.md](18_full-update.md) — Source-owned release qualification and tag-driven publication
 - [19_release-deploy.md](19_release-deploy.md) — Leaf-owned deployment and installed-interface verification
 
 ### Meta (20–29)

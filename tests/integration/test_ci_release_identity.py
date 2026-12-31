@@ -237,17 +237,44 @@ def test_incorrect_publisher_claims_refuse(field, value):
         identity.verify_oidc(token, "a" * 40)
 
 
-def test_native_publish_and_release_keep_full_guards_and_original_identity():
+def release_workflow():
+    return yaml.safe_load(
+        (ROOT / ".github/workflows/pypi-publish-and-github-release-on-tag.yml").read_text()
+    )
+
+
+def test_publish_and_release_require_the_full_inspection_chain():
     # Arrange
-    workflow = yaml.safe_load((ROOT / ".github/workflows/pypi-publish-and-github-release-on-tag.yml").read_text())
+    jobs = release_workflow()["jobs"]
     # Act
-    jobs = [workflow["jobs"][name] for name in ("publish", "release")]
+    publish, release = jobs["publish"], jobs["github-release"]
     # Assert
-    assert (all(job["if"] == "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'" for job in jobs)
-            and all(job["steps"][1]["run"].endswith('test "$NATIVE_AUTHORIZED" = true\n') for job in jobs)
-            and workflow["jobs"]["publish"]["environment"]["name"] == "pypi"
-            and workflow["jobs"]["publish"]["permissions"]["id-token"] == "write"
-            and jobs[0]["steps"][-1]["run"] == "bash .github/ci/exec-in-sif.sh publish-in-sif.sh 3.12")
+    assert (
+        set(publish["needs"]) == {"prove", "build", "inspect", "install"}
+        and set(release["needs"]) == {"prove", "build", "inspect", "publish"}
+        and publish["environment"]["name"] == "pypi"
+        and publish["permissions"]["id-token"] == "write"
+        and publish["steps"][-1]["uses"].startswith("pypa/gh-action-pypi-publish@")
+        and publish["steps"][-1]["with"]["packages-dir"] == "dist/"
+    )
+
+
+def test_project_version_matches_installed_version():
+    # Arrange
+    from importlib.metadata import version
+
+    import scitex_dev
+
+    try:
+        import tomllib
+    except ModuleNotFoundError:
+        import tomli as tomllib
+
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    # Act
+    versions = (version("scitex-dev"), scitex_dev.__version__)
+    # Assert
+    assert versions == (project["version"], project["version"])
 
 
 def test_uv_build_keeps_genuine_entrypoint_import_gate_and_no_pip_fallback():
@@ -262,40 +289,163 @@ def test_uv_build_keeps_genuine_entrypoint_import_gate_and_no_pip_fallback():
             and "--non-interactive --disable-progress-bar dist/*" in publish)
 
 
-def test_actual_immutable_admission_and_first_guard_resolve_known_native_labels():
+def test_release_uses_only_fixed_github_hosted_machines():
     # Arrange
-    from scitex_dev._cli.audit._project._runner_admission_destination import (
-        resolve_admission_destination,
+    jobs = release_workflow()["jobs"]
+    # Act
+    destinations = {name: job.get("runs-on") for name, job in jobs.items()}
+    # Assert
+    assert (
+        {"known-publisher", "prove", "publish", "github-release"} <= destinations.keys()
+        and set(destinations.values()) == {"ubuntu-24.04"}
     )
-    workflow = yaml.safe_load((ROOT / ".github/workflows/pypi-publish-and-github-release-on-tag.yml").read_text())
-    # Act
-    destinations = [resolve_admission_destination(workflow, workflow["jobs"][name])
-                    for name in ("publish", "release")]
-    # Assert
-    assert destinations == [["self-hosted", "Linux", "X64", "scitex-org-cpu", "scitex-compute-02"]] * 2
 
 
-@pytest.mark.parametrize("runner,authorized,reason,labels,accepted", [
-    ("self-hosted", "true", "confirmed-organization-members", "Organization", True),
-    ("github-hosted", "false", "unknown", "Organization", False),
-    ("self-hosted", "false", "confirmed-organization-members", "Organization", False),
-    ("self-hosted", "true", "unknown", "Organization", False),
-    ("self-hosted", "true", "confirmed-organization-members", "Other", False),
-    ("unknown", "true", "confirmed-organization-members", "Organization", False),
-])
-def test_actual_precheckout_release_guards_refuse_hosted_unknown_and_wrong_admission(
-    runner, authorized, reason, labels, accepted,
-):
+APPROVED_FILE = b"owned artifact fixture"
+
+
+def run_release_guard(tmp_path, job, files, **changed):
+    """Run the workflow's own guard on an approved release with some values changed."""
+    step = next(
+        step for step in release_workflow()["jobs"][job]["steps"]
+        if "sha256sum" in step.get("run", "") and "refs/tags/" in step["run"]
+    )
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    for name, payload in files.items():
+        (dist / name).write_bytes(payload)
+    environment = {
+        "PATH": "/usr/bin:/bin",
+        "SUMS": f"{hashlib.sha256(APPROVED_FILE).hexdigest()}  owned.whl",
+        "COMMIT": "a" * 40,
+        "TAG_SHA": "a" * 40,
+        "TAG": "v0.62.3",
+        "GITHUB_REPOSITORY": "scitex-ai/scitex-dev",
+        **changed,
+    }
+    # Replace GitHub network calls and release creation with owned fixtures.
+    fixture = r"""gh() {
+        case "$1 $2" in
+          'api repos/scitex-ai/scitex-dev/commits/refs/tags/v0.62.3')
+            printf '%s\n' "$TAG_SHA" ;;
+          'release create')
+            : ;;
+          *) return 2 ;;
+        esac
+    }
+    """
+    return subprocess.run(
+        ["bash", "-c", fixture + step["run"]], cwd=tmp_path, env=environment,
+        capture_output=True, text=True, timeout=10,
+    )
+
+
+@pytest.mark.parametrize("job", ["publish", "github-release"])
+def test_actual_release_guard_accepts_the_inspected_files(tmp_path, job):
     # Arrange
-    workflow = yaml.safe_load((ROOT / ".github/workflows/pypi-publish-and-github-release-on-tag.yml").read_text())
-    guard = "\n".join(step["run"] for step in workflow["jobs"]["publish"]["steps"][:2])
-    environment = {"PATH": "/usr/bin:/bin", "RUNNER_ENVIRONMENT": runner,
-                   "NATIVE_AUTHORIZED": authorized, "ADMISSION_REASON": reason,
-                   "ADMISSION_RUNS_ON": json.dumps({"group": labels, "labels": [
-                       "self-hosted", "Linux", "X64", "scitex-org-cpu", "scitex-compute-02"]},
-                       separators=(",", ":"))}
+    files = {"owned.whl": APPROVED_FILE}
     # Act
-    result = subprocess.run(["bash", "-c", guard], env=environment, capture_output=True,
-                            text=True, timeout=60, check=False)
+    result = run_release_guard(tmp_path, job, files)
     # Assert
-    assert (result.returncode == 0) is accepted
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("job", ["publish", "github-release"])
+@pytest.mark.parametrize(
+    "files,changed",
+    [
+        pytest.param({"owned.whl": APPROVED_FILE}, {"SUMS": ""}, id="no-sums"),
+        pytest.param({"owned.whl": APPROVED_FILE}, {"COMMIT": ""}, id="no-commit"),
+        pytest.param({"owned.whl": APPROVED_FILE}, {"TAG_SHA": "b" * 40}, id="moved-tag"),
+        pytest.param({"owned.whl": b"replacement"}, {}, id="changed-file"),
+        pytest.param({"owned.whl": APPROVED_FILE, "extra.whl": APPROVED_FILE}, {}, id="extra-file"),
+    ],
+)
+def test_actual_release_guard_refuses_any_other_release(tmp_path, job, files, changed):
+    # Arrange
+    # Act
+    result = run_release_guard(tmp_path, job, files, **changed)
+    # Assert
+    assert result.returncode != 0, result.stdout
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["approved", "external-head", "external-base", "different-merge", "retargeted", "no-cla"],
+)
+def test_proof_rejects_untrusted_pull_requests_and_checks(tmp_path, case):
+    # Arrange
+    prove = release_workflow()["jobs"]["prove"]
+    command = next(
+        step["run"] for step in prove["steps"] if "merge-tree" in step.get("run", "")
+    )
+    source = command.split("<<'P'\n", 1)[1].rsplit("\nP", 1)[0]
+    repo = "scitex-ai/scitex-dev"
+    commit, head, base, tree = ("a" * 40, "b" * 40, "c" * 40, "d" * 40)
+    pull = {
+        "number": 17,
+        "merged_at": "2026-01-02T00:00:00Z",
+        "merge_commit_sha": base if case == "different-merge" else commit,
+        "base": {"ref": "main", "repo": {"full_name": "other/project" if case == "external-base" else repo}},
+        "head": {"sha": head, "ref": "release", "repo": {"full_name": "other/project" if case == "external-head" else repo}},
+    }
+    cla_path = ".github/workflows/cla-required.yml"
+    runs = [
+        {"path": path, "head_repository": {"full_name": repo}, "head_branch": "release",
+         "event": event, "conclusion": "success", "id": number}
+        for path, event, number in [
+            (cla_path, "pull_request_target", 1), (".github/workflows/tests.yml", "pull_request", 2),
+        ]
+    ]
+    needed = [
+        "pytest-matrix-on-ubuntu-py3.11", "pytest-matrix-on-ubuntu-py3.12",
+        "pytest-matrix-on-ubuntu-py3.13", "import-smoke-on-ubuntu-py3-12", "audit", "sphinx",
+    ]
+    responses = {
+        f"commits/{commit}/pulls?per_page=100": [pull],
+        "pulls?state=all&per_page=100": [pull],
+        "issues/17/events?per_page=100": [{"event": "base_ref_changed"}] if case == "retargeted" else [],
+        f"actions/runs?head_sha={head}&per_page=100": {"workflow_runs": runs},
+        "actions/runs/1/jobs?filter=latest&per_page=100": {
+            "jobs": [{"name": "CLAssistant", "conclusion": "skipped" if case == "no-cla" else "success"}],
+        },
+        "actions/runs/2/jobs?filter=latest&per_page=100": {
+            "jobs": [{"name": name, "conclusion": "success"} for name in needed],
+        },
+    }
+
+    answers = {
+        json.dumps(["gh", "api", "--paginate", "--slurp", f"repos/{repo}/{path}"]): json.dumps([body])
+        for path, body in responses.items()
+    }
+    answers.update({
+        json.dumps(["git", "rev-parse", f"{commit}^{{tree}}"]): tree,
+        json.dumps(["git", "rev-list", "--first-parent", f"{commit}^1"]): base,
+        json.dumps(["git", "merge-tree", "--write-tree", base, head]): tree,
+    })
+    (tmp_path / "answers.json").write_text(json.dumps(answers))
+    # Recorded gh and git answers, served by real executables on PATH. An
+    # unrecorded question is an error, so the proof cannot ask anything else.
+    for tool in ("gh", "git"):
+        executable = tmp_path / tool
+        executable.write_text(
+            f"#!{sys.executable}\n"
+            "import json, pathlib, sys\n"
+            "here = pathlib.Path(__file__)\n"
+            "answers = json.loads((here.parent / 'answers.json').read_text())\n"
+            "print(answers[json.dumps([here.name, *sys.argv[1:]])])\n"
+        )
+        executable.chmod(0o755)
+    environment = {
+        "PATH": f"{tmp_path}:/usr/bin:/bin", "GITHUB_REPOSITORY": repo, "COMMIT": commit,
+    }
+    # Act
+    result = subprocess.run(
+        [sys.executable, "-c", source], cwd=tmp_path, env=environment,
+        capture_output=True, text=True, timeout=60,
+    )
+    # Assert
+    refused = result.returncode == 1 and "Traceback" not in result.stderr
+    assert (result.returncode == 0, refused) == (
+        case == "approved", case != "approved"
+    ), result.stderr

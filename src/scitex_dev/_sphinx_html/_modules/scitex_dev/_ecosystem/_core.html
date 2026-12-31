@@ -102,6 +102,8 @@
     <span class="s2">"get_all_packages"</span><span class="p">,</span>
     <span class="s2">"get_local_path"</span><span class="p">,</span>
     <span class="s2">"should_skip_audit"</span><span class="p">,</span>
+    <span class="s2">"successor_among"</span><span class="p">,</span>
+    <span class="s2">"without_retired"</span><span class="p">,</span>
     <span class="s2">"is_mcp_mountable"</span><span class="p">,</span>
     <span class="s2">"mountable_peers"</span><span class="p">,</span>
 <span class="p">]</span>
@@ -265,6 +267,26 @@
 <span class="w">    </span><span class="sd">"""Return the ordered list of packages the umbrella MCP should mount."""</span>
     <span class="k">return</span> <span class="p">[</span><span class="n">pkg</span> <span class="k">for</span> <span class="n">pkg</span> <span class="ow">in</span> <span class="n">ECOSYSTEM</span> <span class="k">if</span> <span class="n">is_mcp_mountable</span><span class="p">(</span><span class="n">pkg</span><span class="p">)]</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">successor_among</span><span class="p">(</span><span class="n">first</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">second</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The one of two packages that took over from the other, or None.</span>
+
+<span class="sd">    Reads ``superseded_by`` of the registry. None for two unrelated packages.</span>
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">old</span><span class="p">,</span> <span class="n">new</span> <span class="ow">in</span> <span class="p">((</span><span class="n">first</span><span class="p">,</span> <span class="n">second</span><span class="p">),</span> <span class="p">(</span><span class="n">second</span><span class="p">,</span> <span class="n">first</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="n">ECOSYSTEM</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">old</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"superseded_by"</span><span class="p">)</span> <span class="o">==</span> <span class="n">new</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">new</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">without_retired</span><span class="p">(</span><span class="n">packages</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``packages`` without those whose successor is among them too."""</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="n">name</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">packages</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">successor_among</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">other</span><span class="p">)</span> <span class="o">==</span> <span class="n">other</span> <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="n">packages</span> <span class="o">-</span> <span class="p">{</span><span class="n">name</span><span class="p">})</span>
+    <span class="p">}</span>
 
 
 <div class="viewcode-block" id="should_skip_audit">

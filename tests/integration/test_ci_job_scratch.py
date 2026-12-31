@@ -286,6 +286,27 @@ def _fixture_digest(call, digest):
     expression = environment.get("SCITEX_CI_SIF_SHA256")
     if expression == "${{ vars.SCITEX_CI_SIF_SHA256 }}":
         return digest
+    if expression == "${{ steps.inputs.outputs.sha256 }}":
+        filename, job, index = name.split("/")
+        if (filename, job) != ("hosted-dev-sif-matrix.yml", "test-dev"):
+            return ""
+        workflow = yaml.safe_load((ROOT / ".github/workflows" / filename).read_text())
+        producers = [
+            step
+            for step in workflow["jobs"][job]["steps"][: int(index)]
+            if step.get("id") == "inputs"
+        ]
+        if len(producers) != 1:
+            return ""
+        script = producers[0].get("run", "")
+        if (
+            """digest=$(sha256sum "$image" | cut -d ' ' -f 1)""" in script
+            and r'''printf 'sif=%s\nsha256=%s\napptainer=%s\n' "$image" "$digest"'''
+            in script
+            and '>> "$GITHUB_OUTPUT"' in script
+        ):
+            return digest
+        return ""
     if expression != "${{ fromJSON(needs.test-and-build.outputs.release_plan).image.sha256 }}":
         return ""
     if not name.startswith("pypi-publish-and-github-release-on-tag.yml/publish/"):

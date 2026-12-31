@@ -16,7 +16,7 @@ jobs:
       bundle_dir: src/scitex_dev/_sphinx_html
       # The checks of public repositories run on GitHub's own machines when the
       # organization variable says so (the operator, 25 December 2026).
-      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || '["ubuntu-24.04"]' }}
     if: "!contains(github.event.head_commit.message, 'docs(sphinx_html): refresh from CI build')"
     permissions:
       contents: write
@@ -27,7 +27,7 @@ jobs:
     name: sphinx
     needs: full-original-docs
     if: "always() && (!contains(github.event.head_commit.message, 'docs(sphinx_html): refresh from CI build'))"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions: {}
     steps:
       - name: Propagate the full original validation result

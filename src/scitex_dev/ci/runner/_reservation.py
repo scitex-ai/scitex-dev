@@ -64,7 +64,7 @@ def _default_hpc_runner_factory(cli: str) -> HpcRunner:
 
     ``cli`` is ``reservation.cli`` from config (default ``scitex-hpc``); the
     operator points it at an absolute path when the binary is not on the
-    non-interactive ``PATH`` (e.g. ``/home/<user>/.venv/bin/scitex-hpc``).
+    non-interactive ``PATH`` (e.g. ``~/.venv/bin/scitex-hpc``).
     """
 
     def _run(args: list[str]) -> "subprocess.CompletedProcess[str]":

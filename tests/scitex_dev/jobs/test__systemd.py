@@ -326,20 +326,20 @@ def test_service_unit_long_running_execstart_uses_venv_bin(tmp_path):
 
 def test_service_unit_long_running_emits_working_directory_when_venv_set():
     # Arrange
-    job = _service_job(venv="/home/ywatanabe/proj/scitex-todo/.venv")
+    job = _service_job(venv="/example/projects/scitex-todo/.venv")
     # Act
     text = sd.build_service_unit(job)
     # Assert — cwd is the venv's parent, the package root.
-    assert "WorkingDirectory=/home/ywatanabe/proj/scitex-todo" in text
+    assert "WorkingDirectory=/example/projects/scitex-todo" in text
 
 
 def test_service_unit_long_running_emits_virtual_env_when_venv_set():
     # Arrange
-    job = _service_job(venv="/home/ywatanabe/proj/scitex-todo/.venv")
+    job = _service_job(venv="/example/projects/scitex-todo/.venv")
     # Act
     text = sd.build_service_unit(job)
     # Assert
-    assert "Environment=VIRTUAL_ENV=/home/ywatanabe/proj/scitex-todo/.venv" in text
+    assert "Environment=VIRTUAL_ENV=/example/projects/scitex-todo/.venv" in text
 
 
 def test_service_unit_long_running_omits_working_directory_without_venv():
@@ -397,12 +397,12 @@ def test_oneshot_unit_emits_working_directory_when_venv_set():
         description="rotate tokens",
         kind="timer",
         on_unit_active_sec="4h",
-        venv="/home/ywatanabe/proj/sac/.venv",
+        venv="/example/projects/sac/.venv",
     )
     # Act
     text = sd.build_service_unit(job)
     # Assert
-    assert "WorkingDirectory=/home/ywatanabe/proj/sac" in text
+    assert "WorkingDirectory=/example/projects/sac" in text
 
 
 def test_oneshot_unit_omits_working_directory_without_venv():

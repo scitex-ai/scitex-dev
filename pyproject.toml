@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68.0", "setuptools-scm>=8.0"]
+requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "scitex-dev"
-dynamic = ["version"]
+version = "0.77.0"
 description = "Shared developer utilities for the SciTeX ecosystem"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -33,7 +33,6 @@ keywords = ["scitex", "developer-tools", "documentation", "llm-friendly", "mcp"]
 #   fastmcp        — the MCP server surface (was [mcp])
 #   newb           — `scitex-dev skills self-explain` (was [skills])
 #   scitex-ssh     — the scholar-library-sync cron job's `scitex-ssh sync`
-#   scitex-scholar — that job's `library dedupe` / `library db build`
 #                    (both were [sync]; CLI-invoked at cron runtime, so a
 #                    missing script failed in a job log nobody was reading)
 #   Pillow         — `_icons.generate_png` / `icons generate` PNG output
@@ -53,7 +52,6 @@ dependencies = [
     "fastmcp>=2.0.0",
     "newb>=0.3.0",
     "scitex-ssh>=1.1.0",
-    "scitex-scholar>=1.4.3",
     "Pillow>=9.2.0",
     "tomlkit>=0.12.0",
     "textual>=0.50.0",
@@ -109,7 +107,6 @@ dependencies = [
 dev = [
     # Exercise the actual declared backend in offline package-data controls.
     "setuptools>=68.0",
-    "setuptools-scm>=8.0",
     "pytest>=7.0.0",
     "pytest-cov>=7.0.0",
     "coverage[toml]>=7.13.0",
@@ -143,9 +140,7 @@ dev = [
     # The access tests validate the scitex-access/1 record against its JSON
     # schema. Arrives transitively via fastmcp, declared so a clean venv agrees.
     "jsonschema>=4.0",
-    # NOTE: do NOT add `scitex-dev>=X.Y` here — it creates an unresolvable
-    # circular dependency in CI (the local editable install resolves to
-    # `0.1.dev1+g<sha>` via setuptools-scm, which fails `>=0.11.5`). The
+    # Keep scitex-dev out of its own dependencies. The
     # `scitex-dev` console script is provided by the package itself once
     # `pip install -e .[dev]` runs, so PS-150's `shutil.which` check still
     # works. If the meta-audit test must hard-fail (not skip) when the CLI
@@ -164,10 +159,8 @@ dev = [
     # scitex-cards is deliberately absent from BOTH this extra and `[all]`,
     # and the reason is a cycle rather than a preference: published
     # scitex-cards requires `scitex-dev>=0.59.0`, so declaring it here would
-    # make this project require a package that requires it right back. That
-    # holds only while both versions are truthful, and fails outright in
-    # scitex-dev's own CI, where setuptools-scm cannot see the tags and the
-    # build reports `0.1.dev1`. Every scitex-dev import of `scitex_cards` is
+    # make this project require a package that requires it right back.
+    # Every scitex-dev import of `scitex_cards` is
     # guarded, so PS-233 requires no declaration at all; the capability
     # degrades to absent, which is the documented plugin contract. Install
     # `scitex-cards` explicitly to turn it on.
@@ -382,20 +375,6 @@ Homepage = "https://github.com/scitex-ai/scitex-dev"
 Repository = "https://github.com/scitex-ai/scitex-dev"
 Documentation = "https://scitex-dev.readthedocs.io/"
 
-[tool.setuptools_scm]
-# Derive version from latest vX.Y.Z release tag (vX.Y.Z → X.Y.Z).
-# Follow the source-owned release procedure; push only the accepted version's tag.
-# Procedure: src/scitex_dev/_skills/scitex-dev/18_full-update.md.
-# tag_regex restricts versioning to v* release tags so fleet archive/* retention
-# tags (slashed paths/dates, e.g. archive/three-days-rule/...), which are
-# reachable from HEAD and unparseable by the default regex, are ignored instead
-# of breaking editable installs (ValueError: Can't parse version from tag).
-tag_regex = '^v(?P<version>\d+\.\d+\.\d+.*)$'
-# Make `git describe` itself ignore non-release tags (fleet archive/* retention
-# tags are nearer than the last v* tag on feature lines, so describe would
-# otherwise hand setuptools-scm the archive tag to parse).
-git_describe_command = 'git describe --dirty --tags --long --match "v*"'
-
 [tool.setuptools.cmdclass]
 build_py = "scitex_dev._release._build_cli_data._BuildCliData"
 
@@ -411,6 +390,13 @@ scitex_dev = [
     "_skills/**/*",
     "_hooks/*.sh",
     "ci/*.sh",  # Shared owned release-job lifecycle resource
+    # `ci runner ensure` and `fleet` stage launcher.sh from the installed copy.
+    "ci/runner/*.sh",
+    "ci/runner/containers/*.def",
+    "ci/runner/templates/*.hook",
+    "dashboard/static/*",
+    "_commands/**/*.md",
+    "store/*.md",
     "_release_tester/*.yaml",
     "_release_tester/unreleased/**/*",
     "_branding/*.yaml",

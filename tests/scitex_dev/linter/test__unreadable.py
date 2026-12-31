@@ -101,3 +101,27 @@ def test_the_lines_keep_their_numbers():
     python = as_python(cell)
     # Assert
     assert python == "if x:\n    pass\ny = None\n"
+
+
+@pytest.mark.parametrize("notebook", [[], {}, {"cells": "not a list"}])
+def test_a_notebook_without_a_cell_list_is_reported(tmp_path, notebook):
+    # Arrange
+    path = tmp_path / "book.ipynb"
+    path.write_text(json.dumps(notebook))
+    # Act
+    ids = _ids(path)
+    # Assert
+    assert ids == ["STX-U001"]
+
+
+@pytest.mark.parametrize("cell", [None, {"cell_type": "code", "source": [42]}])
+def test_a_malformed_cell_does_not_stop_later_checks(tmp_path, cell):
+    # Arrange
+    path = tmp_path / "book.ipynb"
+    path.write_text(
+        json.dumps({"cells": [cell, {"cell_type": "code", "source": "import pickle"}]})
+    )
+    # Act
+    ids = _ids(path)
+    # Assert
+    assert ids == ["STX-U001", "STX-I003"]

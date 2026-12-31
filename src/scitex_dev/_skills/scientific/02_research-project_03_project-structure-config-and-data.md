@@ -63,7 +63,7 @@ Rules:
 
 - **Single source of truth** — every other location in the codebase (scripts, manuscripts, sbatch wrappers, sac yamls) reads from `CONFIG.PATH.<KEY>`, never hardcodes the same string.
 - **f-string syntax in YAML** — values starting with `f"` are evaluated as Python f-strings against the local variables in scope. `@stx.session` (or its scitex-io / scitex-dev shim) handles the resolution.
-- **No hardcoded absolute paths** — `/home/<user>/...` and `/data/...` literals are forbidden in scripts (lint rule RP203). Use `CONFIG.PATH.<KEY>` instead.
+- **No hardcoded absolute paths** — literal paths under a user's home directory or `/data` are forbidden in scripts (lint rule RP203). Use `CONFIG.PATH.<KEY>` instead.
 - **Read alongside `stx.io.save(..., symlink_to=CONFIG.PATH.RESULTS.CLEW_DEMO)`** — outputs become discoverable from `./data/` without changing where `@stx.session` writes (next to script).
 
 ### Cross-stage I/O with `symlink_to`

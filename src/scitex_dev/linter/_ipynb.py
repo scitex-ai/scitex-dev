@@ -61,18 +61,27 @@ def lint_ipynb(path: Path, config=None) -> list:
     from .checker import lint_source
 
     try:
-        cells = json.loads(path.read_text(encoding="utf-8")).get("cells", []) or []
-    except OSError:
-        return []
-    except (ValueError, AttributeError) as exc:
-        return [not_checked(f"not a notebook: {exc}")]
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [not_checked(f"cannot read notebook: {exc}")]
+
+    cells = notebook.get("cells") if isinstance(notebook, dict) else None
+    if not isinstance(cells, list):
+        return [not_checked("not a notebook: expected a list of cells")]
 
     issues: list = []
     for i, cell in enumerate(cells):
+        if not isinstance(cell, dict):
+            issues.append(not_checked(f"cell {i}: expected an object"))
+            continue
         if cell.get("cell_type") != "code":
             continue
-        src_val = cell.get("source", "")
-        source = "".join(src_val) if isinstance(src_val, list) else src_val
+        source = cell.get("source")
+        if isinstance(source, list) and all(isinstance(line, str) for line in source):
+            source = "".join(source)
+        if not isinstance(source, str):
+            issues.append(not_checked(f"cell {i}: expected source text"))
+            continue
         if not source.strip():
             continue
         # Only a cell that is not plain Python is rewritten: a string may hold

@@ -61,12 +61,12 @@ def _editable(
     return StaticSources(
         install_kind="editable",
         metadata_version=metadata,
-        module_origin="/home/ywatanabe/proj/scitex-dev/src/scitex_dev/__init__.py",
-        executable="/home/ywatanabe/proj/scitex-dev/.venv/bin/python",
+        module_origin="/example/projects/scitex-dev/src/scitex_dev/__init__.py",
+        executable="/example/projects/scitex-dev/.venv/bin/python",
         pypi_latest=latest,
         editable_ahead_behind=ahead_behind,
         editable_behind_upstream=behind_upstream,
-        editable_repo="/home/ywatanabe/proj/scitex-dev",
+        editable_repo="/example/projects/scitex-dev",
     )
 
 
@@ -135,7 +135,7 @@ def test_editable_behind_remedy_is_git_pull(env):
         sources=_editable(ahead_behind=(0, 4), behind_upstream=4),
     )
     # Assert
-    assert "git -C /home/ywatanabe/proj/scitex-dev pull --ff-only" in out.getvalue()
+    assert "git -C /example/projects/scitex-dev pull --ff-only" in out.getvalue()
 
 
 def test_editable_behind_never_suggests_pip_install_u(env):

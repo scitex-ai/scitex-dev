@@ -3,8 +3,6 @@
 # Time-stamp: "2024-11-20 10:27:28 (ywatanabe)"
 # File: ./scitex_repo/src/scitex/dev/_analyze_code_flow.py
 
-THIS_FILE = "/home/ywatanabe/proj/scitex_repo/src/scitex/dev/_analyze_code_flow.py"
-
 import ast
 
 import matplotlib.pyplot as plt

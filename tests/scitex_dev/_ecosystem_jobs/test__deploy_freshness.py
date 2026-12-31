@@ -109,7 +109,7 @@ def _job_service(name="scitex-todo.dashboard", command="scitex-todo board --port
 # --------------------------------------------------------------------- #
 
 
-def _editable_direct_url(srcdir: str = "/home/op/proj/scitex-todo"):
+def _editable_direct_url(srcdir: str = "/example/projects/scitex-todo"):
     """direct_url_lookup fake: PEP 610 EDITABLE install rooted at srcdir."""
     import json
 
@@ -513,17 +513,17 @@ def test_check_one_service_apply_returns_error_when_systemctl_fails():
 
 def test_editable_source_dir_returns_path_when_editable():
     # Arrange
-    text = '{"url": "file:///home/op/proj/scitex-todo", "dir_info": {"editable": true}}'
+    text = '{"url": "file:///example/projects/scitex-todo", "dir_info": {"editable": true}}'
     # Act
     srcdir = df._editable_source_dir(text)
     # Assert
-    assert srcdir == "/home/op/proj/scitex-todo"
+    assert srcdir == "/example/projects/scitex-todo"
 
 
 def test_editable_source_dir_returns_none_when_not_editable():
     # Arrange
     text = (
-        '{"url": "file:///home/op/proj/scitex-todo", "dir_info": {"editable": false}}'
+        '{"url": "file:///example/projects/scitex-todo", "dir_info": {"editable": false}}'
     )
     # Act
     srcdir = df._editable_source_dir(text)

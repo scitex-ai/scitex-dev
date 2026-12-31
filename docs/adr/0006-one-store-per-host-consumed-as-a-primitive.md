@@ -316,7 +316,7 @@ reads `/proc/self/mountinfo`, and **raises** when PGDATA lands on a
 filesystem that does not survive a rebuild (`overlay`, `overlayfs`,
 `fuse-overlayfs`, `tmpfs`). Measured on scitex-compute-04:
 
-    /home/ywatanabe   ext4                  <- host bind, survives
+    /example/home   ext4                  <- host bind, survives
     /                 fuse.fuse-overlayfs   <- container-local, does not
 
 **It raises rather than warns.** A warning is what the four days of

@@ -128,7 +128,7 @@ there.
    maintenance-window change with content preserved first, not an in-place
    toggle, and of everything in this ADR it is the one that must not be done
    casually.
-4. **One canonical layout:** `/scratch/ywatanabe/ci/<runner-name>/<runtime-dir>`,
+4. **One canonical layout:** `/example/scratch/ci/<runner-name>/<runtime-dir>`,
    fleet-wide. A second layout for the same job is how a runner ends up bound to
    an empty directory while another directory holds its content.
 5. **Persistence is per-bind, in `/etc/fstab`, with `nofail`, and fstab has
@@ -141,7 +141,7 @@ there.
 ### Mechanism: a symlink first, a bind only when forced
 
 The default mechanism is a **symlink** at the original path, pointing into the
-scratch user space (`/scratch/ywatanabe/<thing>`). It keeps the path unchanged
+scratch user space (`/example/scratch/<thing>`). It keeps the path unchanged
 without the properties that made binds dangerous here:
 
 | | symlink | bind mount |
@@ -207,8 +207,8 @@ filesystem afterwards and finding the same content in two places.
   pattern is aged at about a day — rather than waited out.
 - The pre-existing exceptions are not evidence against the rule: compute-04
   already carries `actions-runner-org` and the docker runners under
-  `/scratch/ywatanabe/ci/`, and compute-01 and compute-04 carry
-  `/scratch/ywatanabe/actions-runners/`. Those hosts got it right; this ADR makes
+  `/example/scratch/ci/`, and compute-01 and compute-04 carry
+  `/example/scratch/actions-runners/`. Those hosts got it right; this ADR makes
   the rule explicit so the rest are not each re-decided.
 
 ## Notes

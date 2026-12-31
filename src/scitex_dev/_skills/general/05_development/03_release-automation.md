@@ -114,9 +114,9 @@ through the existing project-audit dispatcher and rule registry.
 2. Use an owned worktree to integrate accepted source. Review all checks at the
    exact PR head, including consent and security outcomes; required checks alone
    are insufficient. Merge normally with a reviewed-head guard, without auto-merge.
-3. Follow the leaf's actual workflow. Dev uses setuptools-scm, tag-driven native
-   release validation and a separate protected-main publication dispatch; see
-   its [source-owned procedure](../../scitex-dev/18_full-update.md).
+3. Follow the leaf's actual workflow. Dev states its version in
+   `pyproject.toml`, and pushing its tag validates and publishes; see its
+   [source-owned procedure](../../scitex-dev/18_full-update.md).
 4. Verify whole wheel/sdist identities, dependency-compatible installation and
    documented interfaces. Treat generated docs, source skills, exported skills
    and served pages as separate artifacts.

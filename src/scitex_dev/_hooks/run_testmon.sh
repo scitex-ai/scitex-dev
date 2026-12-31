@@ -30,7 +30,7 @@
 # CACHE ROOT
 # ----------
 # ``SCITEX_TESTMON_CACHE_ROOT`` is injected by the sac container
-# (=/home/agent/.cache/scitex-testmon). The ``$HOME/.cache/...`` default
+# (under the agent account's cache directory). The ``$HOME/.cache/...`` default
 # covers local / non-container dev.
 #
 # WIRING

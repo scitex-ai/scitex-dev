@@ -50,14 +50,14 @@ class TestFullCentralProfileCallers(unittest.TestCase):
         expected = []
         for central, _, _, _, _ in SPECS:
             options = {'dev_original_commands': True,
-                       'runs_on': "${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '[\"ubuntu-latest\"]' }}"}
+                       'runs_on': "${{ vars.CI_CHECKS_RUNS_ON || '[\"ubuntu-24.04\"]' }}"}
             revision = 'main'
             if central == 'rtd-sphinx-build.yml':
                 revision = DOCS_REVISION
                 options['bundle_dir'] = 'src/scitex_dev/_sphinx_html'
             expected.append((True, 'scitex-ai/.github/.github/workflows/'
                              + central + '@' + revision, options,
-                             True, True, 'ubuntu-latest'))
+                             True, True, 'ubuntu-24.04'))
         self.assertEqual(observed, expected)
 
     def test_original_required_names_depend_on_the_full_reusable_result(self):

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+
 import pytest
 
 from scitex_dev._cli.cron import _job_commands, _jobs
@@ -618,6 +620,21 @@ def test_scholar_library_sync_command_pushes_library_to_spartan():
         "scitex-ssh sync $HOME/.scitex/scholar/library/ "
         "spartan:.scitex/scholar/library/" in body
     )
+
+
+def test_scholar_library_sync_explains_missing_scholar(tmp_path):
+    # Arrange
+    body = shell_body("scholar-library-sync")
+    # Act
+    result = subprocess.run(
+        ["/bin/bash", "-c", body],
+        env={"PATH": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    # Assert
+    assert result.returncode == 127 and "Install scitex-scholar" in result.stderr
 
 
 def test_scholar_library_sync_command_never_passes_delete():
