@@ -93,16 +93,27 @@ class BrokenProvider:
 def test_installed_metadata_has_one_logging_owner():
     # Arrange
     # Act
-    owned = [
-        (ep.name, dist.metadata["Name"])
+    # The SIF has baked and overlay installations. Each can advertise the
+    # same owner, but neither can advertise a different or duplicate owner.
+    declarations = [
+        [
+            (ep.name, dist.metadata["Name"])
+            for ep in dist.entry_points
+            if ep.group == GROUP and ep.value == LOGGING.value
+        ]
         for dist in distributions()
-        for ep in dist.entry_points
-        if ep.group == GROUP and ep.value == LOGGING.value
+    ]
+    active = [
+        (ep.name, ep.dist.metadata["Name"])
+        for ep in _plugin_loader._iter_entry_points(GROUP)
+        if ep.value == LOGGING.value
     ]
     # Assert
-    assert owned == [
-        ("scitex-logging", "scitex-logging")
-    ]
+    expected = [("scitex-logging", "scitex-logging")]
+    assert (active, {tuple(points) for points in declarations if points}) == (
+        expected,
+        {tuple(expected)},
+    )
 
 
 def test_payload_preserves_existing_keys():
