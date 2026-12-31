@@ -1,19 +1,7 @@
 # -*- coding: utf-8 -*-
 """`audit.enforce-logging` — PS-220's per-package severity declaration.
 
-PS-220 (no bare `print` in package source) is a STAGED rollout, not a
-flag-day. Operator directive 2026-07-23 (Telegram 1691/1692)::
-
-    「print に関しては順次やっていきましょうか。
-      とりあえず warning で、移行できたものから red で」
-    「red というか、エラー判定ってことですね」
-
-i.e. the rule defaults to **warning** for every package, and each package
-opts IN to **error** as it finishes migrating its prints to scitex-logging.
-The measured blast radius is why: promoting to error ecosystem-wide would
-newly fail 44 repos on 1856 findings (`GITIGNORED/ps220-blast-radius-
-20260722.md`), so enforcement has to arrive per-package, on the schedule of
-whoever does the migrating.
+Projects opt into enforcement as they finish migrating their logging.
 
 The declaration lives in `.scitex/dev/config.yaml`::
 

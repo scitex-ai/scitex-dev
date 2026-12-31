@@ -4,24 +4,7 @@
 #
 # PRE-TOOL-USE HOOK — refuse a merge without a machine verdict.
 #
-# The operator asked for this as a HOOK rather than a prompt, in these words
-# (Telegram, 2026-08-09):
-#
-#     「なんでプログラムにできることをエージェントにお願いしてんの?
-#       プロンプトとか弱いよ? hook とかで強制でしょ?」
-#
-# WHY IT SHIPS FROM THE PACKAGE RATHER THAN BEING COPIED INTO A HOOKS DIR.
-# The first version of this file lived as an UNTRACKED file in one container's
-# dotfiles checkout. On 2026-08-16 it was found GONE — no git object, no diff,
-# no reflog, nothing to recover. Measured the same hour: `scitex-dev ci verify`,
-# the checker this hook calls, was still alive and unchanged, because it ships
-# inside the distribution. The half that was installed survived a container
-# rebuild; the half that was copied did not, and its absence was SILENT — seven
-# pull requests merged that night without the gate firing, and nothing said so.
-# A missing gate does not error. That is the whole reason this file is here.
-#
-# It also removes the version-skew hazard: hook and checker are now released
-# together, so they cannot disagree about the exit-code vocabulary below.
+# The bundled checker and hook use the same exit codes.
 
 set -uo pipefail
 
