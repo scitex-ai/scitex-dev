@@ -56,7 +56,7 @@ absence conclusion is licensed.
 - Three patterns that *could not* have matched what was there: `grep -i sac`
   over a crontab whose entry invokes `bin/auth-heal.py`; `refs/tags/[0-9]+\.`
   over 160 `v`-prefixed tags; a `~`-relative operator path inside a container
-  where `~` is `/home/agent` (107 entries read as zero).
+  where `~` is the agent account's home directory (107 entries read as zero).
 - `grep … | head -30` truncated a search into apparent absence. Twice in one
   hour: 8 real audit ERRORs sat below a 47-warning block, below the cut.
 - `2>/dev/null` twice turned a broken probe into an empty one: `fd …` with the

@@ -68,9 +68,9 @@ _FINDING_RE = re.compile(
 #   ERRO: scitex-io: CLI conventions: not-auditable: unknown
 #       ^ no bracketed rule tag at all (the module docstring above
 #         advertises this shape; the regex has never matched it)
-#   ERRO: scitex-io (/home/.../scitex-io): project-structure: 31 error(s)
+#   ERRO: scitex-io (~/scitex-io): project-structure: 31 error(s)
 #       ^ subject carries a parenthesised path, so ``<dist>:`` fails
-#   ERRO:   [E] [PS-221 §3 ...] /home/.../pyproject.toml: requirement ...
+#   ERRO:   [E] [PS-221 §3 ...] ~/pyproject.toml: requirement ...
 #       ^ TWO bracket groups, and the subject after them is a PATH
 #
 # The fix is deliberately NOT a hairier regex — a hairier regex is how
@@ -98,7 +98,7 @@ UNPARSED_RULE = "UNPARSED"
 # Rule code for a per-auditor ROLL-UP TALLY — a line that COUNTS findings
 # instead of being one:
 #
-#   ERRO: scitex-todo (/home/.../scitex-cards): project-structure:
+#   ERRO: scitex-todo (~/scitex-cards): project-structure:
 #         14 error(s), 56 warning(s), 4 info
 #
 # The parenthesised subject defeats `<dist>:` above, so before this the

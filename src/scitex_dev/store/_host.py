@@ -143,7 +143,7 @@ def _fstype_from_mountinfo(table: str, probe: Path) -> "str | None":
             probe.relative_to(mount_point)
         except ValueError:
             continue
-        # Longest matching mount point wins: /home/x beats / for /home/x/y.
+        # Longest matching mount point wins: /example/x beats / for /example/x/y.
         if len(mount_point) > best_len:
             best_len, best_type = len(mount_point), fstype
     return best_type
@@ -197,7 +197,7 @@ def require_durable_pgdata(pgdata_dir: "Path | str | None" = None) -> None:
     verified it. The operator caught that in review and was right to: a
     comment states an intention and cannot notice when the intention fails.
 
-    If the path resolves container-local — and ``$HOME`` is ``/home/agent``
+    If the path resolves container-local — and ``$HOME`` is the container agent's home directory
     inside these containers while the bind lives under the host's home —
     the store comes up, works perfectly, and every write is destroyed at the
     next image rebuild, with no error and no warning at any point.
@@ -252,7 +252,7 @@ def socket_dsn(
     holds the ROLE, or stays empty, which is what makes this a socket rather
     than a TCP DSN::
 
-        postgresql://scitex_cards@/scitex?host=/home/me/.scitex/pg/run&port=55432
+        postgresql://scitex_cards@/scitex?host=/example/user/.scitex/pg/run&port=55432
 
     THIS PATH HAD NEVER CONNECTED. It was the step-2 default until
     2026-08-30, reached only where ``SCITEX_STORE_DSN`` is unset, and every

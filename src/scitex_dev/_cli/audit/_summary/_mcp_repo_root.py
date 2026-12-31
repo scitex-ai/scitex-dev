@@ -49,8 +49,8 @@ def _repo_root_from_import(package: str) -> Path | None:
     # Fallback: module is in site-packages (non-editable PyPI install), so
     # walking up from its location won't find pyproject.toml. Try common
     # development checkout locations: $HOME/proj/<package>/ (which matches
-    # the ecosystem registry's ~/proj/<name> convention) and all
-    # /home/*/proj/<package>/ for container/multi-user environments.
+    # the ecosystem registry's ~/proj/<name> convention) and
+    # equivalent checkout locations under other local users’ home directories.
     proj_roots: list[Path] = []
     try:
         home_proj = Path.home() / "proj"

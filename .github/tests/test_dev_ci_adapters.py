@@ -123,12 +123,7 @@ class DevCIAdapters(unittest.TestCase):
                 "matrix": {"python-version": ["3.11", "3.12", "3.13"]},
             },
         )
-        self.assertEqual(
-            " ".join(job["runs-on"].split()),
-            """${{ fromJSON((vars.CI_CHECKS_RUNS_ON == '["ubuntu-latest"]' """
-            """|| vars.CI_CHECKS_RUNS_ON == '["ubuntu-24.04"]') """
-            """&& vars.CI_CHECKS_RUNS_ON || '["ubuntu-24.04"]') }}""",
-        )
+        assert job["runs-on"] == "ubuntu-24.04"
         self.assertEqual(
             steps["Require a GitHub-hosted runner"]["run"],
             'test "$RUNNER_KIND" = github-hosted',
@@ -144,6 +139,7 @@ class DevCIAdapters(unittest.TestCase):
             self.assertNotIn("if", section)
             self.assertNotIn("continue-on-error", section)
         self.assertIn('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"', build["run"])
+        assert "bash .github/ci/install-hosted-apptainer.sh" in build["run"]
         self.assertIn('mktemp -d "$RUNNER_TEMP/', build["run"])
         self.assertIn('build-arg "PYTHON_VERSIONS=$PYTHON_VERSION"', build["run"])
         self.assertIn("src/scitex_dev/ci/runner/containers/ci-cpu.def", build["run"])

@@ -26,9 +26,8 @@ same class of honesty the whole primitive is built on. **All four of
 missing / unreadable / malformed / expired collapse to ``None``.**
 
 Everything is resolved AT CALL TIME. Nothing here is a module-level
-``Path.home()`` constant: ``$HOME`` differs between a container
-(``/home/agent``) and the host (``/example/home``), and an import-time
-constant cannot be redirected by a test fixture (or a container) that sets
+``Path.home()`` constant: ``$HOME`` differs between a container and the
+host. An import-time constant cannot be redirected by a test fixture (or a container) that sets
 the env afterwards. That bug has already cost days elsewhere.
 
 PARAMETERISATION

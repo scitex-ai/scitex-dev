@@ -5,7 +5,7 @@ description: |
   rules across 7 categories: STX-I (imports), STX-IO (forbid raw
   pd.read_csv / np.load / pickle / fig.savefig — use scitex.io.save /
   scitex.io.load instead), STX-P (path handling — resolve via
-  scitex.path, no hardcoded `/home/...`), STX-PA (plot/axes), and more.
+  scitex.path, no hardcoded absolute paths to user home directories), STX-PA (plot/axes), and more.
   [WHEN] User asks to lint scitex code, check scitex conventions, list
   linter rules, show STX-IO001 meaning, or enforce reproducible-research
   style; mentions STX-*, scitex-dev linter, scitex conventions, reproducibility

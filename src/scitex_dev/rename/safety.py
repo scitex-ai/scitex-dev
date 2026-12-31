@@ -84,7 +84,7 @@ def check_directory_safety(directory: str) -> str | None:
     if str(resolved) in dangerous:
         return f"Refusing to rename in system directory: {resolved}"
 
-    # Block shallow paths (less than 3 components like /home/user)
+    # Block shallow paths (less than 3 components like /example/user)
     if len(resolved.parts) < 3:
         return f"Refusing to rename in shallow directory: {resolved}"
 

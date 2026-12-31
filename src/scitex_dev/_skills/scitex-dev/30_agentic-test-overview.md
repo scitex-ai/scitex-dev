@@ -92,9 +92,10 @@ mkdir -p /tmp/evalrun-$$/skills/<pkg>
 cp -rf <source>/SKILL.md /tmp/evalrun-$$/skills/<pkg>/SKILL.md
 
 # 3. Run
+container_home=$(docker run --rm --entrypoint /bin/sh scitex-agentic-test:latest -c 'printf "%s" "$HOME"')
 docker run --rm \
-  -v /tmp/evalrun-$$/skills:/home/agent/.claude/skills:ro \
-  -v /tmp/newbie_creds.json:/home/agent/.claude/.credentials.json \
+  -v "/tmp/evalrun-$$/skills:$container_home/.claude/skills:ro" \
+  -v "/tmp/newbie_creds.json:$container_home/.claude/.credentials.json" \
   scitex-agentic-test:latest \
   -p "<query>" --output-format json --model claude-haiku-4-5 \
   --dangerously-skip-permissions
@@ -111,9 +112,9 @@ skills mount overlays a clean catalog on top:
 
 ```bash
 docker run --rm \
-  -v <project-root>/.claude:/home/agent/.claude \
-  -v /tmp/evalrun-$$/skills:/home/agent/.claude/skills:ro \
-  -v /tmp/newbie_creds.json:/home/agent/.claude/.credentials.json \
+  -v "<project-root>/.claude:$container_home/.claude" \
+  -v "/tmp/evalrun-$$/skills:$container_home/.claude/skills:ro" \
+  -v "/tmp/newbie_creds.json:$container_home/.claude/.credentials.json" \
   scitex-agentic-test:latest -p "<query>" ...
 ```
 

@@ -116,9 +116,8 @@ _ENV_SCITEX_DIR = "SCITEX_DIR"
 def scitex_dir() -> "Path":  # noqa: F821 — lazily imported, see module docstring
     """``$SCITEX_DIR``, else ``~/.scitex``. Resolved per call.
 
-    Never a module-level constant: ``$HOME`` differs between a container
-    (``/home/agent``) and the host (``/example/home``), and an import-time
-    constant cannot be redirected by a test fixture (or a container) that
+    Never a module-level constant: ``$HOME`` differs between a container and the
+    host. An import-time constant cannot be redirected by a test fixture (or a container) that
     sets the env afterwards. That bug has already cost days elsewhere.
     """
     from pathlib import Path

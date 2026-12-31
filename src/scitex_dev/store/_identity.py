@@ -70,7 +70,7 @@ Tempting, and wrong in both directions. The 2026-08-11 case had two DSNs
 (``:55432`` and ``:5442``) reaching two instances, so DSN-difference would
 have been right there. But a tunnel, a socket path and a TCP port routinely
 name the SAME instance — an agent reaching the host store over
-``postgresql:///scitex?host=/home/me/.scitex/pg`` and another reaching it on
+``postgresql:///scitex?host=/example/user/.scitex/pg`` and another reaching it on
 ``127.0.0.1:55432`` are on one database. Keying identity on the address
 would report a fork between two views of one store, every time.
 
