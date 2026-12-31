@@ -23,7 +23,7 @@ ADMISSION_SHA256 = "f2e92f6a50526c2133cd12ae7c5cbd98ce2922354bd85c628ca48aad4acc
 LABELS = ["self-hosted", "Linux", "X64", "scitex-org-cpu"]
 # The checks follow the organization variable for public repositories first.
 REQUEST = (
-    "${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '[\"ubuntu-latest\"]' }}"
+    "${{ vars.CI_CHECKS_RUNS_ON || '[\"ubuntu-24.04\"]' }}"
 )
 NATIVE_DESTINATION = json.dumps(
     {"group": "Organization", "labels": LABELS}, separators=(",", ":")

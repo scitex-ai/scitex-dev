@@ -18,6 +18,7 @@ from _dev_ci_node_probe import run_node
 
 ROOT = Path(__file__).resolve().parents[2]
 MATRIX = ROOT / ".github/workflows/pytest-matrix-on-ubuntu-py3-11-3-12-3-13.yml"
+HOSTED_MATRIX = MATRIX.with_name("hosted-dev-sif-matrix.yml")
 AUDIT = ROOT / ".github/workflows/scitex-dev-quality-audit-on-ubuntu-latest.yml"
 FIXTURE = Path(__file__).parent / "fixtures/dev-shared-ci-public-source.json.gz"
 BASE = "f8de4d18dbfdda0d2a6df164d222b08b68454b16"
@@ -80,37 +81,87 @@ class DevCIAdapters(unittest.TestCase):
             {name: row["sha256"] for name, row in fixture["files"].items()}, PINS
         )
 
-    def test_caller_uses_only_the_real_public_interface(self):
+    def test_matrix_calls_the_local_hosted_workflow_with_least_permissions(self):
         # Arrange
         caller = workflow(MATRIX)["jobs"]["immutable-matrix"]
-        callee = yaml.safe_load(
-            public_sources()["files"]["ci-sif-matrix.yml"]["source"]
-        )
-        declaration = callee.get("on", callee.get(True))["workflow_call"]
-
         # Act
-        extra_inputs = set(caller["with"]) - set(declaration["inputs"])
-        extra_secrets = set(caller["secrets"]) - set(declaration["secrets"])
-        requested = dict(callee["permissions"])
-        rank = {"none": 0, "read": 1, "write": 2}
-        for job in callee["jobs"].values():
-            for scope, level in job.get("permissions", {}).items():
-                if rank[level] > rank[requested.get(scope, "none")]:
-                    requested[scope] = level
+        callee = workflow(HOSTED_MATRIX)
+        events = callee.get("on", callee.get(True))
 
         # Assert
-        self.assertEqual(extra_inputs, set())
-        self.assertEqual(extra_secrets, set())
-        self.assertEqual(caller["permissions"], requested)
-        self.assertEqual(caller["with"]["suite"], "matrix")
         self.assertEqual(
-            caller["uses"],
-            "scitex-ai/.github/.github/workflows/ci-sif-matrix.yml@main",
+            caller,
+            {
+                "permissions": {"contents": "read"},
+                "uses": "./.github/workflows/hosted-dev-sif-matrix.yml",
+                "secrets": {"CODECOV_TOKEN": "${{ secrets.CODECOV_TOKEN }}"},
+            },
         )
-        self.assertNotIn("runs-on", caller)
-        self.assertNotEqual(caller["secrets"], "inherit")
+        self.assertEqual(
+            events,
+            {
+                "workflow_call": {"secrets": {"CODECOV_TOKEN": {"required": False}}},
+            },
+        )
+        self.assertEqual(callee["permissions"], caller["permissions"])
+        assert set(callee["jobs"]) == {"test-dev"}
 
-    def test_actual_callee_keeps_all_minors_and_refuses_null_registration(self):
+    def test_hosted_children_build_and_run_the_full_sif_suite(self):
+        # Arrange
+        job = workflow(HOSTED_MATRIX)["jobs"]["test-dev"]
+        # Act
+        steps = {step["name"]: step for step in job["steps"] if "name" in step}
+        build = steps["Verify source/runtime and acquire whole images"]
+        suite = steps["Run the genuine full leaf SIF suite"]
+
+        # Assert
+        assert job["name"] == "test-dev-py${{ matrix.python-version }}"
+        self.assertEqual(
+            job["strategy"],
+            {
+                "fail-fast": False,
+                "matrix": {"python-version": ["3.11", "3.12", "3.13"]},
+            },
+        )
+        self.assertEqual(
+            " ".join(job["runs-on"].split()),
+            """${{ fromJSON((vars.CI_CHECKS_RUNS_ON == '["ubuntu-latest"]' """
+            """|| vars.CI_CHECKS_RUNS_ON == '["ubuntu-24.04"]') """
+            """&& vars.CI_CHECKS_RUNS_ON || '["ubuntu-24.04"]') }}""",
+        )
+        self.assertEqual(
+            steps["Require a GitHub-hosted runner"]["run"],
+            'test "$RUNNER_KIND" = github-hosted',
+        )
+        self.assertEqual(
+            job["steps"][1]["with"],
+            {
+                "fetch-depth": 0,
+                "persist-credentials": False,
+            },
+        )
+        for section in (job, build, suite):
+            self.assertNotIn("if", section)
+            self.assertNotIn("continue-on-error", section)
+        self.assertIn('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"', build["run"])
+        self.assertIn('mktemp -d "$RUNNER_TEMP/', build["run"])
+        self.assertIn('build-arg "PYTHON_VERSIONS=$PYTHON_VERSION"', build["run"])
+        self.assertIn("src/scitex_dev/ci/runner/containers/ci-cpu.def", build["run"])
+        self.assertIn('sha256sum "$image"', build["run"])
+        self.assertEqual(
+            suite["env"]["SCITEX_CI_SIF_SHA256"], "${{ steps.inputs.outputs.sha256 }}"
+        )
+        self.assertEqual(suite["env"]["SCITEX_CI_PG_BIN"], "/usr/lib/postgresql/16/bin")
+        self.assertEqual(
+            suite["env"]["SCITEX_CI_PG_VERSION"],
+            "${{ steps.inputs.outputs.pg_version }}",
+        )
+        self.assertEqual(
+            suite["run"],
+            'bash .github/ci/exec-in-sif.sh run-in-sif.sh "$PYTHON_VERSION"',
+        )
+
+    def test_shared_callee_fixture_refuses_hosted_runs_without_a_public_image(self):
         # Arrange
         callee = yaml.safe_load(
             public_sources()["files"]["ci-sif-matrix.yml"]["source"]
@@ -164,7 +215,7 @@ console.log('all-four-events-three-minors-null-image-refused');
         # Assert
         self.assertEqual(actual_steps, previous["steps"])
         self.assertEqual(candidate["timeout-minutes"], previous["timeout-minutes"])
-        self.assertEqual(candidate["runs-on"], "ubuntu-latest")
+        self.assertEqual(candidate["runs-on"], "ubuntu-24.04")
         self.assertEqual(actual_steps[-1]["run"], previous["steps"][-1]["run"])
         self.assertEqual(
             [step["run"] for step in candidate["steps"][-2:]],
@@ -188,10 +239,11 @@ console.log('all-four-events-three-minors-null-image-refused');
             matrix["name"], "pytest-matrix-on-ubuntu-py${{ matrix.python-version }}"
         )
         self.assertEqual(matrix["needs"], ["immutable-matrix", "matrix-evidence"])
+        self.assertEqual(audit.get("name", "audit"), "audit")
         self.assertEqual(audit["needs"], ["workspace-audit"])
         for job in (matrix, audit):
             self.assertEqual(job["if"], "${{ always() }}")
-            self.assertEqual(job["runs-on"], "ubuntu-latest")
+            self.assertEqual(job["runs-on"], "ubuntu-24.04")
             self.assertEqual(job["timeout-minutes"], 2)
             self.assertEqual(job["permissions"], {})
             self.assertNotIn("continue-on-error", job)
@@ -341,7 +393,7 @@ console.log('all-four-events-three-minors-null-image-refused');
         # Assert
         self.assertEqual(job["permissions"], {"actions": "read"})
         self.assertEqual(job["if"], "${{ always() }}")
-        self.assertEqual(job["runs-on"], "ubuntu-latest")
+        self.assertEqual(job["runs-on"], "ubuntu-24.04")
         self.assertEqual(job["timeout-minutes"], 2)
         self.assertEqual(
             request_lines,
