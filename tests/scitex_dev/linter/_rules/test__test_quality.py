@@ -18,7 +18,7 @@ def _ids(src: str) -> list[str]:
     """Return STX-TQ rule ids fired on `src`, parsed as a test file."""
     issues = lint_source(
         src,
-        filepath="/home/ywatanabe/proj/scitex-dev/tests/scitex_dev/_demo.py",
+        filepath="/example/projects/scitex-dev/tests/scitex_dev/_demo.py",
     )
     return [i.rule.id for i in issues if i.rule.id.startswith("STX-TQ")]
 

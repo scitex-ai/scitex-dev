@@ -27,6 +27,9 @@ THE DISTINCTION THIS PROTECTS, which is the whole reason the verdict exists:
     passed=None (runner-set)           nobody ran it, on purpose
                                        -> disabled in config, or `requires`
                                           not importable. A decision.
+                                          An ENFORCED check that cannot run
+                                          is undetermined instead: the
+                                          project asked for its answer.
 
 Reporting any of these as any other sends a reader somewhere useless, and a
 check that sends readers to the wrong place stops being read.

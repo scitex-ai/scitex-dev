@@ -24,8 +24,9 @@ Schema::
 Resolution walks up from the workdir to the first ``.scitex/dev/config.yaml``
 (same walk as ``linter._project_type``), so one repo has one SSOT. Missing
 file / missing ``gate`` section ⇒ empty enforce+disable ⇒ everything
-advisory (warn-default). Fail-open: a malformed file yields the empty
-config rather than raising.
+advisory (warn-default). A file that is there and cannot be understood is
+something else: nobody knows then what it enforces, so ``error`` is set and
+the gate blocks until it is repaired.
 """
 
 from __future__ import annotations
@@ -44,6 +45,7 @@ class GateConfig:
     disable: frozenset[str] = frozenset()
     raw: dict = field(default_factory=dict)
     source: str | None = None  # path of the config file, or None
+    error: str = ""  # why the file, though present, could not be used
 
     def is_enforced(self, check_id: str) -> bool:
         return check_id in self.enforce
@@ -68,7 +70,8 @@ def load_gate_config(start_path: str | Path) -> GateConfig:
     """Resolve the ``gate`` config by walking up from ``start_path``.
 
     ``start_path`` may be a file or directory; the walk begins at its
-    directory. Warn-default on any absence/parse error.
+    directory. Warn-default when there is no file or no ``gate`` section;
+    ``error`` is set when there is a file that cannot be used.
     """
     start = Path(start_path)
     start_dir = start if start.is_dir() else start.parent
@@ -78,22 +81,25 @@ def load_gate_config(start_path: str | Path) -> GateConfig:
 
     try:
         text = cfg_path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return GateConfig()
+    except OSError as exc:
+        return GateConfig(source=str(cfg_path), error=f"cannot be read: {exc}")
 
     try:
         import yaml  # type: ignore[import-untyped]
 
         data = yaml.safe_load(text) or {}
-    except Exception:
-        # No PyYAML or malformed YAML → warn-default (fail-open). A gate
-        # that silently HARD-BLOCKED on an unreadable config would wedge
-        # every submission; advisory-default is the safe degradation.
-        return GateConfig(source=str(cfg_path))
+    except Exception as exc:
+        # The enforce list is in there and unknown: a stray tab must not
+        # turn every enforced check into advice. The gate names the file.
+        return GateConfig(source=str(cfg_path), error=f"cannot be parsed: {exc}")
 
-    gate = data.get("gate") if isinstance(data, dict) else None
-    if not isinstance(gate, dict):
+    if not isinstance(data, dict):
+        return GateConfig(source=str(cfg_path), error="is not a mapping")
+    gate = data.get("gate")
+    if gate is None:
         return GateConfig(source=str(cfg_path))
+    if not isinstance(gate, dict):
+        return GateConfig(source=str(cfg_path), error="`gate` is not a mapping")
 
     enforce = frozenset(_as_str_list(gate.get("enforce")))
     disable = frozenset(_as_str_list(gate.get("disable")))

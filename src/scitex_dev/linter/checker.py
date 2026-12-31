@@ -427,7 +427,8 @@ def lint_source(
     """
     try:
         tree = ast.parse(source, filename=filepath)
-    except SyntaxError:
+    except (SyntaxError, ValueError):
+        # A snippet may be incomplete. `lint_file` reports a whole file.
         return []
 
     lines = source.splitlines()

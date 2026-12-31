@@ -10,6 +10,33 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.77.0] - 2027-01-01
+
+### Added
+
+- The linter reports Python files and notebook cells it cannot parse as
+  `STX-U001`. It also checks Python notebook cells that use IPython commands.
+
+### Changed
+
+- The version is written in `pyproject.toml`; building from source no longer
+  needs Git tags or `setuptools-scm`.
+
+### Fixed
+
+- `rename-symbols` checks for collisions before editing and preserves symlink
+  targets. Worktree cleanup protects recent work, ignored files, nested
+  worktrees, and commits without a branch or tag.
+- Git hooks preserve existing hooks when enabling new ones, validate the
+  intended pull request, and find a comparison base even without `origin/HEAD`.
+- CI verification, enforced gates, ecosystem sync, and release version checks
+  report missing or inconclusive results. Version warnings apply to the
+  running installation, and the version fixer preserves existing declarations.
+- The linter handles unknown settings and scopes rules to the current project.
+  Audit caching accounts for new files.
+- Installing scitex-dev no longer pulls in PyMuPDF through scitex-scholar.
+  Install scitex-scholar separately on both hosts that run library sync.
+
 ## [0.76.0] - 2026-12-25
 
 ### Fixed
@@ -3221,7 +3248,7 @@ ecosystem.
 
 ### Fixed
 - **The net-new key embedded the checkout name, blocking merges repo-wide (#485).**
-  `_ABS_PATH_RE` matches slash-TERMINATED segments, so `/home/x/proj/pkg/src/a.py`
+  `_ABS_PATH_RE` matches slash-TERMINATED segments, so `/example/projects/pkg/src/a.py`
   collapses to `a.py` — correct for a FILE path, where keeping the stable basename
   is what stops two different files keying as one. A DIRECTORY subject has no
   trailing slash, so the regex left its last component, and that component is the

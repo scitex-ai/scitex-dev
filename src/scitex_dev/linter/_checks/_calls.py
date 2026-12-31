@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .. import rules
 from .. import _rule_tables
+from .._project_parts import project_parts
 from .._rule_tables import AXES_SKIP as _AXES_SKIP
 
 # STX-NET001 — outbound network HTTP-ish verb methods. `session.get(...)` /
@@ -52,7 +53,7 @@ class CallChecksMixin:
         return (
             name.startswith("test_")
             or name.endswith("_test.py")
-            or any(seg in {"tests", "test"} for seg in p.parts)
+            or any(seg in {"tests", "test"} for seg in project_parts(p))
         )
 
     def _net_has_kw(self, node: ast.Call, name: str = "timeout") -> bool:
@@ -232,7 +233,7 @@ class CallChecksMixin:
             if (
                 func.id == "print"
                 and self._has_session_decorator
-                and "src" not in Path(self.filepath).parts
+                and "src" not in project_parts(self.filepath)
             ):
                 line = self._get_source(node.lineno)
                 self._add(_rule_tables.PRINT_RULE, node.lineno, node.col_offset, line)

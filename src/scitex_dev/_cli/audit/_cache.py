@@ -66,19 +66,17 @@ def target_fingerprint(repo: Path) -> str | None:
     ):
         return None
     try:
-        # Quick clean-tree check. `--quiet` returns 1 if any changes.
-        rc = subprocess.call(
-            ["git", "-C", str(repo), "diff", "--quiet", "HEAD"],
-            stdout=subprocess.DEVNULL,
+        # New files count too: the auditors read the folder, not the index.
+        changes = subprocess.check_output(
+            ["git", "-C", str(repo), "status", "--porcelain"],
             stderr=subprocess.DEVNULL,
-            timeout=5,
+            text=True,
+            timeout=30,
         )
-    except (subprocess.TimeoutExpired, FileNotFoundError):
+    except (subprocess.SubprocessError, OSError):
         return None
-    if rc != 0:
+    if changes.strip():
         return None
-    # Untracked files don't invalidate a clean cache (they aren't read
-    # by the auditor by definition — auditors scan tracked sources).
     return head
 
 

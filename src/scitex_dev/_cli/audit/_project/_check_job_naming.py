@@ -1,16 +1,6 @@
 # -*- coding: utf-8 -*-
 """PS-226..PS-229 — the fleet-wide ``JobSpec`` declaration convention.
 
-Operator ruling, 2026-08-11 (Telegram):
-
-    「はい、他のパッケージもこれがルールです。scitex-dev の auditor に
-      入れておいてください」
-    — yes, this is the rule for the other packages too; put it in
-      scitex-dev's auditor.
-
-    「全部一新して統一するという話です」
-    — the point is to renew and unify all of it.
-
 Four invariants, one per rule:
 
 ======  ==================================================================

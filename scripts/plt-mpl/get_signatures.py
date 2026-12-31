@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2025-12-21 13:21:53 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-code/src/scitex/dev/plt/mpl/get_signatures.py
+# File: /example/projects/scitex-code/src/scitex/dev/plt/mpl/get_signatures.py
 
 
 """Inspect matplotlib Axes plotting functions to extract args/kwargs signatures."""

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-05-14 22:31:05 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-dev/src/scitex_dev/linter/_rules/_no_mocks.py
+# File: /example/projects/scitex-dev/src/scitex_dev/linter/_rules/_no_mocks.py
 
 
 """Category NM: no-mocks rules.

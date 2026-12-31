@@ -22,7 +22,7 @@ and no warning at any point.
 
 MEASURED DISCRIMINATOR, on scitex-compute-04:
 
-    /home/ywatanabe   ext4                  <- host bind, survives
+    /example/home   ext4                  <- host bind, survives
     /                 fuse.fuse-overlayfs   <- container-local, does not
 
 WHY IT RAISES RATHER THAN WARNS. The same night this was found, four days
@@ -67,7 +67,7 @@ EPHEMERAL = Path("/dev/shm")
 _NESTED_MOUNTINFO = (
     "722 605 0:71 / / rw,nosuid,nodev,noatime unbindable"
     " - fuse.fuse-overlayfs fuse-overlayfs rw,user_id=1000\n"
-    "801 722 252:0 /home/ywatanabe /home/ywatanabe rw,relatime"
+    "801 722 252:0 /example/home /example/home rw,relatime"
     " - ext4 /dev/mapper/ubuntu--vg-ubuntu--lv rw\n"
 )
 
@@ -215,7 +215,7 @@ class TestTheDiscriminatorItself:
         two answers agreed, and the test failed while the rule was correct.
         """
         # Arrange
-        under_the_bind = Path("/home/ywatanabe/.scitex/pg")
+        under_the_bind = Path("/example/home/.scitex/pg")
         # Act
         fstype = _fstype_from_mountinfo(_NESTED_MOUNTINFO, under_the_bind)
         # Assert
@@ -233,12 +233,12 @@ class TestTheDiscriminatorItself:
         assert fstype == "fuse.fuse-overlayfs"
 
     def test_a_sibling_of_the_bind_is_not_mistaken_for_it(self):
-        """`/home/ywatanabe2` shares a string prefix with `/home/ywatanabe`
+        """`/example/home2` shares a string prefix with `/example/home`
         and shares no mount with it. Prefix matching on the raw string would
         report the bind's durable ext4 for a path that is on the overlay —
         the guard's one job, wrong in the unsafe direction."""
         # Arrange
-        prefix_lookalike = Path("/home/ywatanabe2/pg")
+        prefix_lookalike = Path("/example/home2/pg")
         # Act
         fstype = _fstype_from_mountinfo(_NESTED_MOUNTINFO, prefix_lookalike)
         # Assert

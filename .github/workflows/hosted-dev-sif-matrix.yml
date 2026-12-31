@@ -1,0 +1,78 @@
+name: hosted dev SIF matrix
+
+on:
+  workflow_call:
+    secrets:
+      CODECOV_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  test-dev:
+    name: test-dev-py${{ matrix.python-version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - name: Require a GitHub-hosted runner
+        env:
+          RUNNER_KIND: ${{ runner.environment }}
+        run: test "$RUNNER_KIND" = github-hosted
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify source/runtime and acquire whole images
+        id: inputs
+        env:
+          PYTHON_VERSION: ${{ matrix.python-version }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash .github/ci/install-hosted-apptainer.sh
+          apptainer=$(command -v apptainer)
+
+          scratch=$(mktemp -d "$RUNNER_TEMP/scitex-dev-hosted-sif.XXXXXXXX")
+          mkdir "$scratch/build"
+          image="$scratch/ci.sif"
+          sudo env APPTAINER_TMPDIR="$scratch/build" "$apptainer" build \
+            --disable-cache --build-arg "PYTHON_VERSIONS=$PYTHON_VERSION" \
+            "$image" src/scitex_dev/ci/runner/containers/ci-cpu.def
+          sudo chmod 0444 "$image"
+          digest=$(sha256sum "$image" | cut -d ' ' -f 1)
+          pg_package=$("$apptainer" exec --cleanenv "$image" \
+            dpkg-query -W -f='${Version}' postgresql-16)
+          [[ "$pg_package" =~ ^(16\.[0-9]+)- ]]
+          {
+            printf 'sif=%s\nsha256=%s\napptainer=%s\n' "$image" "$digest" "$apptainer"
+            printf 'pg_version=%s\n' "${BASH_REMATCH[1]}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Run the genuine full leaf SIF suite
+        env:
+          CI_XDIST_WORKERS: ${{ vars.SCITEX_CI_XDIST_WORKERS }}
+          PYTHON_VERSION: ${{ matrix.python-version }}
+          SCITEX_CI_SIF: ${{ steps.inputs.outputs.sif }}
+          SCITEX_CI_SIF_SHA256: ${{ steps.inputs.outputs.sha256 }}
+          SCITEX_CI_APPTAINER: ${{ steps.inputs.outputs.apptainer }}
+          SCITEX_CI_PG_BIN: /usr/lib/postgresql/16/bin
+          SCITEX_CI_PG_VERSION: ${{ steps.inputs.outputs.pg_version }}
+        run: bash .github/ci/exec-in-sif.sh run-in-sif.sh "$PYTHON_VERSION"
+
+      - name: Dev coverage
+        if: always() && matrix.python-version == '3.12'
+        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
+        env:
+          HOME: ${{ runner.temp }}
+        with:
+          files: ./coverage.xml
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+          disable_safe_directory: true

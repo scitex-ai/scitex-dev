@@ -21,7 +21,12 @@ from typing import Callable
 from ._config import GateConfig, load_gate_config
 from ._discover import discover_gate_checks
 from ._spec import Finding, GateCheck
-from ._undetermined import is_undetermined, undetermined_reason
+from ._undetermined import (
+    UNDETERMINED_FIX_HINT,
+    UNDETERMINED_KIND,
+    is_undetermined,
+    undetermined_reason,
+)
 from ._undetermined import with_undetermined_finding as _with_undetermined_finding
 
 
@@ -52,9 +57,10 @@ class CheckOutcome:
 
         Unchanged in form: an undetermined result carries ``passed=False``,
         so it is caught here by construction rather than by a second
-        condition somebody could forget to add.
+        condition somebody could forget to add. So is an enforced check
+        that never ran: no answer is not the answer the project demands.
         """
-        return self.ran and self.passed is False and self.enforced
+        return self.passed is False and self.enforced
 
 
 @dataclass(frozen=True)
@@ -81,6 +87,35 @@ def _importable(module: str) -> bool:
         return False
 
 
+#: Outcome id under which an unusable config file is reported.
+CONFIG_ID = "gate-config"
+
+
+def _no_answer(
+    check_id: str, stage: str, reason: str, fix_hint: str = UNDETERMINED_FIX_HINT
+) -> CheckOutcome:
+    """An enforced check without an answer. It blocks and says why."""
+    return CheckOutcome(
+        id=check_id,
+        stage=stage,
+        ran=False,
+        passed=False,
+        enforced=True,
+        findings=(
+            Finding(
+                check_id=check_id,
+                kind=UNDETERMINED_KIND,
+                message=reason,
+                severity="error",
+                fix_hint=fix_hint,
+            ),
+        ),
+        skipped_reason=reason,
+        undetermined=True,
+        undetermined_reason=reason,
+    )
+
+
 def run_gate(
     workdir: str | Path,
     stage: str,
@@ -93,14 +128,35 @@ def run_gate(
     """Discover the stage's checks, run each, apply the enforce overlay."""
     wd = Path(workdir)
     gcfg = config if config is not None else load_gate_config(wd)
-    checks = discover_gate_checks(
-        stage,
+    # All stages: an enforced id of another stage is known, one that no
+    # provider offers (a typo, a package that is missing or broken) is not.
+    known = discover_gate_checks(
         extra_providers=extra_providers,
         include_entry_points=include_entry_points,
         include_builtins=include_builtins,
     )
+    checks = [check for check in known if check.stage == stage]
 
     outcomes: list[CheckOutcome] = []
+    if gcfg.error:
+        outcomes.append(
+            _no_answer(
+                CONFIG_ID,
+                stage,
+                f"{gcfg.source} {gcfg.error}; which checks it enforces is unknown",
+                "repair the file and run the gate again",
+            )
+        )
+    for check_id in sorted(gcfg.enforce - gcfg.disable - {c.id for c in known}):
+        outcomes.append(
+            _no_answer(
+                check_id,
+                stage,
+                "enforced, but no installed package offers a check with this name",
+                "install or repair the package that has it, or correct the name in "
+                ".scitex/dev/config.yaml",
+            )
+        )
     for check in checks:
         enforced = gcfg.is_enforced(check.id)
 
@@ -119,6 +175,17 @@ def run_gate(
             continue
 
         if check.requires and not _importable(check.requires):
+            if enforced:
+                outcomes.append(
+                    _no_answer(
+                        check.id,
+                        check.stage,
+                        f"requires {check.requires!r} (not importable)",
+                        f"install {check.requires!r}, or disable the check in "
+                        ".scitex/dev/config.yaml",
+                    )
+                )
+                continue
             outcomes.append(
                 CheckOutcome(
                     id=check.id,

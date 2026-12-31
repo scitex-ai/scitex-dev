@@ -68,7 +68,7 @@ def registered(settings):
 
 def ask(command, call, places, home, env):
     call = {"cwd": "{main}", "session_id": "release-tester", **call}
-    call = fill(call, places)
+    call = fill(call, {**places, "{home}": str(home)})
     done = subprocess.run(
         ["bash", "-c", command],
         input=json.dumps(call),

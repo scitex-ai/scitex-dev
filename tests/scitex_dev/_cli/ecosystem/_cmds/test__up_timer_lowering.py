@@ -302,7 +302,7 @@ def test_lowering_losses_detects_on_boot_sec():
 
 def test_lowering_losses_detects_venv():
     # Arrange
-    job = _timer(on_unit_active_sec="4h", venv="/home/x/proj/.venv")
+    job = _timer(on_unit_active_sec="4h", venv="/example/projects/.venv")
     # Act
     losses = lowering_losses(job)
     # Assert

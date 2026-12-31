@@ -22,9 +22,9 @@ bearing at its home path.
 
 | Tree | Home path | Scratch target |
 |---|---|---|
-| SAC images (`sac-scitex/`, `sac-base/`) | `~/.scitex/agent-container/containers/<img>/` | `/scratch/ywatanabe/sac-images/<host>/<img>/` (precedent since 2026-09-12) |
-| SAC overlays | `~/.scitex/agent-container/containers/overlays/` | `/scratch/ywatanabe/sac-containers/overlays/` |
-| Actions runners | `~/actions-runner-<name>/` | `/scratch/ywatanabe/runners/<name>/` (compute-04 precedent: `/scratch/ywatanabe/ci/actions-runner-org`) |
+| SAC images (`sac-scitex/`, `sac-base/`) | `~/.scitex/agent-container/containers/<img>/` | `/example/scratch/sac-images/<host>/<img>/` (precedent since 2026-09-12) |
+| SAC overlays | `~/.scitex/agent-container/containers/overlays/` | `/example/scratch/sac-containers/overlays/` |
+| Actions runners | `~/actions-runner-<name>/` | `/example/scratch/runners/<name>/` (compute-04 precedent: `/example/scratch/ci/actions-runner-org`) |
 | Runner `_work`/`_tool` bind-mounts | left in place | already scratch-backed by provisioning — never `mv` a mountpoint; symlink the rest around it |
 
 **Procedures that held.**

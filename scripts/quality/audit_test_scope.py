@@ -11,7 +11,7 @@ Runs as an AST walk over each downstream package's tests/ directory.
 Exit code 0 if clean, 1 if violations found.
 
 Usage:
-    python3.11 scripts/audit_test_scope.py [--projects-root /home/ywatanabe/proj]
+    python3.11 scripts/audit_test_scope.py [--projects-root /example/home/proj]
 """
 
 from __future__ import annotations
@@ -144,7 +144,7 @@ def main() -> int:
     parser.add_argument(
         "--projects-root",
         type=Path,
-        default=Path("/home/ywatanabe/proj"),
+        default=Path.home() / "proj",
         help="Directory containing the downstream package repos.",
     )
     args = parser.parse_args()

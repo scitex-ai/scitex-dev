@@ -106,7 +106,7 @@ Operator ruling, 2026-08-02: all-or-nothing, no exceptions.
 Measured, not reasoned:
 
 ```
-$ uv pip install --dry-run '/home/ywatanabe/proj/scitex-dev[thisextradoesnotexist]'
+$ uv pip install --dry-run '/example/projects/scitex-dev[thisextradoesnotexist]'
 warning: The package ... does not have an extra named `thisextradoesnotexist`
 EXIT=0
 ```

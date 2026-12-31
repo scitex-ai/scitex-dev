@@ -114,7 +114,7 @@ def _resolve_repo_root_with_rule(
       3. The installed package's location via `importlib.util.find_spec`,
          walked up to the repo root (assumed to contain `pyproject.toml`)
          (``import``).
-      4. A `~/proj/<distribution>` (and `/home/*/proj/<distribution>`)
+      4. A `~/proj/<distribution>` (and equivalent checkouts owned by other local users)
          development guess (``proj-guess``).
       5. ``(None, None)``.
 

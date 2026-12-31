@@ -9,6 +9,8 @@ unchanged — notably ``from .checker import _is_allowed_by_comment`` in
 import re
 from pathlib import Path
 
+from ._project_parts import project_parts
+
 __all__ = ["is_script", "_is_allowed_by_comment", "_STX_ALLOW_RE"]
 
 
@@ -31,7 +33,7 @@ def is_script(filepath: str, config=None) -> bool:
         return False
 
     # Check if file is inside a library directory (e.g., src/)
-    parts = path.parts
+    parts = project_parts(path)
     for lib_dir in config.library_dirs:
         if not lib_dir:
             continue
@@ -72,13 +74,11 @@ def is_script(filepath: str, config=None) -> bool:
 #   x  # stx-allow: STX-S003, STX-I001     → suppress both
 #   x  # stx-allow: STX-S003  (because foo) → suppress STX-S003; ignore prose
 #
-# The form ``# stx-allow:lower-case-id`` is still NOT supported — rule
-# ids are uppercase by convention; lower-case suggests a typo. The regex
-# stops at the lower-case letter and the id list is empty → bare-allow
-# fallback (suppress all on the line) does NOT fire because the colon
-# was consumed; it's a no-op suppression — visible as a non-matching
-# rule. That's the desired loud behaviour.
-_STX_ALLOW_RE = re.compile(r"#\s*stx-allow\b(?::\s*([A-Z0-9\-,\s]*))?")
+#   x  # stx-allow: fallback (reason: …)   → no rule id; suppresses NOTHING
+#
+# The colon is captured on its own, so that a colon without an id can be
+# told from no colon at all. Only the second one allows every rule.
+_STX_ALLOW_RE = re.compile(r"#\s*stx-allow\b(:\s*([A-Z0-9\-,\s]*))?")
 
 
 def _is_allowed_by_comment(source_line: str, rule_id: str) -> bool:
@@ -95,8 +95,8 @@ def _is_allowed_by_comment(source_line: str, rule_id: str) -> bool:
     m = _STX_ALLOW_RE.search(source_line)
     if m is None:
         return False
-    ids_str = m.group(1)
-    if not ids_str:
+    if m.group(1) is None:
         return True  # bare ``# stx-allow`` suppresses everything
+    ids_str = m.group(2)
     allowed = {s.strip() for s in ids_str.split(",")}
     return rule_id in allowed

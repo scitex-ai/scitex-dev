@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2026-05-14 23:52:08 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-dev/src/scitex_dev/_audit_disclaimer.py
+# File: /example/projects/scitex-dev/src/scitex_dev/_audit_disclaimer.py
 
 
 """Sufficiency disclaimer printed at the end of every audit-* run.

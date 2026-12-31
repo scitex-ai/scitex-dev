@@ -24,8 +24,10 @@ import stat
 import subprocess
 import sys
 
+import click
 import pytest
 
+from scitex_dev._cli.ci import register_ci_commands
 from scitex_dev._hooks import require_mergeable_verdict_sh_path
 
 # The contract under test, mirrored from scitex_dev.ci._exit_codes.
@@ -33,7 +35,7 @@ READY, NOT_READY, CANNOT_DETERMINE, USAGE, UNRECOGNISED = 0, 10, 11, 2, 42
 
 ALLOW, DENY = 0, 2  # the HOOK's own protocol with the harness
 
-MERGE_CMD = "gh pr merge 123 --squash"
+MERGE_CMD = "gh pr merge 123 --squash --repo owner/name"
 
 
 def _payload(command: str) -> str:
@@ -44,11 +46,16 @@ def _stub_scitex_dev(bin_dir, exit_code: int) -> None:
     """Write an executable ``scitex-dev`` that exits with ``exit_code``."""
     bin_dir.mkdir(parents=True, exist_ok=True)
     stub = bin_dir / "scitex-dev"
-    stub.write_text(f'#!/usr/bin/env bash\necho "stub verdict"\nexit {exit_code}\n')
+    stub.write_text(
+        f'#!/usr/bin/env bash\necho "$@" >> "{bin_dir}/calls"\n'
+        f'echo "stub verdict"\nexit {exit_code}\n'
+    )
     stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
 
 
-def _run_hook(tmp_path, command: str, verdict_exit, payload: str | None = None):
+def _run_hook(
+    tmp_path, command: str, verdict_exit, payload: str | None = None, script: str = ""
+):
     """Run the packaged hook with ``command``, stubbing the checker.
 
     ``verdict_exit=None`` means a PATH deliberately WITHOUT ``scitex-dev``.
@@ -76,7 +83,7 @@ def _run_hook(tmp_path, command: str, verdict_exit, payload: str | None = None):
     env["SCITEX_DEV_PYTHON"] = sys.executable
 
     return subprocess.run(
-        ["bash", require_mergeable_verdict_sh_path()],
+        ["bash", script or require_mergeable_verdict_sh_path()],
         input=_payload(command) if payload is None else payload,
         capture_output=True,
         text=True,
@@ -234,6 +241,57 @@ def test_gate_says_the_checker_is_missing_from_path(tmp_path):
     result = _run_hook(tmp_path, command, None)
     # Assert
     assert "not on PATH" in result.stderr
+
+
+# --------------------------------------------------------------------------
+# it asks about the pull request of the command
+# --------------------------------------------------------------------------
+
+
+def _calls(tmp_path) -> list[str]:
+    return (tmp_path / "bin" / "calls").read_text().splitlines()
+
+
+def test_gate_asks_about_each_pull_request_of_the_command(tmp_path):
+    # Arrange
+    command = "gh pr merge 1 -R a/b && gh api -X PUT repos/c/d/pulls/2/merge"
+    # Act
+    _run_hook(tmp_path, command, READY)
+    # Assert
+    assert _calls(tmp_path) == ["ci verify 1 --repo a/b", "ci verify 2 --repo c/d"]
+
+
+def test_the_real_command_accepts_what_the_gate_asks(tmp_path):
+    """The gate once called `ci verify` bare, and so refused every merge."""
+    # Arrange
+    _run_hook(tmp_path, MERGE_CMD, READY)
+    arguments = _calls(tmp_path)[0].split()[2:]
+    # Act
+    main = click.Group("scitex-dev")
+    register_ci_commands(main)
+    context = main.commands["ci"].commands["verify"].make_context("verify", arguments)
+    # Assert
+    assert sorted(map(str, context.params.values())) == ["123", "False", "owner/name"]
+
+
+def test_gate_works_through_the_symlink_that_installs_it(tmp_path):
+    # Arrange
+    link = tmp_path / "hooks" / "require_mergeable_verdict.sh"
+    link.parent.mkdir()
+    link.symlink_to(require_mergeable_verdict_sh_path())
+    # Act
+    result = _run_hook(tmp_path, MERGE_CMD, NOT_READY, script=str(link))
+    # Assert
+    assert result.returncode == DENY
+
+
+def test_gate_asks_for_the_repository_when_the_command_names_none(tmp_path):
+    # Arrange
+    command = "gh pr merge 123 --squash"
+    # Act
+    result = _run_hook(tmp_path, command, READY)
+    # Assert
+    assert (result.returncode, "--repo owner/repo" in result.stderr) == (DENY, True)
 
 
 # --------------------------------------------------------------------------

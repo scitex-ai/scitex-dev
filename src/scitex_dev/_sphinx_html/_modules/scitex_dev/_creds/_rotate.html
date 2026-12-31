@@ -95,8 +95,10 @@
 <span class="sd">- ``gh`` is invoked directly via ``subprocess.run`` so we don't pull a</span>
 <span class="sd">  hard dep on ``scitex-git``. The single-repo sac command can stay on</span>
 <span class="sd">  scitex-git; this multiplexer is its own concern.</span>
-<span class="sd">- The credential body is NEVER logged. Only sha256, byte count, and</span>
-<span class="sd">  the secret slot name are surfaced.</span>
+<span class="sd">- The credential body is NEVER logged and never an argument of a command:</span>
+<span class="sd">  ``gh`` reads it from stdin. Only sha256, byte count, and the secret slot</span>
+<span class="sd">  name are surfaced.</span>
+<span class="sd">- Without a ``gh`` login the rotation stops before the first repository.</span>
 <span class="sd">- Errors are returned per-repo (``status='error'``) rather than raising,</span>
 <span class="sd">  so one broken remote doesn't abort the rotation across 50+ repos.</span>
 <span class="sd">"""</span>
@@ -274,9 +276,27 @@
     <span class="k">return</span> <span class="n">out</span> <span class="ow">or</span> <span class="kc">None</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_gh_set_secret</span><span class="p">(</span><span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_require_gh_login</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Raise when ``gh`` has no login. Asks no server; the token is discarded."""</span>
     <span class="n">r</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-        <span class="p">[</span><span class="s2">"gh"</span><span class="p">,</span> <span class="s2">"secret"</span><span class="p">,</span> <span class="s2">"set"</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"--repo"</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="s2">"--body"</span><span class="p">,</span> <span class="n">body</span><span class="p">],</span>
+        <span class="p">[</span><span class="s2">"gh"</span><span class="p">,</span> <span class="s2">"auth"</span><span class="p">,</span> <span class="s2">"token"</span><span class="p">],</span>
+        <span class="n">stdout</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span>
+        <span class="n">stderr</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span>
+        <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span>
+        <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+            <span class="s2">"'gh' has no login here, so no repository can be updated. "</span>
+            <span class="s2">"Run `gh auth login`, or set GH_TOKEN for this job."</span>
+        <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_gh_set_secret</span><span class="p">(</span><span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="c1"># The value goes in on stdin: every process on the host can read arguments.</span>
+    <span class="n">r</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+        <span class="p">[</span><span class="s2">"gh"</span><span class="p">,</span> <span class="s2">"secret"</span><span class="p">,</span> <span class="s2">"set"</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"--repo"</span><span class="p">,</span> <span class="n">repo</span><span class="p">],</span>
+        <span class="nb">input</span><span class="o">=</span><span class="n">body</span><span class="p">,</span>
         <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="n">timeout</span><span class="o">=</span><span class="mi">60</span><span class="p">,</span>
@@ -383,6 +403,8 @@
     <span class="n">source</span> <span class="o">=</span> <span class="n">validate_source</span><span class="p">(</span><span class="n">source_path</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">dry_run</span><span class="p">:</span>
+        <span class="n">_require_gh_login</span><span class="p">()</span>
 
     <span class="n">eco</span> <span class="o">=</span> <span class="n">ecosystem</span> <span class="k">if</span> <span class="n">ecosystem</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ECOSYSTEM</span>
     <span class="n">pkg_list</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">packages</span><span class="p">)</span> <span class="k">if</span> <span class="n">packages</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">eco</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>

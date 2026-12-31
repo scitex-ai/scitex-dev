@@ -216,7 +216,7 @@ def _netplan_managed_hosts(
             remediation=(
                 "This registry is stale or is the container-local copy. An "
                 "agent container resolves ~/.scitex/dev/hosts.yaml under "
-                "/home/agent, which is NOT the host registry and omits every "
+                "the container account’s home directory. That copy omits every "
                 "compute node. Point SCITEX_DIR (or hosts_path) at the host "
                 "registry before generating host config. Refusing is "
                 "deliberate: an empty host tuple would apply this spec to "

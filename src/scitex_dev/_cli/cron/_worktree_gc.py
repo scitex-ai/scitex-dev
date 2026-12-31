@@ -38,10 +38,14 @@ cannot reach into the user's own worktrees.
 
 Other guardrails:
 
-  * **mtime-gated.** Worktrees are only candidates for removal once
-    their directory's mtime is older than ``MAX_AGE_DAYS`` (default 3).
-    Active agents working on a checkout naturally touch its files, so
-    "old mtime" is a reliable "abandoned" signal.
+  * **Age of the newest change.** Worktrees are only candidates for
+    removal once NOTHING in them, at any depth, changed for
+    ``MAX_AGE_DAYS`` (default 3). The time of the top folder alone says
+    nothing: writing ``results/now.csv`` does not move it.
+  * **Nothing goes with it unasked.** ``git worktree remove`` deletes
+    ignored files (results, an ``.env``), worktrees inside this one, and
+    commits that no branch, tag or remote has, without a word. A worktree
+    that holds any of these is kept, and so is one that cannot be read.
   * **git-worktree-aware.** Removal is via ``git worktree remove``
     (which refuses dirty/locked worktrees by default) followed by
     ``git worktree prune``. We never ``rm -rf`` a checkout — that
@@ -77,6 +81,7 @@ from ...hygiene._worktree_reach import (
     gitdir_targets_container as _gitdir_targets_container,  # noqa: F401
 )
 from ...hygiene._worktree_reach import has_container_worktree as _has_container_worktree
+from ._worktree_holds import newest_change, what_goes_with_it
 
 
 # The mtime gate. Worktrees idle longer than this are candidates for
@@ -223,7 +228,7 @@ def _list_registered_worktrees(
 
     Only worktrees whose path is under ``MANAGED_SEGMENT`` are returned;
     the main worktree and any user-owned worktrees are filtered out
-    here, before the mtime / removal logic sees them.
+    here, before the age / removal logic sees them.
     """
     r = git_runner(["-C", repo, "worktree", "list", "--porcelain"])
     if r.returncode != 0:
@@ -244,6 +249,7 @@ def _gc_one_worktree(
     max_age_seconds: float,
     git_runner: Callable[[list[str]], subprocess.CompletedProcess],
     dry_run: bool,
+    goes_with_it: Callable[[str, str], "str | None"] = what_goes_with_it,
 ) -> WorktreeRemoval:
     """GC a single registered worktree, observing every guardrail.
 
@@ -253,8 +259,9 @@ def _gc_one_worktree(
       2. Path exists — if the directory is already gone (orphaned
          metadata), prune the parent repo and skip with "errored:
          missing-path".
-      3. mtime gate — skip if fresh.
-      4. ``git worktree remove`` — let git refuse dirty / locked / in-use
+      3. Age gate — skip if anything inside is fresh.
+      4. Contents — skip if git would silently delete something else.
+      5. ``git worktree remove`` — let git refuse dirty / locked / in-use
          worktrees; on refusal, "skipped-refused".
     """
     # Defence-in-depth: re-check the guardrail at the per-worktree
@@ -269,7 +276,7 @@ def _gc_one_worktree(
         )
 
     try:
-        mtime = os.path.getmtime(path)
+        mtime = newest_change(path, stop_at=now_epoch - max_age_seconds)
     except OSError as exc:
         return WorktreeRemoval(
             path=path,
@@ -287,7 +294,17 @@ def _gc_one_worktree(
             parent_repo=repo,
             age_days=age_days,
             action="skipped-fresh",
-            detail=f"mtime {age_days:.1f}d < threshold",
+            detail=f"newest change {age_days:.1f}d ago < threshold",
+        )
+
+    held = goes_with_it(repo, path)
+    if held:
+        return WorktreeRemoval(
+            path=path,
+            parent_repo=repo,
+            age_days=age_days,
+            action="skipped-refused",
+            detail=f"kept, would be lost: {held[:200]}",
         )
 
     if dry_run:
@@ -364,6 +381,7 @@ def run_once(
     git_runner: Callable[[list[str]], subprocess.CompletedProcess] | None = None,
     dry_run: bool = False,
     out=None,
+    goes_with_it: Callable[[str, str], "str | None"] = what_goes_with_it,
 ) -> WorktreeGCResult:
     """Run one ``worktree-gc`` pass: discover repos, GC stale worktrees,
     prune.
@@ -430,6 +448,7 @@ def run_once(
                 max_age_seconds=max_age_seconds,
                 git_runner=runner,
                 dry_run=dry_run,
+                goes_with_it=goes_with_it,
             )
             per_worktree.append(outcome)
             write_stream(

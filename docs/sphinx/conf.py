@@ -2,8 +2,8 @@
 """Sphinx configuration for scitex-dev documentation."""
 
 project = "scitex-dev"
-copyright = "2026, Yusuke Watanabe"
-author = "Yusuke Watanabe"
+copyright = "2026, SciTeX contributors"
+author = "SciTeX contributors"
 
 extensions = [
     "sphinx.ext.autodoc",

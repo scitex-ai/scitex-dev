@@ -4,7 +4,7 @@
 
 Reported by dotfiles 2026-08-12 and verified on scitex-compute-04:
 
-    /home/ywatanabe/.scitex/dev/hosts.yaml     Aug  5 12:43
+    /example/home/.scitex/dev/hosts.yaml     Aug  5 12:43
       ywata-note-win:
         ssh_alias: null            <- documented as "the host IS local"
     hostname                                   scitex-compute-04

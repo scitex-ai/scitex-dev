@@ -17,12 +17,16 @@ from .filters import (
     should_exclude_path,
     summarize_skipped,
 )
+from .future import FutureTree
+from .plan import plan_rename
 from .safety import (
+    UncommittedCheckError,
     check_directory_safety,
     create_backup,
     has_uncommitted_changes,
 )
 from .steps import (
+    is_real_dir,
     rename_directory_names,
     rename_file_contents,
     rename_file_names,
@@ -124,6 +128,12 @@ def _pre_check_safety(
                 )
 
     return collisions, permission_errors
+
+
+def _add_conflicts(collisions: list[dict[str, Any]], future: FutureTree) -> None:
+    """Add what only shows when the whole rename is played through."""
+    known = {item["path"] for item in collisions if item["type"] != "directory"}
+    collisions.extend(c for c in future.conflicts if c["path"] not in known)
 
 
 def _make_error_result(
@@ -232,7 +242,11 @@ def execute_rename(
         if uncommitted_check_fn is not None
         else has_uncommitted_changes
     )
-    if not force and uncommitted_fn(directory):
+    try:
+        uncommitted = not force and uncommitted_fn(directory)
+    except UncommittedCheckError as exc:
+        return _make_error_result(pattern, replacement, directory, str(exc))
+    if uncommitted:
         return _make_error_result(
             pattern,
             replacement,
@@ -285,21 +299,23 @@ def bulk_rename(config: RenameConfig, *, safety_check_fn=None) -> RenameResult:
                 safety_error,
             )
 
-    if config.create_backup and not config.dry_run:
-        create_backup(directory, config.pattern, config.replacement)
+    future = plan_rename(config, directory)
 
     # Lightweight pre-check for collisions and permissions
     # (avoids expensive full dry-run that re-scans all file contents)
     if not config.dry_run:
         collisions, perm_errors = _pre_check_safety(config, directory)
+        _add_conflicts(collisions, future)
         non_dir_collisions = [c for c in collisions if c.get("type") != "directory"]
         if non_dir_collisions:
             return _make_error_result(
                 config.pattern,
                 config.replacement,
                 directory,
-                f"Collisions detected: {len(non_dir_collisions)} target(s) already exist. "
-                "Run dry-run to inspect.",
+                f"Collisions detected: {len(non_dir_collisions)} target(s) exist "
+                "already or would be needed twice. First: "
+                f"{', '.join(c['path'] for c in non_dir_collisions[:5])}. "
+                "Nothing was changed. Run dry-run to inspect.",
             )
         if perm_errors:
             paths = [e["path"] for e in perm_errors[:5]]
@@ -311,10 +327,16 @@ def bulk_rename(config: RenameConfig, *, safety_check_fn=None) -> RenameResult:
                 f"First: {', '.join(paths)}. Run dry-run to inspect all.",
             )
 
+    if config.create_backup and not config.dry_run:
+        create_backup(directory, config.pattern, config.replacement)
+
     # Execute in order (critical for path integrity)
     scan = scan_content(directory, config)
+    scan.skipped.extend(
+        {"path": str(link), "reason": "link_outside"} for link in future.outside_links
+    )
     contents = rename_file_contents(config, directory, files=scan.files)
-    symlink_targets = update_symlink_targets(config, directory)
+    symlink_targets = update_symlink_targets(config, directory, future)
     symlink_names = rename_symlink_names(config, directory)
     file_names = rename_file_names(config, directory)
     dir_names = rename_directory_names(config, directory)
@@ -329,7 +351,11 @@ def bulk_rename(config: RenameConfig, *, safety_check_fn=None) -> RenameResult:
             collisions.append({"type": "file", "path": item["new_path"]})
     for item in dir_names:
         if item.get("target_exists"):
-            collisions.append({"type": "directory", "path": item["new_path"]})
+            # Only a real directory takes the contents in; anything else blocks.
+            kind = "directory" if is_real_dir(Path(item["new_path"])) else "file"
+            collisions.append({"type": kind, "path": item["new_path"]})
+    if config.dry_run:
+        _add_conflicts(collisions, future)
 
     # Detect Django app directory renames and emit warnings
     warnings: list[str] = []

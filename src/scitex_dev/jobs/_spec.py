@@ -83,7 +83,7 @@ class JobSpec:
         ``None`` for ``timer`` and ``cron`` kinds.
     venv
         Optional path to the venv directory that OWNS ``command``,
-        e.g. ``"/home/ywatanabe/proj/scitex-todo/.venv"``. "Leaf owns
+        e.g. ``"/example/projects/scitex-todo/.venv"``. "Leaf owns
         its own venv": a supervised child is a DIFFERENT package from
         scitex-dev (which runs the supervisor), so resolving the
         child's executable via the supervisor's own

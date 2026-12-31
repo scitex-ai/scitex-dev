@@ -41,6 +41,9 @@
 Bootstrap: docker
 From: ubuntu:24.04
 
+%arguments
+    PYTHON_VERSIONS=3.11 3.12 3.13
+
 %post
     set -eu
     export DEBIAN_FRONTEND=noninteractive
@@ -209,7 +212,9 @@ From: ubuntu:24.04
     # (torch/torchaudio/…) to the download.pytorch.org/whl/cpu index, keeping
     # the SIF lean. Applied to the whole resolve so transitive torch deps (via
     # scitex-nn/dsp) also stay CPU.
-    for V in 3.11 3.12 3.13; do
+    # A GitHub-hosted matrix leg builds just its interpreter. The shared
+    # image keeps all three by default.
+    for V in {{ PYTHON_VERSIONS }}; do
         uv python install "$V"
         uv venv --python "$V" "/opt/venv-$V"
         uv pip install --python "/opt/venv-$V/bin/python" --torch-backend=cpu \

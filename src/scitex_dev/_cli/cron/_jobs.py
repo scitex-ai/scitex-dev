@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Registry of managed cron jobs for `scitex-dev cron`.
 
 A "managed job" is identified by a short slug (the ``name`` argument
@@ -36,8 +35,8 @@ dynamic discovery): one diff, one commit, one PR.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Mapping
 
 
 @dataclass(frozen=True)
@@ -53,7 +52,7 @@ class JobSpec:
 # Per-job shell-line builders live in ``_job_commands`` (extracted under
 # the 512-line cap); re-imported under their original names so existing
 # callers and tests (``_jobs._ecosystem_sync_command`` ...) keep resolving.
-from ._job_commands import (  # noqa: F401
+from ._job_commands import (
     _branch_gc_command,
     _ci_runner_ensure_command,
     _ci_runner_workgc_command,
@@ -67,7 +66,6 @@ from ._job_commands import (  # noqa: F401
     _task_harvest_command,
     _worktree_gc_command,
 )
-
 
 JOB_REGISTRY: Mapping[str, JobSpec] = {
     "ci-runner-policy": JobSpec(
@@ -263,8 +261,8 @@ JOB_REGISTRY: Mapping[str, JobSpec] = {
             "(authority) to Spartan via `scitex-ssh sync` — no --delete, "
             "index.db* excluded (derived state), remote "
             "`scitex-scholar library db build` rebuilds the index after "
-            "each push. Requires scitex-ssh>=1.1.0 ([sync] extra) + rsync "
-            "(scitex-dev SystemDepSpec). Card scholar-library-cross-"
+            "each push. Requires scitex-ssh>=1.1.0, rsync, and a separate "
+            "scitex-scholar>=1.4.3 installation on both hosts. Card scholar-library-cross-"
             "machine-sync-20260701. Log at "
             "$HOME/.scitex/scholar/runtime/logs/cron-library-sync.log."
         ),

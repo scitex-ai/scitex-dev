@@ -59,7 +59,8 @@ class RenameResult:
     collisions: list[dict[str, Any]] = field(default_factory=list)
     permission_errors: list[dict[str, str]] = field(default_factory=list)
     # Paths not edited and why: excluded / unreadable / too_large / binary /
-    # not_utf8. Never silent: counts are also in summary["skipped_by_reason"].
+    # not_utf8 / link_outside (a link to a place outside the directory).
+    # Never silent: counts are also in summary["skipped_by_reason"].
     skipped: list[dict[str, str]] = field(default_factory=list)
     error: str | None = None
 

@@ -194,12 +194,16 @@ GATE_PY="${GATE_PY:-python3}"
 #      when the local branch tracks a remote.
 #   2. `origin/HEAD..HEAD` — fallback when no upstream is set yet
 #      (e.g. brand-new feature branch never pushed).
-#   3. Empty list — degrades gracefully: ruff + import-smoke become
-#      no-ops with an INFO message. Better than failing loud on a
-#      fresh checkout.
+#   3. `origin/develop`, then `origin/main` — `origin/HEAD` exists only
+#      in a clone, not in a repository that got its remote later.
+#   4. Every tracked file — nothing on origin to compare with, so all
+#      of it is new there. "0 files changed" would be a green light for
+#      files nobody looked at.
+# Three dots: what this branch did, not what the other side did since.
 #
 # Filters:
-#   --diff-filter=AM — Added or Modified (skip Deleted / Renamed-only)
+#   --diff-filter=ACMR — a file that was renamed AND changed is listed
+#                      under its new name; Deleted is skipped
 #   -- '*.py'        — Python sources only
 #
 # The list is exported as $CHANGED_PY (newline-separated, may be empty).
@@ -207,17 +211,29 @@ CHANGED_PY=""
 DIFF_RANGE=""
 if git -C "$REPO_ROOT" rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' \
         >/dev/null 2>&1; then
-    DIFF_RANGE='@{upstream}..HEAD'
-elif git -C "$REPO_ROOT" rev-parse --verify origin/HEAD >/dev/null 2>&1; then
-    DIFF_RANGE='origin/HEAD..HEAD'
+    DIFF_RANGE='@{upstream}...HEAD'
+else
+    for base in origin/HEAD origin/develop origin/main; do
+        if git -C "$REPO_ROOT" merge-base "$base" HEAD >/dev/null 2>&1; then
+            DIFF_RANGE="$base...HEAD"
+            break
+        fi
+    done
 fi
 if [[ -n "$DIFF_RANGE" ]]; then
     # `git diff --name-only` with a range is silent on errors; capture
     # and filter to existing files (a rename leftover could otherwise
     # name a path that no longer exists on disk and confuse ruff).
     CHANGED_PY="$(
-        git -C "$REPO_ROOT" diff --name-only --diff-filter=AM \
+        git -C "$REPO_ROOT" diff --name-only --diff-filter=ACMR \
             $DIFF_RANGE -- '*.py' 2>/dev/null \
+            | while IFS= read -r f; do
+                [[ -f "$REPO_ROOT/$f" ]] && echo "$f"
+            done
+    )"
+else
+    CHANGED_PY="$(
+        git -C "$REPO_ROOT" ls-files -- '*.py' \
             | while IFS= read -r f; do
                 [[ -f "$REPO_ROOT/$f" ]] && echo "$f"
             done
@@ -227,7 +243,7 @@ CHANGED_PY_COUNT=0
 if [[ -n "$CHANGED_PY" ]]; then
     CHANGED_PY_COUNT="$(echo "$CHANGED_PY" | wc -l | tr -d ' ')"
 fi
-echo_info "diff scope: $CHANGED_PY_COUNT changed .py file(s) (range=${DIFF_RANGE:-<none>})"
+echo_info "diff scope: $CHANGED_PY_COUNT changed .py file(s) (range=${DIFF_RANGE:-all tracked files})"
 
 # ----------------------------------------------------------------- #
 # Step 1: audit-all --path <repo>                                   #

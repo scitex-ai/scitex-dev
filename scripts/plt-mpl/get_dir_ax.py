@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2025-12-21 13:14:04 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-code/src/scitex/dev/plt/mpl/get_dir_ax.py
+# File: /example/projects/scitex-code/src/scitex/dev/plt/mpl/get_dir_ax.py
 
 
 """Top-level docstring here"""

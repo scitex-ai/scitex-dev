@@ -1,25 +1,7 @@
 # -*- coding: utf-8 -*-
 """PS-230 — retired role vocabulary in package PROSE.
 
-Operator ruling, 2026-08-11 (Telegram):
-
-    「文章が古いっていう問題は、ドックストリングにもスキルにもマークダウン
-      ファイルにも言えることで、これかなり困るんですよね。なので見つけたら
-      その場で直すっていうのがいいような気がするんですけど」
-    — stale prose is a problem in docstrings, in skills and in markdown
-      files alike, and it is a real nuisance; the remedy is to fix it the
-      moment you find it.
-
-Those three surfaces — **docstrings, skills, markdown** — are exactly this
-rule's scope. Fixing-on-sight only works if the stale word is FOUND, and a
-convention nobody is reminded of is forgotten at the moment it matters.
-``_skills/scitex-dev/25_naming-conventions.md`` says so itself:
-
-    The prose pairs (primary/replica, controller/worker, node/origin) are
-    convention until an auditor rule exists — adding one is fair game.
-
-Job NAMES and KINDS were already mechanical (PS-226..PS-229). This closes
-the other half: the words.
+This rule keeps role terminology consistent in package prose.
 
 The table it enforces
 ---------------------

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Per-job crontab-line builders + log targets for the managed registry.
 
 THE CRONTAB LINE CARRIES SCHEDULE + COMMAND, NOTHING ELSE
@@ -273,8 +272,8 @@ def _scholar_library_sync_command() -> str:
     - PRE-SYNC DEDUPE on the authority side quarantines duplicate-DOI
       losers to ``MASTER_quarantine/`` (reversible, never hard-deletes).
 
-    Requires ``scitex-ssh`` (>=1.1.0) + ``scitex-scholar`` (>=1.4.3) —
-    both in the ``[sync]`` extra — and ``rsync`` on the host.
+    Requires ``scitex-ssh`` (>=1.1.0), ``rsync``, and a separate
+    installation of ``scitex-scholar`` (>=1.4.3) on both hosts.
     """
     return exec_command("scholar-library-sync")
 
@@ -297,6 +296,9 @@ JOB_SHELL_BODIES: dict[str, str] = {
     "ci-runner-workgc": "$HOME/.scitex/dev/ci-runner-workgc-cron.sh",
     "ecosystem-sync": "scitex-dev ecosystem sync --yes",
     "scholar-library-sync": (
+        "if ! command -v scitex-scholar >/dev/null; then "
+        "printf '%s\\n' 'Install scitex-scholar>=1.4.3 to run scholar-library-sync.' >&2; "
+        "exit 127; fi; "
         f"scitex-scholar library dedupe --apply --library-root {_SCHOLAR_LIB} && "
         "ssh spartan 'mkdir -p $HOME/.scitex/scholar/library' && "
         f"scitex-ssh sync {_SCHOLAR_LIB}/ spartan:.scitex/scholar/library/ "

@@ -37,7 +37,7 @@ def test_missing_explicit_module_returns_pytest_error_without_running_other_test
 
 
 def initialize_project(directory):
-    subprocess.run(['git','init','--quiet',str(directory)],capture_output=True,text=True,check=True,timeout=10)
+    subprocess.run(['git','init','--quiet',str(directory)],capture_output=True,text=True,check=True,timeout=120)
 
 
 def prepare_missing(directory, layout):

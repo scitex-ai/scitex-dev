@@ -32,7 +32,7 @@ from scitex_dev._cli.cron import _jobs, _worktree_gc
 
 def test_is_managed_path_accepts_claude_worktrees():
     # Arrange
-    p = "/home/u/proj/myrepo/.claude/worktrees/agent-1"
+    p = "/example/projects/myrepo/.claude/worktrees/agent-1"
     # Act
     result = _worktree_gc._is_managed_path(p)
     # Assert
@@ -41,7 +41,7 @@ def test_is_managed_path_accepts_claude_worktrees():
 
 def test_is_managed_path_rejects_bare_worktrees():
     # Arrange — the operator's own worktrees dir (no .claude prefix).
-    p = "/home/u/proj/myrepo/.worktrees/feature-x"
+    p = "/example/projects/myrepo/.worktrees/feature-x"
     # Act
     result = _worktree_gc._is_managed_path(p)
     # Assert
@@ -50,7 +50,7 @@ def test_is_managed_path_rejects_bare_worktrees():
 
 def test_is_managed_path_rejects_random_path():
     # Arrange
-    p = "/home/u/proj/myrepo/src/main.py"
+    p = "/example/projects/myrepo/src/main.py"
     # Act
     result = _worktree_gc._is_managed_path(p)
     # Assert
@@ -114,15 +114,15 @@ class _ScriptedGitRunner:
 # multi-worktree fixture out of every test body so each test stays
 # single-assertion (STX-TQ007).
 _PORCELAIN_HEADER = (
-    "worktree /home/u/proj/myrepo\n"
+    "worktree /example/projects/myrepo\n"
     "HEAD abc\n"
     "branch refs/heads/develop\n"
     "\n"
-    "worktree /home/u/proj/myrepo/.claude/worktrees/agent-1\n"
+    "worktree /example/projects/myrepo/.claude/worktrees/agent-1\n"
     "HEAD def\n"
     "branch refs/heads/feat/x\n"
     "\n"
-    "worktree /home/u/proj/myrepo/.worktrees/operator-x\n"
+    "worktree /example/projects/myrepo/.worktrees/operator-x\n"
     "HEAD ghi\n"
     "branch refs/heads/operator-x\n"
 )
@@ -135,9 +135,9 @@ def test_list_registered_worktrees_yields_the_managed_segment_path():
         _FakeCompleted(returncode=0, stdout=_PORCELAIN_HEADER),
     )
     # Act
-    out = _worktree_gc._list_registered_worktrees("/home/u/proj/myrepo", runner)
+    out = _worktree_gc._list_registered_worktrees("/example/projects/myrepo", runner)
     # Assert
-    assert out == ["/home/u/proj/myrepo/.claude/worktrees/agent-1"]
+    assert out == ["/example/projects/myrepo/.claude/worktrees/agent-1"]
 
 
 def test_list_registered_worktrees_returns_empty_on_git_failure():
@@ -253,6 +253,7 @@ def _gc_call_stale(tmp_path):
         now_epoch=time.time(),
         max_age_seconds=86400.0,
         git_runner=runner,
+        goes_with_it=lambda _repo, _path: None,
         dry_run=False,
     )
     return out, runner
@@ -293,6 +294,7 @@ def _gc_call_dry_run(tmp_path):
         now_epoch=time.time(),
         max_age_seconds=86400.0,
         git_runner=runner,
+        goes_with_it=lambda _repo, _path: None,
         dry_run=True,
     )
     return out, runner
@@ -339,6 +341,7 @@ def _gc_call_git_refusal(tmp_path):
         now_epoch=time.time(),
         max_age_seconds=86400.0,
         git_runner=runner,
+        goes_with_it=lambda _repo, _path: None,
         dry_run=False,
     )
     return out, wt
@@ -411,6 +414,7 @@ def _run_once_managed_and_protected(tmp_path):
         roots=[str(tmp_path)],
         max_age_days=1.0,
         git_runner=runner,
+        goes_with_it=lambda _repo, _path: None,
         out=out_buf,
     )
     return result, runner, managed, protected
@@ -582,7 +586,7 @@ def test_gitdir_targets_container_recognises_work_prefix(tmp_path):
 def test_gitdir_targets_container_rejects_host_path(tmp_path):
     # Arrange — a normal host worktree's gitdir lives under the user home.
     gitdir_file = tmp_path / "gitdir"
-    gitdir_file.write_text("/home/u/proj/myrepo/.claude/worktrees/agent-1/.git\n")
+    gitdir_file.write_text("/example/projects/myrepo/.claude/worktrees/agent-1/.git\n")
     # Act
     result = _worktree_gc._gitdir_targets_container(gitdir_file)
     # Assert
@@ -616,8 +620,8 @@ def test_has_container_worktree_false_when_only_host_entries(tmp_path):
     repo = _make_main_repo_with_worktree_registry(
         tmp_path,
         [
-            "/home/u/proj/myrepo/.claude/worktrees/agent-1/.git",
-            "/home/u/proj/myrepo/.claude/worktrees/agent-2/.git",
+            "/example/projects/myrepo/.claude/worktrees/agent-1/.git",
+            "/example/projects/myrepo/.claude/worktrees/agent-2/.git",
         ],
     )
     # Act
@@ -658,7 +662,7 @@ def test_safe_prune_skips_when_container_worktree_present_runner_not_called(tmp_
     repo = _make_main_repo_with_worktree_registry(
         tmp_path,
         [
-            "/home/u/proj/myrepo/.claude/worktrees/agent-1/.git",
+            "/example/projects/myrepo/.claude/worktrees/agent-1/.git",
             "/work/.worktrees/m4-integration/.git",
         ],
     )
@@ -676,7 +680,7 @@ def test_safe_prune_invokes_prune_when_no_container_worktree_returns_true(tmp_pa
     # Arrange — host-only registry; prune is safe.
     repo = _make_main_repo_with_worktree_registry(
         tmp_path,
-        ["/home/u/proj/myrepo/.claude/worktrees/agent-1/.git"],
+        ["/example/projects/myrepo/.claude/worktrees/agent-1/.git"],
     )
     runner = _ScriptedGitRunner().when(
         lambda argv: argv[-1] == "prune",
@@ -693,7 +697,7 @@ def test_safe_prune_invokes_prune_when_no_container_worktree_runner_called(tmp_p
     # with ``worktree prune`` (not just that the helper returned True).
     repo = _make_main_repo_with_worktree_registry(
         tmp_path,
-        ["/home/u/proj/myrepo/.claude/worktrees/agent-1/.git"],
+        ["/example/projects/myrepo/.claude/worktrees/agent-1/.git"],
     )
     runner = _ScriptedGitRunner().when(
         lambda argv: argv[-1] == "prune",

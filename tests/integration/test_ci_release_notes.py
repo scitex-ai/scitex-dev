@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -16,8 +17,8 @@ def release_notes_step():
     workflow = yaml.safe_load(WORKFLOW.read_text())
     return next(
         step["run"]
-        for step in workflow["jobs"]["release"]["steps"]
-        if step.get("name") == "Extract release notes from CHANGELOG.md"
+        for step in workflow["jobs"]["prove"]["steps"]
+        if step.get("id") == "commit"
     )
 
 
@@ -43,7 +44,7 @@ def release_notes_step():
         ),
         (
             "## [Unreleased]\n- Pending.\n",
-            "Release v0.62.29. See CHANGELOG.md for details.",
+            None,
         ),
     ],
 )
@@ -52,7 +53,38 @@ def test_release_notes_selects_literal_heading(
 ):
     # Arrange
     (tmp_path / "CHANGELOG.md").write_text(changelog)
-    environment = {"PATH": os.defpath, "RELEASE_TAG": "v0.62.29"}
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "0.62.29"\n')
+    # Supply first-parent evidence from a real, disposable repository.
+    git_env = {
+        "PATH": os.defpath,
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_AUTHOR_NAME": "Release notes fixture",
+        "GIT_AUTHOR_EMAIL": "notes@example.invalid",
+        "GIT_COMMITTER_NAME": "Release notes fixture",
+        "GIT_COMMITTER_EMAIL": "notes@example.invalid",
+    }
+    for args in (
+        ("init", "-q"),
+        ("commit", "--allow-empty", "-qm", "Release fixture"),
+        ("update-ref", "refs/remotes/origin/main", "HEAD"),
+    ):
+        subprocess.run(["git", "-C", str(tmp_path), *args], env=git_env, check=True)
+    # The release machine has python3 in /usr/bin. The test image has it only
+    # under /opt, so the step gets the interpreter that runs this test.
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    python3 = tools / "python3"
+    python3.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    python3.chmod(0o755)
+    output = tmp_path / "output"
+    environment = {
+        **git_env,
+        "PATH": f"{tools}:{os.defpath}",
+        "TAG": "v0.62.29",
+        "RUNNER_TEMP": str(tmp_path),
+        "GITHUB_OUTPUT": str(output),
+    }
 
     # Act
     result = subprocess.run(
@@ -65,9 +97,7 @@ def test_release_notes_selects_literal_heading(
     )
 
     # Assert
-    observed = {
-        "returncode": result.returncode,
-        "stderr": result.stderr,
-        "notes": (tmp_path / "release-notes.md").read_text().strip(),
-    }
-    assert observed == {"returncode": 0, "stderr": "", "notes": expected}
+    notes = tmp_path / "notes/notes.md"
+    written = notes.read_text().strip() if notes.exists() else "no notes file"
+    observed = (result.returncode, written, output.exists())
+    assert observed == ((1, "", False) if expected is None else (0, expected, True)), result.stderr

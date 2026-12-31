@@ -35,7 +35,7 @@ from scitex_dev._cli.audit._diff import (
 # groups, and a PATH rather than a dist after them).
 UNPARSABLE_ERRO = (
     "ERRO:   [E] [PS-221 §3 public-extra-not-closed-under-all] "
-    "/home/ywatanabe/proj/scitex-io/pyproject.toml: requirement "
+    "/example/projects/scitex-io/pyproject.toml: requirement "
     "`pytest>=7.0` in PUBLIC extra"
 )
 
@@ -100,7 +100,7 @@ def test_same_finding_under_a_different_checkout_root_keys_identically():
     # Arrange — HEAD and the detached baseline worktree live at
     # different absolute paths by construction.
     head = UNPARSABLE_ERRO
-    base = UNPARSABLE_ERRO.replace("/home/ywatanabe/proj", "/tmp/base-wt")
+    base = UNPARSABLE_ERRO.replace("/example/projects", "/tmp/base-wt")
     # Act
     net_new = compute_net_new(head, base)
     # Assert
@@ -111,7 +111,7 @@ def test_same_finding_under_a_different_checkout_root_keys_identically():
 # the project-structure auditor for every repo that has any findings. This
 # shape is what blocked merges repo-wide until 2026-07-31.
 UNPARSABLE_ERRO_DIR = (
-    "ERRO: scitex-todo (/home/ywatanabe/proj/scitex-cards/.worktrees/floor): "
+    "ERRO: scitex-todo (/example/projects/scitex-cards/.worktrees/floor): "
     "project-structure: 14 error(s), 56 warning(s), 4 info"
 )
 
@@ -120,7 +120,7 @@ def test_same_finding_under_a_different_checkout_NAME_keys_identically():
     """The directory-path case, which the prefix-only test above cannot reach.
 
     `test_same_finding_under_a_different_checkout_root_keys_identically`
-    varies the path PREFIX (/home/ywatanabe/proj -> /tmp/base-wt), and
+    varies the path PREFIX (/example/projects -> /tmp/base-wt), and
     `_ABS_PATH_RE` strips prefixes correctly, so it passed throughout.
 
     A DIRECTORY subject has no trailing slash, so the regex leaves its LAST
@@ -130,8 +130,8 @@ def test_same_finding_under_a_different_checkout_NAME_keys_identically():
     the pair differing only by `(floor)` vs `(base-a6be1f14)`.
     """
     # Arrange -- same finding, same counts, two worktree NAMES.
-    head_root = "/home/ywatanabe/proj/scitex-cards/.worktrees/floor"
-    base_root = "/home/ywatanabe/proj/scitex-cards/.worktrees/base-a6be1f14"
+    head_root = "/example/projects/scitex-cards/.worktrees/floor"
+    base_root = "/example/projects/scitex-cards/.worktrees/base-a6be1f14"
     base = UNPARSABLE_ERRO_DIR.replace(head_root, base_root)
     roots = (head_root, base_root)
     # Act
@@ -151,8 +151,8 @@ def test_directory_finding_under_two_checkout_names_keys_identically():
     whose identity `roots` actually decides.
     """
     # Arrange
-    head_root = "/home/ywatanabe/proj/scitex-cards/.worktrees/floor"
-    base_root = "/home/ywatanabe/proj/scitex-cards/.worktrees/base-a6be1f14"
+    head_root = "/example/projects/scitex-cards/.worktrees/floor"
+    base_root = "/example/projects/scitex-cards/.worktrees/base-a6be1f14"
     base = UNPARSABLE_ERRO_DIR_NOT_A_TALLY.replace(head_root, base_root)
     roots = (head_root, base_root)
     # Act
@@ -173,7 +173,7 @@ def test_directory_finding_under_two_checkout_names_keys_identically():
 # fixture keeps the parameter under test for the next directory-subject
 # finding rather than letting the guard quietly become unreachable.
 UNPARSABLE_ERRO_DIR_NOT_A_TALLY = (
-    "ERRO: scitex-todo (/home/ywatanabe/proj/scitex-cards/.worktrees/floor): "
+    "ERRO: scitex-todo (/example/projects/scitex-cards/.worktrees/floor): "
     "project-structure: scan halted before completion"
 )
 
@@ -207,7 +207,7 @@ def test_roots_changes_no_ATTRIBUTABLE_key_among_emitted_shapes():
     comment, and add the new shape to the fixtures above.
     """
     # Arrange
-    roots = ("/home/ywatanabe/proj/scitex-cards/.worktrees/floor",)
+    roots = ("/example/projects/scitex-cards/.worktrees/floor",)
 
     def _attributable(line, **kw):
         return {k for k in extract_violation_keys(line, **kw) if is_attributable(k)}
@@ -257,7 +257,7 @@ def test_two_different_files_do_not_collapse_when_roots_are_stripped():
     to avoid, so it is asserted rather than assumed.
     """
     # Arrange
-    root = "/home/ywatanabe/proj/scitex-io"
+    root = "/example/projects/scitex-io"
     a = f"ERRO:   [E] [PS-221 §3 x] {root}/src/a.py: requirement `p` in PUBLIC extra"
     b = f"ERRO:   [E] [PS-221 §3 x] {root}/src/b.py: requirement `p` in PUBLIC extra"
     # Act
