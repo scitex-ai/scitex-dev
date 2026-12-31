@@ -50,6 +50,10 @@ def register_host_commands(main: click.Group) -> click.Group:
                 Example("{prog} host list", "Table of every registered host."),
                 Example("{prog} host show spartan", "Full record for one host."),
                 Example(
+                    "{prog} host update-registry --dry-run",
+                    "What this machine's hosts.yaml holds and lacks.",
+                ),
+                Example(
                     "{prog} host resolve spartan --field scitex_root",
                     "Just the scitex_root field, for shell scripting.",
                 ),
@@ -64,6 +68,7 @@ def register_host_commands(main: click.Group) -> click.Group:
     _register_list(host)
     _register_show(host)
     _register_resolve(host)
+    _register_update(host)
     return host
 
 
@@ -211,6 +216,73 @@ def _register_resolve(host: click.Group) -> None:
 
         value = getattr(record, field)
         click.echo(value if value is not None else "")
+
+
+def _register_update(host: click.Group) -> None:
+    @host.command(
+        "update-registry",
+        cls=SpecCommand,
+        help_spec=CliHelp(
+            summary="Add what this machine's hosts.yaml lacks; overwrite nothing.",
+            description=(
+                "A later version no longer ships the list of machines and "
+                "addresses, so each machine needs it in its own file. "
+                "Existing values, comments and order stay, and the file "
+                "becomes readable by its owner only (mode 600). The report "
+                "gives names, never addresses.",
+            ),
+            examples=(
+                Example(
+                    "{prog} host update-registry --dry-run",
+                    "Look only: names held, names missing, file mode.",
+                ),
+                Example("{prog} host update-registry --yes", "Add what is missing."),
+            ),
+        ),
+    )
+    @click.option("--dry-run", is_flag=True, help="Report only; change nothing.")
+    @click.option("--yes", "-y", is_flag=True, help="Write the file.")
+    @click.option("--json", "as_json", is_flag=True, help="Output as structured JSON.")
+    @click.option(
+        "--hosts-file",
+        "hosts_file",
+        type=click.Path(dir_okay=False),
+        default=None,
+        help=_HOSTS_FILE_HELP,
+    )
+    def _update(
+        dry_run: bool, yes: bool, as_json: bool, hosts_file: str | None
+    ) -> None:
+        from .._core.errors import ScitexError
+        from ..hosts import get_hosts_yaml_path, resolve_hosts_yaml_for_write
+        from ..hosts._fill import fill_hosts_yaml
+
+        write = yes and not dry_run
+        if not write and not dry_run:
+            raise click.UsageError("Add --yes to write, or --dry-run to look.")
+        try:
+            find = resolve_hosts_yaml_for_write if write else get_hosts_yaml_path
+            report = fill_hosts_yaml(find(hosts_file), write=write)
+        except ScitexError as exc:
+            _fail(exc)
+            return
+        if as_json:
+            click.echo(json.dumps(report.to_dict(), indent=2))
+            return
+        verb = "added" if report.written else "missing"
+        mode = f"mode {report.mode}" if report.existed else "did not exist"
+        if report.written:
+            mode += ", now 600"
+        rows = (
+            ("file", f"{report.path} ({mode})"),
+            ("held", ", ".join(report.held)),
+            (f"{verb} machines", ", ".join(report.missing_hosts)),
+            (f"{verb} fields", ", ".join(report.missing_fields)),
+            ("kept, differs", ", ".join(report.kept_different)),
+            ("complete", "yes" if report.complete else "no"),
+        )
+        for label, value in rows:
+            click.echo(f"{label + ':':18s} {value or '-'}")
 
 
 # EOF

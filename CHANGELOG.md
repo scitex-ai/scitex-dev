@@ -10,6 +10,19 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.78.0] - 2027-01-01
+
+### Added
+
+- `scitex-dev host update-registry` completes a machine's private
+  `hosts.yaml` with the machines and addresses it lacks and overwrites
+  nothing. `--dry-run` only reports which names the file holds and lacks. A
+  later version will no longer ship this list, so run it on every machine.
+
+### Changed
+
+- `hosts.yaml` is written with mode 600, and a new one is complete.
+
 ## [0.77.0] - 2027-01-01
 
 ### Added
