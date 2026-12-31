@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -69,9 +70,17 @@ def test_release_notes_selects_literal_heading(
         ("update-ref", "refs/remotes/origin/main", "HEAD"),
     ):
         subprocess.run(["git", "-C", str(tmp_path), *args], env=git_env, check=True)
+    # The release machine has python3 in /usr/bin. The test image has it only
+    # under /opt, so the step gets the interpreter that runs this test.
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    python3 = tools / "python3"
+    python3.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    python3.chmod(0o755)
     output = tmp_path / "output"
     environment = {
         **git_env,
+        "PATH": f"{tools}:{os.defpath}",
         "TAG": "v0.62.29",
         "RUNNER_TEMP": str(tmp_path),
         "GITHUB_OUTPUT": str(output),
@@ -89,5 +98,6 @@ def test_release_notes_selects_literal_heading(
 
     # Assert
     notes = tmp_path / "notes/notes.md"
-    observed = (result.returncode, notes.read_text().strip(), output.exists())
-    assert observed == ((1, "", False) if expected is None else (0, expected, True))
+    written = notes.read_text().strip() if notes.exists() else "no notes file"
+    observed = (result.returncode, written, output.exists())
+    assert observed == ((1, "", False) if expected is None else (0, expected, True)), result.stderr
