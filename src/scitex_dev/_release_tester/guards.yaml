@@ -23,7 +23,7 @@ cases:
     tool_input: {command: "pytest tests/ -x"}
     env: {SAC_HPC_LOGIN_TEST_HOSTNAME: spartan-login1.hpc.unimelb.edu.au}
   - {guard: enforce_worktree_path.sh, tool_name: Bash, tool_input: {command: "git worktree add /tmp/myworktree develop"}}
-  - {guard: deny_redirect_into_dotfiles.sh, tool_name: Bash, tool_input: {command: "cmd 2> /home/ywatanabe/.dotfiles/err.log"}}
+  - {guard: deny_redirect_into_dotfiles.sh, tool_name: Bash, tool_input: {command: "cmd 2> /example/home/.dotfiles/err.log"}}
   - {guard: deny_broad_env_dump.sh, tool_name: Bash, tool_input: {command: "printenv"}}
   - guard: deny_reload_watch_on_worktree_bloat.sh
     tool_name: Bash
@@ -36,7 +36,7 @@ cases:
   - {guard: deny_hand_placed_scripts.sh, tool_name: Bash, tool_input: {command: "echo hi > $HOME/x.sh"}}
   - guard: deny_hand_placed_scripts.sh
     tool_name: Write
-    tool_input: {file_path: /home/ywatanabe/x.sh, content: "echo hi"}
+    tool_input: {file_path: /example/home/x.sh, content: "echo hi"}
   - {guard: deny_edit_on_main_branch.sh, tool_name: Write, tool_input: {file_path: "{main}/tracked.py", content: "x=1"}}
   - {guard: limit_line_numbers.sh, tool_name: Write, tool_input: {file_path: "{worktree}/src/long.py", content: "{600 lines}"}}
   # Fails until somebody writes its list, project-switch/project-root-pollution-criteria.yaml: no copy has one.

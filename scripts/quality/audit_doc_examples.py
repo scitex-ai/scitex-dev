@@ -15,7 +15,7 @@ and needs updating.
 
 Usage:
     python3.11 scripts/audit_doc_examples.py
-    python3.11 scripts/audit_doc_examples.py --projects-root /home/ywatanabe/proj
+    python3.11 scripts/audit_doc_examples.py --projects-root /example/home/proj
 """
 
 from __future__ import annotations
@@ -138,7 +138,7 @@ def main() -> int:
     parser.add_argument(
         "--projects-root",
         type=Path,
-        default=Path("/home/ywatanabe/proj"),
+        default=Path.home() / "proj",
     )
     args = parser.parse_args()
 

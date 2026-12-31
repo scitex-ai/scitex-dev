@@ -202,7 +202,7 @@ def install_all(
     no_deps: pass ``--no-deps``. THIS IS THE OTHER HALF OF ``upgrade`` ON A
              SHARED VENV, and it was found the hard way.
 
-             MEASURED 2026-08-17 on /home/ywatanabe/.venv: a `-U` editable
+             MEASURED 2026-08-17 on /example/home/.venv: a `-U` editable
              pass over 22 ecosystem checkouts reported ``ok=22 fail=0`` and
              left scitex-dev, scitex-cards and figrecipe resolving to
              site-packages WHEELS rather than their checkouts. A control

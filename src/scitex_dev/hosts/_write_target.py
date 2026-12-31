@@ -16,7 +16,7 @@ registered when nothing had been registered.
 
 The two files make this very hard to notice:
 
-    /home/ywatanabe/.scitex/dev/hosts.yaml   inode 1253677   mtime 07-29
+    /example/home/.scitex/dev/hosts.yaml   inode 1253677   mtime 07-29
     /home/agent/.scitex/dev/hosts.yaml       inode 5459493   mtime 07-18
     md5: IDENTICAL
 
@@ -54,7 +54,7 @@ write the registry by the default path.** That is the intended consequence,
 not an oversight — but it means the work must move rather than stop, and the
 error says where to. Measured on the bare host (scitex-hpc, 2026-08-05):
 
-    PRESENT   /home/ywatanabe/.scitex/dev/hosts.yaml   inode 1253677
+    PRESENT   /example/home/.scitex/dev/hosts.yaml   inode 1253677
     ABSENT    /home/agent/...   — `/home/agent` does not exist there at all
 
 So on the host exactly one registry is visible and the write proceeds
@@ -69,7 +69,7 @@ exist. The override is better suited to tests and to hosts with a
 non-standard layout.
 
 Worth knowing, and deliberately not acted on: a container's
-``/home/ywatanabe`` is a BIND MOUNT of the real file — same inode, 1253677,
+``/example/home`` is a BIND MOUNT of the real file — same inode, 1253677,
 from inside and outside. A write there WOULD land correctly. The guard still
 refuses, because the refusal is not "this path is wrong", it is "the writer
 cannot prove which of the two is right". Refusing on ambiguity rather than on

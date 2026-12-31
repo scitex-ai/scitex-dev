@@ -104,7 +104,7 @@ def test_absolute_path_flat_script_flags_s009():
     # Arrange
     cfg = _research_cfg()
     # Act
-    issues = lint_source(_SRC, "/home/u/proj/scripts/calc_pac.py", cfg)
+    issues = lint_source(_SRC, "/example/projects/scripts/calc_pac.py", cfg)
     # Assert
     assert "STX-S009" in _ids(issues)
 

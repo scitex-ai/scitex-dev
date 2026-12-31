@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Timestamp: "2026-02-26 11:12:34 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-python/src/scitex/_dev/_dashboard/_app.py
+# File: /example/projects/scitex-python/src/scitex/_dev/_dashboard/_app.py
 
 # Timestamp: 2026-02-02
 

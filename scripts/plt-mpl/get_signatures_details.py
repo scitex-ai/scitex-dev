@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 # Timestamp: "2025-12-21 13:43:59 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-code/src/scitex/dev/plt/mpl/get_signatures_details.py
+# File: /example/projects/scitex-code/src/scitex/dev/plt/mpl/get_signatures_details.py
 
 
 """Extract signatures with *args/**kwargs flattened from matplotlib plotting functions."""

@@ -147,7 +147,7 @@ _TALLY_RE = re.compile(
 # Absolute checkout roots differ between HEAD and the temporary baseline
 # worktree, so a raw-text identity MUST drop them — otherwise every
 # unparsed line reads as net-new on every run and the gate blocks
-# everything. Collapses ``/home/x/proj/pkg/src/a.py`` to ``a.py``.
+# everything. Collapses ``/example/projects/pkg/src/a.py`` to ``a.py``.
 _ABS_PATH_RE = re.compile(r"(?<![\w.])/(?:[\w.\-]+/)+")
 
 

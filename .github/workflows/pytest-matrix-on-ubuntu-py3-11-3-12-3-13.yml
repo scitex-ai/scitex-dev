@@ -38,14 +38,14 @@ jobs:
     uses: scitex-ai/.github/.github/workflows/ci-sif-matrix.yml@main
     with:
       suite: matrix
-      runs_on: ${{ vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || '["ubuntu-24.04"]' }}
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   matrix-evidence:
     needs: [immutable-matrix]
     if: ${{ always() }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
       actions: read
@@ -142,7 +142,7 @@ jobs:
     name: pytest-matrix-on-ubuntu-py${{ matrix.python-version }}
     needs: [immutable-matrix, matrix-evidence]
     if: ${{ always() }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
     strategy:

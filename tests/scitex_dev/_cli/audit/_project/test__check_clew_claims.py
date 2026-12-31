@@ -113,7 +113,7 @@ if __name__ == "__main__":
 '''
 
 
-PAPER_REPO = Path("/home/ywatanabe/proj/paper-scitex-clew")
+PAPER_REPO = Path("/example/projects/paper-scitex-clew")
 HISTORICAL_PATH = (
     "scripts/cohorts/_shared/prompts/examples/cohort_a_capsule_01_minimal/"
     "scripts/agent/03_register_claims.py"

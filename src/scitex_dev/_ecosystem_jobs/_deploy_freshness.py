@@ -368,7 +368,7 @@ def _editable_source_dir(direct_url_text: str | None) -> str | None:
 
     PEP 610 shape for an editable install::
 
-        {"url": "file:///home/op/proj/scitex-todo",
+        {"url": "file:///example/projects/scitex-todo",
          "dir_info": {"editable": true}}
 
     Returns the local filesystem path (``file://`` stripped) ONLY when

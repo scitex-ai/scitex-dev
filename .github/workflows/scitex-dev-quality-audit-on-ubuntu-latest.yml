@@ -31,7 +31,7 @@ jobs:
   workspace-audit:
     # Keep the full original self-audit and editable-source/interpreter fences.
     # This hosted job cannot bypass the native reusable-workflow group boundary.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -66,7 +66,7 @@ jobs:
         # LOOK IN ~/.local/bin BEFORE GIVING UP. Measured 2026-08-12: this step
         # failed on the self-hosted runner with "sudo: a password is required"
         # while `fd` was installed the whole time at
-        # /home/ywatanabe/.local/bin/fd. That directory is added to PATH by the
+        # /example/home/.local/bin/fd. That directory is added to PATH by the
         # login shell's profile, which a non-interactive Actions step does not
         # source — so `command -v fd` says absent, the else branch runs, and the
         # job dies on a package install it never needed.
@@ -219,7 +219,7 @@ jobs:
     # Original required name reflects only the genuine full own-code audit.
     needs: [workspace-audit]
     if: ${{ always() }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
     steps:

@@ -38,7 +38,7 @@ The defect, precisely
 active at commit time, which differs per machine and per shell::
 
     same repo, same .pre-commit-config.yaml, two machines:
-      host      → /home/ywatanabe/.env-3.11/bin/pytest   (py3.11)
+      host      → /example/home/.env-3.11/bin/pytest   (py3.11)
       container → /opt/venv-sac/bin/pytest               (py3.12, no repo deps)
 
 Declaring ``pytest`` in ``[project.optional-dependencies].dev`` does NOT fix this:

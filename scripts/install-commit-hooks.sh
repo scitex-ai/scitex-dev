@@ -1,7 +1,7 @@
 #!/bin/bash
 # Install commit-msg hook that rejects Claude Co-Authored-By trailer across
 # all scitex-* / scitex-lead / scitex-agent-container / scitex-python clones
-# under /home/ywatanabe/proj/.
+# under PROJECTS_ROOT (defaults to ~/proj).
 #
 # Why: scitex repos use CLA Assistant. The Co-Authored-By Claude trailer trips
 # CLA as an unsigned contributor. Operator decision (2026-05-19): drop the
@@ -20,6 +20,8 @@ if [ ! -f "$HOOK_SRC" ]; then
     echo "ERROR: hook source not found at $HOOK_SRC" >&2
     exit 1
 fi
+
+PROJECTS_ROOT="${PROJECTS_ROOT:-$HOME/proj}"
 
 INSTALLED=0
 SKIPPED=0
@@ -45,14 +47,14 @@ install_to() {
 }
 
 # Standard scitex-* layout
-for d in /home/ywatanabe/proj/scitex-*; do
+for d in "$PROJECTS_ROOT"/scitex-*; do
     install_to "$d"
 done
 
 # Plus the non-glob siblings
-for d in /home/ywatanabe/proj/scitex-lead \
-    /home/ywatanabe/proj/scitex-agent-container \
-    /home/ywatanabe/proj/scitex-python; do
+for d in "$PROJECTS_ROOT"/scitex-lead \
+    "$PROJECTS_ROOT"/scitex-agent-container \
+    "$PROJECTS_ROOT"/scitex-python; do
     install_to "$d"
 done
 

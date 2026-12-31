@@ -94,8 +94,8 @@ def _fully_current_editable_but_fossil_metadata() -> StaticSources:
         install_kind="editable",
         effective_version="0.31.0+dev",
         metadata_version="0.21.21",  # the fossil, far behind PyPI
-        module_origin="/home/dev/proj/scitex-dev/src/scitex_dev/__init__.py",
-        executable="/home/dev/proj/scitex-dev/.venv/bin/python3",
+        module_origin="/example/projects/scitex-dev/src/scitex_dev/__init__.py",
+        executable="/example/projects/scitex-dev/.venv/bin/python3",
         pypi_latest="0.31.0",
         pypi_versions={"0.30.0", "0.30.1", "0.31.0"},
         git_tags=["v0.30.0", "v0.30.1", "v0.31.0"],

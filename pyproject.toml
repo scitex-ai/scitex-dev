@@ -33,7 +33,6 @@ keywords = ["scitex", "developer-tools", "documentation", "llm-friendly", "mcp"]
 #   fastmcp        — the MCP server surface (was [mcp])
 #   newb           — `scitex-dev skills self-explain` (was [skills])
 #   scitex-ssh     — the scholar-library-sync cron job's `scitex-ssh sync`
-#   scitex-scholar — that job's `library dedupe` / `library db build`
 #                    (both were [sync]; CLI-invoked at cron runtime, so a
 #                    missing script failed in a job log nobody was reading)
 #   Pillow         — `_icons.generate_png` / `icons generate` PNG output
@@ -53,7 +52,6 @@ dependencies = [
     "fastmcp>=2.0.0",
     "newb>=0.3.0",
     "scitex-ssh>=1.1.0",
-    "scitex-scholar>=1.4.3",
     "Pillow>=9.2.0",
     "tomlkit>=0.12.0",
     "textual>=0.50.0",

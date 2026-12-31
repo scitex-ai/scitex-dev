@@ -105,7 +105,7 @@ DEFAULT_DATABASE: Final[str] = "scitex"
 #: loses all of it the moment the image is rebuilt.
 #:
 #: Measured on scitex-compute-04, 2026-08-10:
-#:     /home/ywatanabe   ext4                  <- host bind, survives
+#:     /example/home   ext4                  <- host bind, survives
 #:     /                 fuse.fuse-overlayfs   <- container-local, does not
 _EPHEMERAL_FSTYPES: Final[frozenset[str]] = frozenset(
     {"overlay", "overlayfs", "fuse.fuse-overlayfs", "fuse-overlayfs", "tmpfs"}

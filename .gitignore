@@ -53,3 +53,7 @@ unknown_out/
 # it is moved to .old/<timestamp>/ instead — so this directory accumulates
 # superseded files by design and must never be committed.
 .old/
+
+# Local Sphinx build state.
+/src/scitex_dev/_sphinx_html/.buildinfo*
+/src/scitex_dev/_sphinx_html/.doctrees/

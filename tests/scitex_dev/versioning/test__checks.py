@@ -304,15 +304,15 @@ def test_shadowed_old_install_origin_is_named():
         install_kind="wheel",
         effective_version="0.29.0",
         metadata_version="0.29.0",
-        module_origin="/home/x/proj/old/.venv/lib/scitex_dev/__init__.py",
-        executable="/home/x/proj/old/.venv/bin/python3",
+        module_origin="/example/projects/old/.venv/lib/scitex_dev/__init__.py",
+        executable="/example/projects/old/.venv/bin/python3",
         pypi_latest="0.31.0",
     )
     # Act
     report = build_report(CFG, sources, now=1.0)
     currency = report.findings[0]
     # Assert
-    assert "/home/x/proj/old/.venv/lib/scitex_dev/__init__.py" in currency.summary
+    assert "/example/projects/old/.venv/lib/scitex_dev/__init__.py" in currency.summary
 
 
 # -- aggregate: blind report is UNKNOWN, incident replay is STALE ----------
