@@ -38,6 +38,13 @@ Two halves:
    - editable install: HEAD behind its tracking remote (reuses the
      editable-drift git machinery).
 
+GRACE TIME: a new release must not stop every command the moment it is seen.
+At ``error`` severity a wheel install that is merely behind WARNS for
+``$SCITEX_DEV_CURRENCY_GRACE_HOURS`` (default 72) and raises afterwards. The
+time runs from the first moment this machine found the INSTALLED version
+behind, so further releases do not prolong it. ``0`` raises at once. A broken
+install has no grace time, and neither has an editable one.
+
 Severity: explicit arg > ``$SCITEX_DEV_CURRENCY_SEVERITY`` >
 ``currency_severity`` knob (config.yaml → knob-state.json) > default
 ``error``. ``error`` raises :class:`StalenessError` (message carries the
@@ -53,6 +60,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import math
 import os
 import re
 import subprocess
@@ -60,6 +68,7 @@ import sys
 import time
 from importlib.metadata import Distribution
 from pathlib import Path
+from typing import NamedTuple
 
 from scitex_dev._release.check_editable_drift import (
     _cached_latest,
@@ -73,10 +82,13 @@ from scitex_dev._release.dist_info_integrity import AMBIGUOUS_METADATA_REMEDY
 
 _ENV_BYPASS = "SCITEX_DEV_NO_CURRENCY_GATE"
 _ENV_SEVERITY = "SCITEX_DEV_CURRENCY_SEVERITY"
+_ENV_GRACE_HOURS = "SCITEX_DEV_CURRENCY_GRACE_HOURS"
 _ENV_CACHE_DIR = "SCITEX_DEV_VERSION_CACHE_DIR"
 _ENV_NO_REFRESH = "SCITEX_DEV_NO_CURRENCY_REFRESH"
 _SEVERITIES = ("silent", "warn", "error")
 _DEFAULT_SEVERITY = "error"
+# Long enough to cover a weekend.
+_DEFAULT_GRACE_HOURS = 72.0
 # Cache entries older than this trigger an opportunistic background refresh.
 # A present-but-old entry is still COMPARED (versions only move forward, so
 # "behind an old latest" implies "behind the current latest").
@@ -336,8 +348,74 @@ def _maybe_refresh_cache(dist_name: str, fetched_at: float) -> None:
         pass
 
 
-def _freshness_message(dist_name: str, search_paths: list[str]) -> str | None:
-    """FRESHNESS half — stale message or None. Fail-safe by construction:
+class _Behind(NamedTuple):
+    """A freshness finding. ``installed`` is None for an editable install."""
+
+    message: str
+    installed: str | None = None
+    latest: str | None = None
+
+
+def _resolve_grace_hours(explicit: float | None) -> float:
+    """Explicit arg > ``$SCITEX_DEV_CURRENCY_GRACE_HOURS`` > default.
+
+    A bad explicit value is a caller bug and raises; a bad environment value
+    falls back to the default.
+    """
+    if explicit is not None:
+        hours = float(explicit)
+        if not math.isfinite(hours) or hours < 0:
+            raise ValueError(f"grace_hours must be 0 or more, got {explicit!r}")
+        return hours
+    try:
+        hours = float(os.getenv(_ENV_GRACE_HOURS, ""))
+    except ValueError:
+        return _DEFAULT_GRACE_HOURS
+    return hours if math.isfinite(hours) and hours >= 0 else _DEFAULT_GRACE_HOURS
+
+
+def _first_seen_behind(dist_name: str, installed: str) -> float:
+    """When this machine first found ``installed`` behind (now, if just now).
+
+    The modification time of one empty file per installed version. Where it
+    cannot be written the answer stays "now": the gate keeps warning rather
+    than stopping commands on a date it does not have.
+    """
+    marker = _cache_dir() / f"{_canonical(dist_name)}-{installed}.first-behind"
+    try:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            marker.open("x").close()
+        except FileExistsError:
+            pass
+        return marker.stat().st_mtime
+    except OSError:
+        return time.time()
+
+
+def _grace_notice(
+    dist_name: str, behind: _Behind, grace_hours: float
+) -> str | None:
+    """The warning for a release still in its grace time, else None.
+
+    Names NO install command: this text also reaches agents in containers,
+    where installing in place damages the install.
+    """
+    if behind.installed is None or grace_hours == 0:
+        return None
+    ends = _first_seen_behind(dist_name, behind.installed) + grace_hours * 3600
+    if time.time() >= ends:
+        return None
+    until = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(ends))
+    return (
+        f"{dist_name} {behind.installed} is behind latest {behind.latest}; "
+        f"this command still runs, but stops with an error from {until} "
+        f"unless {dist_name} is updated"
+    )
+
+
+def _freshness_finding(dist_name: str, search_paths: list[str]) -> _Behind | None:
+    """FRESHNESS half — finding or None. Fail-safe by construction:
     no cache / offline / no upstream / any error → None (PASS)."""
     try:
         dist_info = _resolved_dist_info(_dist_info_dirs(dist_name, search_paths))
@@ -346,7 +424,8 @@ def _freshness_message(dist_name: str, search_paths: list[str]) -> str | None:
         dist = Distribution.at(dist_info)
         src = _editable_dir_from_meta(dist)
         if src is not None:
-            return _compute_drift(src, distribution=dist_name)
+            drift = _compute_drift(src, distribution=dist_name)
+            return _Behind(drift) if drift else None
         installed = dist.version
         latest, fetched_at = _cached_latest_for(dist_name)
         _maybe_refresh_cache(dist_name, fetched_at)
@@ -354,9 +433,11 @@ def _freshness_message(dist_name: str, search_paths: list[str]) -> str | None:
             return None
         if not _is_older(installed, latest):
             return None
-        return (
+        return _Behind(
             f"{dist_name} {installed} is behind latest {latest} — run: "
-            f"pip install -U {dist_name}"
+            f"pip install -U {dist_name}",
+            installed,
+            latest,
         )
     except Exception:  # noqa: BLE001 — fail-safe: never crash the host app
         return None
@@ -382,6 +463,7 @@ def ensure_current(
     dist_name: str,
     *,
     severity: str | None = None,
+    grace_hours: float | None = None,
     _search_paths: list[str] | None = None,
     _halves: tuple[str, ...] = ("integrity", "freshness"),
 ) -> None:
@@ -390,6 +472,10 @@ def ensure_current(
     Raises :class:`StalenessError` at ``error`` severity (the default) when a
     violation is found; ``warn`` logs and returns; ``silent`` no-ops. See the
     module docstring for the two halves and the fail-safe rules.
+
+    ``grace_hours`` is how long a release may be missed before ``error``
+    raises; until then it warns. ``0`` raises at once, which is also how a
+    caller asks "is this version the latest?" and gets a plain answer.
 
     ``_search_paths`` / ``_halves`` are internal seams (default: ``sys.path``
     and both halves) so tests inject a temp site dir without mocking and the
@@ -407,15 +493,21 @@ def ensure_current(
     if resolved_severity == "silent":
         return
     paths = list(_search_paths) if _search_paths is not None else list(sys.path)
+    grace = _resolve_grace_hours(grace_hours)
     problems: list[str] = []
     if "integrity" in _halves:
         violation = _integrity_violation(dist_name, paths)
         if violation:
             problems.append(violation)
     if "freshness" in _halves:
-        stale = _freshness_message(dist_name, paths)
-        if stale:
-            problems.append(stale)
+        behind = _freshness_finding(dist_name, paths)
+        if behind:
+            if resolved_severity == "error" and not problems:
+                notice = _grace_notice(dist_name, behind, grace)
+                if notice:
+                    _log_stale("warn", f"{notice}  ({_SUPPRESS_HINT})")
+                    return
+            problems.append(behind.message)
     if not problems:
         return
     text = "; ".join(problems) + f"  ({_SUPPRESS_HINT})"

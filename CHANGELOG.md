@@ -22,6 +22,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - `hosts.yaml` is written with mode 600, and a new one is complete.
+- `staleness.ensure_current` no longer stops commands the moment a new release
+  is seen: it warns for 72 hours, then raises. Set the time with
+  `SCITEX_DEV_CURRENCY_GRACE_HOURS` or `grace_hours=`; `0` raises at once.
+  Broken installs still raise at once.
 
 ## [0.77.0] - 2027-01-01
 

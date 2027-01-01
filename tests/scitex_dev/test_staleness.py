@@ -24,6 +24,8 @@ import json
 import logging
 import os
 import subprocess
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -159,6 +161,7 @@ def _gate_env(tmp_path: Path, **extra: str | None):
         "SCITEX_DEV_VERSION_CACHE_DIR": str(cache_dir),
         "SCITEX_DEV_NO_CURRENCY_GATE": None,
         "SCITEX_DEV_CURRENCY_SEVERITY": None,
+        "SCITEX_DEV_CURRENCY_GRACE_HOURS": None,
     }
     base.update(extra)
     return _environ(**base)
@@ -468,15 +471,153 @@ def test_freshness_no_cache_passes(tmp_path):
     assert result is None
 
 
-def test_freshness_behind_cached_latest_raises(tmp_path):
-    # Arrange — the per-dist cache advertises a far-newer latest.
+def _make_behind_dist(tmp_path: Path) -> Path:
+    """Site dir with 1.0.0 installed while the cache knows a newer release."""
     site = tmp_path / "site"
     _make_dist(site, version="1.0.0")
+    _release(tmp_path, "99.0.0")
+    return site
+
+
+def _release(tmp_path: Path, version: str) -> None:
     cache_dir = tmp_path / "version-cache"
-    cache_dir.mkdir()
+    cache_dir.mkdir(exist_ok=True)
     (cache_dir / "demo-pkg.json").write_text(
-        json.dumps({"latest": "99.0.0", "fetched_at": 0})
+        json.dumps({"latest": version, "fetched_at": 0})
     )
+
+
+def _age_grace(tmp_path: Path, hours: float) -> None:
+    """Move the recorded first sighting ``hours`` into the past."""
+    marker = tmp_path / "version-cache" / "demo-pkg-1.0.0.first-behind"
+    then = time.time() - hours * 3600
+    os.utime(marker, (then, then))
+
+
+def _gate_log(tmp_path: Path, site: Path, **env: str | None) -> str:
+    """What the gate logs at its default severity (it must not raise)."""
+    buf = io.StringIO()
+    with _gate_env(tmp_path, **env), _capture_gate_log(buf):
+        ensure_current("demo-pkg", _search_paths=[str(site)])
+    return buf.getvalue()
+
+
+def test_new_release_warns_during_the_grace_time(tmp_path):
+    # Arrange
+    site = _make_behind_dist(tmp_path)
+    # Act
+    out = _gate_log(tmp_path, site)
+    # Assert
+    assert "WARN" in out and "1.0.0 is behind latest 99.0.0" in out
+
+
+def test_grace_warning_names_no_install_command(tmp_path):
+    # Arrange — the text reaches containers, where pip damages the install.
+    site = _make_behind_dist(tmp_path)
+    # Act
+    out = _gate_log(tmp_path, site)
+    # Assert
+    assert "pip" not in out
+
+
+def test_grace_warning_stays_off_stdout(tmp_path):
+    # Arrange — a real process, because `--json` readers parse its stdout.
+    site = _make_behind_dist(tmp_path)
+    code = (
+        "from scitex_dev.staleness import ensure_current;"
+        f"ensure_current('demo-pkg', _search_paths=[{str(site)!r}])"
+    )
+    # Act
+    with _gate_env(tmp_path):
+        done = subprocess.run(
+            [sys.executable, "-c", code], check=True, capture_output=True, text=True
+        )
+    # Assert
+    assert (done.stdout, "behind latest" in done.stderr) == ("", True)
+
+
+def test_release_raises_once_the_grace_time_is_over(tmp_path):
+    # Arrange
+    site = _make_behind_dist(tmp_path)
+    _gate_log(tmp_path, site)
+    _age_grace(tmp_path, 73)
+    # Act
+    with _gate_env(tmp_path):
+        # Assert
+        with pytest.raises(StalenessError, match=r"behind latest 99\.0\.0"):
+            ensure_current("demo-pkg", _search_paths=[str(site)])
+
+
+def test_a_further_release_does_not_prolong_the_grace_time(tmp_path):
+    # Arrange
+    site = _make_behind_dist(tmp_path)
+    _gate_log(tmp_path, site)
+    _age_grace(tmp_path, 73)
+    _release(tmp_path, "99.1.0")
+    # Act
+    with _gate_env(tmp_path):
+        # Assert
+        with pytest.raises(StalenessError, match=r"behind latest 99\.1\.0"):
+            ensure_current("demo-pkg", _search_paths=[str(site)])
+
+
+def test_environment_sets_the_grace_time(tmp_path):
+    # Arrange
+    site = _make_behind_dist(tmp_path)
+    _gate_log(tmp_path, site)
+    _age_grace(tmp_path, 73)
+    # Act
+    out = _gate_log(tmp_path, site, SCITEX_DEV_CURRENCY_GRACE_HOURS="100")
+    # Assert
+    assert "behind latest" in out
+
+
+@pytest.mark.parametrize("value", ["soon", "-1", "nan", "inf", ""])
+def test_unusable_environment_value_keeps_the_default(tmp_path, value):
+    # Arrange
+    site = _make_behind_dist(tmp_path)
+    # Act
+    out = _gate_log(tmp_path, site, SCITEX_DEV_CURRENCY_GRACE_HOURS=value)
+    # Assert
+    assert "behind latest" in out
+
+
+def test_negative_grace_argument_raises_value_error(tmp_path):
+    # Arrange
+    site = _make_behind_dist(tmp_path)
+    # Act
+    with _gate_env(tmp_path):
+        # Assert
+        with pytest.raises(ValueError, match="grace_hours"):
+            ensure_current("demo-pkg", grace_hours=-1, _search_paths=[str(site)])
+
+
+def test_unwritable_cache_dir_warns_instead_of_raising(tmp_path):
+    # Arrange — the marker's place is taken by a dangling link into a folder
+    # that does not exist, so it can be neither created nor read.
+    site = _make_behind_dist(tmp_path)
+    marker = tmp_path / "version-cache" / "demo-pkg-1.0.0.first-behind"
+    marker.symlink_to(tmp_path / "absent" / "marker")
+    # Act
+    out = _gate_log(tmp_path, site)
+    # Assert
+    assert "behind latest" in out
+
+
+def test_broken_install_has_no_grace_time(tmp_path):
+    # Arrange — behind AND missing a file: the damage decides.
+    site = _make_behind_dist(tmp_path)
+    (site / "demo_pkg" / "_core.py").unlink()
+    # Act
+    with _gate_env(tmp_path):
+        # Assert
+        with pytest.raises(StalenessError, match="partial install"):
+            ensure_current("demo-pkg", _search_paths=[str(site)])
+
+
+def test_freshness_behind_raises_at_once_without_grace(tmp_path):
+    # Arrange
+    site = _make_behind_dist(tmp_path)
     # Act
     with _gate_env(tmp_path):
         # Assert — installed vs latest plus the exact pip remedy.
@@ -484,7 +625,7 @@ def test_freshness_behind_cached_latest_raises(tmp_path):
             StalenessError,
             match=r"1\.0\.0 is behind latest 99\.0\.0.*pip install -U demo-pkg",
         ):
-            ensure_current("demo-pkg", severity="error", _search_paths=[str(site)])
+            ensure_current("demo-pkg", grace_hours=0, _search_paths=[str(site)])
 
 
 def test_freshness_current_version_passes(tmp_path):
