@@ -61,7 +61,7 @@ engine emitted it, and it now moves to scitex-session.
 | STX-NL001 | integer literal of 4+ digits without `_` separators | generic style | c |
 | STX-HPC001 | SSH multiplexing disabled on the HPC path | ecosystem SSH hygiene (any package that shells to ssh) | c |
 | STX-NM001–NM003 | mock imports, `mocker`/`monkeypatch` fixtures, mock symbols | ecosystem test doctrine | c (3) |
-| STX-TQ001–TQ007 | test-quality rules (assertions, AAA markers, names, fixtures) | ecosystem test doctrine | c (7) |
+| STX-TQ001–TQ008 | test-quality rules (assertions, AAA markers, names, fixtures, full-disk tests) | ecosystem test doctrine | c (8) |
 | STX-I001 | `import matplotlib.pyplot` | `stx.plt`: **figrecipe** | **b** → figrecipe |
 | STX-I009 | `import seaborn` | `stx.plt`: **figrecipe** | **b** → figrecipe |
 | STX-I004 | pandas I/O instead of `stx.io` | covered by scitex-io IO003/IO004 | **r** (never fired) |

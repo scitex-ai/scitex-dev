@@ -60,7 +60,7 @@ from ._session_structure import (
     S007,
     S008,
 )
-from ._test_quality import TQ001, TQ002, TQ003, TQ004, TQ005, TQ006, TQ007
+from ._test_quality import TQ001, TQ002, TQ003, TQ004, TQ005, TQ006, TQ007, TQ008
 from ._unreadable import U001
 
 ALL_RULES = {
@@ -98,6 +98,7 @@ ALL_RULES = {
     TQ005.id: TQ005,
     TQ006.id: TQ006,
     TQ007.id: TQ007,
+    TQ008.id: TQ008,
 }
 
 # STX-I004 / STX-I005 are RETIRED (reserved, never fired) — see _retired.py.
@@ -147,4 +148,5 @@ __all__ = [
     "TQ005",
     "TQ006",
     "TQ007",
+    "TQ008",
 ]

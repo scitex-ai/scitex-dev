@@ -248,6 +248,9 @@ def audit_api(
             return "warning"
         return getattr(RULES.get(rule), "severity", "warning")
 
+    # An "info" rule tells the reader something and fails nothing.
+    only_notices = all(_effective_severity(v.rule) == "info" for v in violations)
+
     if json_out:
         import json
 
@@ -271,7 +274,7 @@ def audit_api(
                 indent=2,
             )
         )
-        return 0 if not violations else 1
+        return 0 if only_notices else 1
 
     from ...._audit_disclaimer import emit_disclaimer, emit_skill_hints
 
@@ -316,7 +319,9 @@ def audit_api(
     # PA-306 under a `django` project-type) reports at warning level so it
     # no longer drives the error exit code or the error headline.
     has_error = any(_effective_severity(v.rule) == "error" for v in violations)
-    headline_level = "error" if has_error else "warning"
+    headline_level = (
+        "error" if has_error else "info" if only_notices else "warning"
+    )
     # Category-named failure line — mirrors the clean line's
     # "no Python API violations". See the note in _project/_audit.py.
     _emit(headline_level, f"{distribution}: Python API: {len(violations)} violation(s)")
@@ -329,4 +334,6 @@ def audit_api(
         _emit(sev, line)
     emit_disclaimer()
     emit_skill_hints()
+    if only_notices:
+        return 0
     return 2 if has_error else 1

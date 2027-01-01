@@ -54,6 +54,7 @@ from ._rules import (  # noqa: F401
     TQ005,
     TQ006,
     TQ007,
+    TQ008,
 )
 from ._rules import lookup as _lookup
 

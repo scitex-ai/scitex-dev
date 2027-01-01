@@ -42,6 +42,11 @@ and pass only when production code works"):
   `@pytest.mark.parametrize`-decorated test body. Means two different
   tests are pretending to be one.
 
+- **TQ008** — `RLIMIT_FSIZE` (playing a full disk) without
+  `sys.dont_write_bytecode = True` before it. Python 3.11 then leaves cut
+  `.pyc` files that stop later programs. May be allowed with
+  `# stx-allow: STX-TQ008`.
+
 TQ002 uses a pragmatic heuristic: after the first `ast.Assert` at
 the top level of the test body, any subsequent top-level statement
 that contains an `ast.Call` (other than another `ast.Assert`) is
@@ -208,5 +213,22 @@ TQ006 = Rule(
         "flag column hides the contract: reviewers can't tell from the "
         "parameter table which row is testing what. No `# stx-allow:` "
         "suppression."
+    ),
+)
+
+TQ008 = Rule(
+    id="STX-TQ008",
+    severity="warning",
+    category="testing",
+    message=(
+        "Test sets `RLIMIT_FSIZE` without `sys.dont_write_bytecode = True` "
+        "before it. Python 3.11 then leaves cut `.pyc` files in the shared "
+        "environment, and later programs stop with `marshal data too short`."
+    ),
+    suggestion=(
+        "Put `sys.dont_write_bytecode = True` on the line before "
+        "`resource.setrlimit(resource.RLIMIT_FSIZE, ...)`, in the same "
+        "program. A child started anew (`preexec_fn`) needs "
+        "`PYTHONDONTWRITEBYTECODE=1` or `python -B` instead."
     ),
 )

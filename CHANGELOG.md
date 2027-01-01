@@ -18,6 +18,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   `hosts.yaml` with the machines and addresses it lacks and overwrites
   nothing. `--dry-run` only reports which names the file holds and lacks. A
   later version will no longer ship this list, so run it on every machine.
+- `STX-TQ008` (audit: the notice PA-308, which fails nothing) finds tests that set `RLIMIT_FSIZE`
+  without `sys.dont_write_bytecode = True` before it. On Python 3.11 they leave
+  cut `.pyc` files that stop later programs.
 
 ### Changed
 

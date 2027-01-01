@@ -20,7 +20,7 @@ class Rule:
     section: str
     message: str
     slug: str = ""  # short, human-readable kebab-case name
-    severity: str = "warning"  # "warning" | "error" — drives audit headline
+    severity: str = "warning"  # "info" | "warning" | "error"; "info" never fails
 
 
 RULES: dict[str, Rule] = {
@@ -127,6 +127,16 @@ RULES: dict[str, Rule] = {
             "02_package/13_test-quality.md`.",
             "test-quality",
             severity="error",
+        ),
+        Rule(
+            "PA-308",
+            "§3",
+            "test sets `RLIMIT_FSIZE` without `sys.dont_write_bytecode = True` "
+            "before it — Python 3.11 then leaves cut `.pyc` files that stop "
+            "later programs (linter rule `STX-TQ008`). See `_skills/general/"
+            "02_package/13_test-quality.md`.",
+            "test-leaves-cut-bytecode",
+            severity="info",
         ),
         # §5 Type hints
         Rule(
