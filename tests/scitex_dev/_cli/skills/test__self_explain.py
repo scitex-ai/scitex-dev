@@ -10,8 +10,11 @@ resolution and delegation into ``newb.self_explain``.
 from __future__ import annotations
 
 import subprocess
+import sys
+from pathlib import Path
 
 import pytest
+import tomlkit
 
 
 # ---------------------------------------------------------------------------
@@ -48,6 +51,58 @@ def test_module_imports_and_exports_callables_callable__self_explain__find_skill
 
     # render_markdown is re-exported from newb so existing CLI imports work.
     assert callable(_self_explain._find_skills_dir)
+
+
+# ---------------------------------------------------------------------------
+# newb is optional
+# ---------------------------------------------------------------------------
+
+
+def _run_without_newb(*args: str) -> subprocess.CompletedProcess:
+    """The real CLI in a process where ``import newb`` fails."""
+    code = (
+        "import sys; sys.modules['newb'] = None; "
+        "from scitex_dev._cli import main; main()"
+    )
+    return subprocess.run(
+        [sys.executable, "-c", code, *args], capture_output=True, text=True, timeout=60
+    )
+
+
+def test_plain_install_does_not_require_newb():
+    # Arrange
+    pyproject = Path(__file__).parents[4] / "pyproject.toml"
+    # Act
+    core = tomlkit.parse(pyproject.read_text())["project"]["dependencies"]
+    # Assert
+    assert [dep for dep in core if dep.startswith("newb")] == []
+
+
+def test_missing_newb_names_the_install_command():
+    # Arrange
+    args = ("skills", "explain-self", "scitex-dev")
+    # Act
+    result = _run_without_newb(*args)
+    # Assert
+    assert "pip install 'newb>=0.3.0'" in result.stderr
+
+
+def test_missing_newb_fails_the_command():
+    # Arrange
+    args = ("skills", "explain-self", "scitex-dev")
+    # Act
+    result = _run_without_newb(*args)
+    # Assert
+    assert result.returncode == 1
+
+
+def test_other_skill_commands_work_without_newb():
+    # Arrange
+    args = ("skills", "list", "--package", "scitex-dev", "--json")
+    # Act
+    result = _run_without_newb(*args)
+    # Assert
+    assert result.returncode == 0, result.stderr
 
 
 # ---------------------------------------------------------------------------

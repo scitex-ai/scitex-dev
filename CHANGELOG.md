@@ -26,6 +26,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   is seen: it warns for 72 hours, then raises. Set the time with
   `SCITEX_DEV_CURRENCY_GRACE_HOURS` or `grace_hours=`; `0` raises at once.
   Broken installs still raise at once.
+- A plain install no longer brings `newb` and the agent SDK it requires (over
+  300 MB). Only `skills explain-self` needs it: `pip install 'newb>=0.3.0'`.
 
 ## [0.77.0] - 2027-01-01
 
