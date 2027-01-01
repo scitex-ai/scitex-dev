@@ -75,33 +75,55 @@ def test_call_with_options_is_reported_with_its_line():
 
 TURNED_CALLS = [
     pytest.param(
+        HEAD + 'plt.savefig(r"figures/plot.png")\n',
+        HEAD + 'stx.io.save(plt, r"./figures/plot.png")\n',
+        id="figure-in-a-relative-directory",
+    ),
+    pytest.param(
+        HEAD + "x = pd.read_csv('../data/input.csv')\n",
+        HEAD + "x = stx.io.load('../data/input.csv')\n",
+        id="parent-directory-stays",
+    ),
+    pytest.param(
+        HEAD + "x = np.load('/data/input.npy')\n",
+        HEAD + "x = stx.io.load('/data/input.npy')\n",
+        id="absolute-path-stays",
+    ),
+    pytest.param(
+        HEAD + 'x = pd.read_csv(f"{folder}/input.csv")\n',
+        HEAD + 'x = stx.io.load(f"{folder}/input.csv")\n',
+        id="computed-path-stays",
+    ),
+    pytest.param(
         HEAD + "x = f('日本語', np.load('a.npy'))\n",
-        HEAD + "x = f('日本語', stx.io.load('a.npy'))\n",
+        HEAD + "x = f('日本語', stx.io.load('./a.npy'))\n",
         id="text-of-several-bytes-before-the-call",
     ),
     pytest.param(
         "from __future__ import annotations\n\nx = np.load('a.npy')\n",
-        "from __future__ import annotations\n\n" + HEAD + "x = stx.io.load('a.npy')\n",
+        "from __future__ import annotations\n\n"
+        + HEAD
+        + "x = stx.io.load('./a.npy')\n",
         id="future-import-stays-first",
     ),
     pytest.param(
         "#!/usr/bin/env python3\n'''Doc.'''\nx = np.load('a.npy')\n",
-        "#!/usr/bin/env python3\n'''Doc.'''\n" + HEAD + "x = stx.io.load('a.npy')\n",
+        "#!/usr/bin/env python3\n'''Doc.'''\n" + HEAD + "x = stx.io.load('./a.npy')\n",
         id="first-line-and-docstring-stay-first",
     ),
     pytest.param(
         "import scitex_io\nx = np.load('a.npy')\n",
-        HEAD + "import scitex_io\nx = stx.io.load('a.npy')\n",
+        HEAD + "import scitex_io\nx = stx.io.load('./a.npy')\n",
         id="another-scitex-import-is-not-stx",
     ),
     pytest.param(
         HEAD + "np.save('b.npy', np.load('a.npy'))\n",
-        HEAD + "stx.io.save(stx.io.load('a.npy'), 'b.npy')\n",
+        HEAD + "stx.io.save(stx.io.load('./a.npy'), './b.npy')\n",
         id="call-inside-a-call",
     ),
     pytest.param(
         HEAD + "x = np.load(\n    'a.npy',  # raw\n)\n",
-        HEAD + "x = stx.io.load(\n    'a.npy',  # raw\n)\n",
+        HEAD + "x = stx.io.load(\n    './a.npy',  # raw\n)\n",
         id="comment-inside-the-call",
     ),
 ]
@@ -253,7 +275,7 @@ def test_windows_line_ends_stay(tmp_path):
     # Act
     fix_file(str(path))
     # Assert
-    assert path.read_bytes() == b"import scitex as stx\r\nstx.io.save(x, 'a.npy')\r\n"
+    assert path.read_bytes() == b"import scitex as stx\r\nstx.io.save(x, './a.npy')\r\n"
 
 
 def test_notebook_keeps_its_letters(tmp_path):

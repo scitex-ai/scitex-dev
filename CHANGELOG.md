@@ -34,6 +34,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 - On both hosts that run library sync, install `scitex-scholar>=1.38.0`
   separately with `pip install 'scitex-scholar>=1.38.0'`.
 
+### Fixed
+
+- The linter formatter writes new SciTeX I/O calls with explicit relative
+  filenames so these calls pass the relative-path check.
+
 ## [0.77.0] - 2027-01-01
 
 ### Added

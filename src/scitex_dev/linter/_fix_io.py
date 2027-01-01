@@ -9,6 +9,7 @@ not take the options of numpy, pandas or matplotlib one for one.
 from __future__ import annotations
 
 import ast
+import ntpath
 import re
 
 from ._safe_edit import Change, Note, Positions, apply_changes, comments
@@ -80,20 +81,41 @@ def _attribute(name: str) -> ast.expr:
     return ast.parse(f"stx.io.{name}", mode="eval").body
 
 
+def _relative_prefix(path: ast.expr, literal: str) -> int | None:
+    """Find where to insert ./ in a plain, unanchored filename literal."""
+    if not isinstance(path, ast.Constant) or not isinstance(path.value, str):
+        return None
+    if path.value.startswith(("/", "./", "../", "~", "\\")):
+        return None
+    if ntpath.splitdrive(path.value)[0]:
+        return None
+    opening = re.match(r"""[rRuU]?(?:'{3}|"{3}|'|")""", literal)
+    return opening.end() if opening else None
+
+
 def _change(index: int, node: ast.Call, source: str, at: Positions) -> Change:
     method, owner = node.func.attr, node.func.value.id
     new_name = "load" if method in ("load", "read_csv") else "save"
     edits = [(*at.span(node.func), f"stx.io.{new_name}")]
+    path_start, path_end = at.span(node.args[0])
+    literal = source[path_start:path_end]
+    prefix = _relative_prefix(node.args[0], literal)
     if method == "savefig":
-        start = at.span(node.args[0])[0]
-        edits.append((start, start, f"{owner}, "))
+        edits.append((path_start, path_start, f"{owner}, "))
     elif method == "save":
-        first, second = at.span(node.args[0]), at.span(node.args[1])
-        edits.append((*first, source[slice(*second)]))
-        edits.append((*second, source[slice(*first)]))
+        second = at.span(node.args[1])
+        edits.append((path_start, path_end, source[slice(*second)]))
+        if prefix is not None:
+            literal = literal[:prefix] + "./" + literal[prefix:]
+        edits.append((*second, literal))
+    if prefix is not None and method != "save":
+        insert_at = path_start + prefix
+        edits.append((insert_at, insert_at, "./"))
 
     def mutate(nodes: list) -> None:
         call = nodes[index]
+        if prefix is not None:
+            call.args[0].value = "./" + call.args[0].value
         if method == "savefig":
             call.args.insert(0, call.func.value)
         elif method == "save":
