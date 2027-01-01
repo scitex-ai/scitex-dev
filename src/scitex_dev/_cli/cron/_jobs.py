@@ -262,7 +262,7 @@ JOB_REGISTRY: Mapping[str, JobSpec] = {
             "index.db* excluded (derived state), remote "
             "`scitex-scholar library db build` rebuilds the index after "
             "each push. Requires scitex-ssh>=1.1.0, rsync, and a separate "
-            "scitex-scholar>=1.4.3 installation on both hosts. Card scholar-library-cross-"
+            "scitex-scholar>=1.38.0 installation on both hosts. Card scholar-library-cross-"
             "machine-sync-20260701. Log at "
             "$HOME/.scitex/scholar/runtime/logs/cron-library-sync.log."
         ),

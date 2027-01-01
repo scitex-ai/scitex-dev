@@ -634,7 +634,10 @@ def test_scholar_library_sync_explains_missing_scholar(tmp_path):
         timeout=5,
     )
     # Assert
-    assert result.returncode == 127 and "Install scitex-scholar" in result.stderr
+    assert (
+        result.returncode == 127
+        and "Install scitex-scholar>=1.38.0" in result.stderr
+    )
 
 
 def test_scholar_library_sync_command_never_passes_delete():

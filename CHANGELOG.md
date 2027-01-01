@@ -31,6 +31,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   Broken installs still raise at once.
 - A plain install no longer brings `newb` and the agent SDK it requires (over
   300 MB). Only `skills explain-self` needs it: `pip install 'newb>=0.3.0'`.
+- On both hosts that run library sync, install `scitex-scholar>=1.38.0`
+  separately with `pip install 'scitex-scholar>=1.38.0'`.
 
 ## [0.77.0] - 2027-01-01
 
