@@ -37,6 +37,22 @@ TQ closes those doors. The canonical contract:
 | `STX-TQ005` | warning | Fixture acquires a resource (`open`/`connect`/`urlopen`/`Session(`/`socket(`) but uses `return` instead of `yield` |
 | `STX-TQ006` | warning | Top-level `if`/`else` inside a `@pytest.mark.parametrize`-decorated test (hides multi-intent) |
 | `STX-TQ007` | error | More than one assertion in a single test function (`assert` statements + `with pytest.raises(...)` blocks combined) |
+| `STX-TQ008` | warning | `RLIMIT_FSIZE` set without `sys.dont_write_bytecode = True` before it |
+
+## Playing a full disk
+
+Turn `.pyc` writing off **before** the limit, in the same program:
+
+```python
+sys.dont_write_bytecode = True
+resource.setrlimit(resource.RLIMIT_FSIZE, (20_000, 20_000))
+```
+
+Otherwise Python 3.11 leaves cut `.pyc` files in the shared environment, and
+later programs stop with `marshal data too short` (3.12 and 3.13 leave none).
+A child started anew with the limit in `preexec_fn` needs
+`PYTHONDONTWRITEBYTECODE=1` or `python -B`. The linter also reads programs held
+in strings; it does not see `ulimit -f` or a program put together from parts.
 
 ## TQ002 marker format — three separate comment lines
 
@@ -134,7 +150,8 @@ a unit test.
   establish that a particular editor or agent runs it on every save.
 - **Audit** (`scitex dev ecosystem audit-python-apis PACKAGE --path CHECKOUT`)
   — PA-306 checks mock usage; PA-307 re-emits STX-TQ findings from `tests/`
-  and repository conftests as audit errors, including linter warnings.
+  and repository conftests as audit errors, including linter warnings;
+  `STX-TQ008` is the exception and appears as the notice PA-308, which fails nothing.
   Shared discovery honors hidden-path and Git ignore rules, retains
   untracked nonignored source, and warns when it must use its stdlib
   fallback. No discovered tests produces a visible not-run warning.

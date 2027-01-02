@@ -269,4 +269,55 @@ def test_bare_host_shows_help():
     assert "host registry" in result.output.lower()
 
 
-# EOF
+# -------- host update-registry -----------------------------------------------
+
+
+def test_update_registry_look_leaves_the_file_alone(tmp_path):
+    # Arrange
+    p = _write_hosts_yaml(tmp_path)
+    # Act
+    _run(["host", "update-registry", "--dry-run", "--yes", "--hosts-file", str(p)])
+    # Assert
+    assert p.read_text() == _TWO_HOST_YAML
+
+
+def test_update_registry_look_names_held_machines(tmp_path):
+    # Arrange
+    p = _write_hosts_yaml(tmp_path)
+    # Act
+    result = _run(["host", "update-registry", "--dry-run", "--hosts-file", str(p)])
+    # Assert
+    assert "held:              mba, spartan" in result.output
+
+
+def test_update_registry_without_consent_is_refused(tmp_path):
+    # Arrange
+    p = _write_hosts_yaml(tmp_path)
+    # Act
+    result = _run(["host", "update-registry", "--hosts-file", str(p)])
+    # Assert
+    assert (result.exit_code, p.read_text()) == (2, _TWO_HOST_YAML)
+
+
+def test_update_registry_reports_no_address(tmp_path):
+    # Arrange
+    from scitex_dev.hosts import packaged_default_requested_addresses
+
+    p = _write_hosts_yaml(tmp_path)
+    # Act
+    result = _run(["host", "update-registry", "--yes", "--hosts-file", str(p)])
+    addresses = packaged_default_requested_addresses().values()
+    # Assert
+    assert [a for a in addresses if a in result.output] == []
+
+
+def test_update_registry_then_look_says_complete(tmp_path):
+    # Arrange
+    p = _write_hosts_yaml(tmp_path)
+    _run(["host", "update-registry", "--yes", "--hosts-file", str(p)])
+    # Act
+    result = _run(
+        ["host", "update-registry", "--dry-run", "--json", "--hosts-file", str(p)]
+    )
+    # Assert
+    assert json.loads(result.output)["complete"] is True

@@ -83,6 +83,8 @@ scitex-dev host list                                    # table of every host
 scitex-dev host list --json                              # structured JSON
 scitex-dev host show spartan                              # full record
 scitex-dev host resolve spartan --field scitex_root       # one field, for shell scripting
+scitex-dev host update-registry --dry-run                # look: names held, names missing, file mode
+scitex-dev host update-registry --yes                    # add what is missing, overwrite nothing, mode 600
 
 SPARTAN_ROOT=$(scitex-dev host resolve spartan --field scitex_root)
 ```
@@ -97,6 +99,15 @@ exceptions are not converted into registry errors. Controls in
 `tests/scitex_dev/_cli/test__hosts_list_errors.py` cover malformed registries,
 text/JSON channels, valid/empty results and an unexpected decoding failure.
 
+
+## The list leaves the package
+
+A later version ships no machine names and no addresses. Every machine then
+needs them in its own `hosts.yaml`, which `host update-registry` completes.
+`tests/integration/test_private_hosts_delivery.py` fails, and so blocks a
+release, if the list is dropped before
+`tests/integration/private_hosts_delivery.yaml` says that every machine
+has its file. Only the person who checked the machines sets that.
 
 ## Scope note
 

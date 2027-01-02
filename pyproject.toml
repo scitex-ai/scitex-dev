@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scitex-dev"
-version = "0.77.0"
+version = "0.78.0"
 description = "Shared developer utilities for the SciTeX ecosystem"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -18,12 +18,11 @@ keywords = ["scitex", "developer-tools", "documentation", "llm-friendly", "mcp"]
 # console-script-deps-must-be-core enforces this rule on every package with
 # a [project.scripts] entry.)
 #
-# `newb` is a core dependency for skill evaluation. Its lazy import in
-# src/scitex_dev/_cli/skills/_self_explain.py keeps metadata/help inspection
-# light; a missing newb is a broken base installation, not a missing extra.
-# The retired scitex-dev[skills] extra does not enable this capability.
+# `newb` is NOT core: only `skills explain-self` uses it, and it pulls in one
+# vendor's agent SDK (over 300 MB). It sits in [all] and [dev]; the command
+# says how to install it.
 # PS-225 / ADR-0005: extra NAMES are restricted to {all, dev, docs}, so every
-# runtime capability lives here in core. There are exactly two installs —
+# other runtime capability lives here in core. There are exactly two installs —
 # `pip install scitex-dev` (this list) and `pip install scitex-dev[all]`
 # (this list plus the toolchain). Nothing in between, because a per-feature
 # menu is what let container definitions pin `scitex-cards[mcp]` and lose
@@ -31,7 +30,6 @@ keywords = ["scitex", "developer-tools", "documentation", "llm-friendly", "mcp"]
 #
 # What moved here, and what it powers:
 #   fastmcp        — the MCP server surface (was [mcp])
-#   newb           — `scitex-dev skills self-explain` (was [skills])
 #   scitex-ssh     — the scholar-library-sync cron job's `scitex-ssh sync`
 #                    (both were [sync]; CLI-invoked at cron runtime, so a
 #                    missing script failed in a job log nobody was reading)
@@ -50,7 +48,6 @@ dependencies = [
     # gating it behind an extra only moved the failure from install time to
     # call time.
     "fastmcp>=2.0.0",
-    "newb>=0.3.0",
     "scitex-ssh>=1.1.0",
     "Pillow>=9.2.0",
     "tomlkit>=0.12.0",
@@ -125,9 +122,8 @@ dev = [
     "jq>=1.8.0",
     "fastmcp>=2.0.0",
     "textual>=0.50.0",
-    # newb belongs to [skills] now. Re-listed here so the dev venv resolves
-    # the lazy-import test path (PS-210 dev-extras-completeness: every
-    # per-feature extra dep must also resolve in [dev]).
+    # newb is optional (see [all]). Re-listed here so the dev venv resolves
+    # the lazy-import test path (PS-210 dev-extras-completeness).
     "newb>=0.3.0",
     # tomlkit is consumed by `audit-umbrella --write` (umbrella-regen extra).
     # PS-210 §2 requires dev-extras-completeness: any dep behind a per-feature
@@ -208,6 +204,8 @@ all = [
     #   `scitex-dev>=0.59.0`.
     # scitex-events — best-effort test-completion events from test_runner.
     "scitex-events>=0.1",
+    # newb — `skills explain-self`. Not core: it requires one vendor's SDK.
+    "newb>=0.3.0",
     # flask — the `gui serve` dashboard (`dashboard/app.py` / `routes.py`).
     "flask>=2.2",
     # numpy — the numpy-ABI diagnostic hint in `_core/imports.py`; degrades to

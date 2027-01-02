@@ -15,6 +15,7 @@ from ._checks import (
     TestQualityMixin,
     own_scitex_package,
 )
+from ._checks._disk_full import find_unguarded_size_limits
 from ._emit import add_issue
 from ._issue import Issue
 from ._rules import lookup as _lk
@@ -90,6 +91,9 @@ class SciTeXChecker(
 
     def visit_Module(self, node: ast.Module) -> None:
         self._tree = node
+        if self._tq001_is_test_file():
+            for line, col in find_unguarded_size_limits(node):
+                self._add(rules.TQ008, line, col, self._get_source(line))
         self.generic_visit(node)
 
     # -- Assignment visitors --

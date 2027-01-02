@@ -4,8 +4,8 @@
 
 The installed standalone newb package owns prompts, execution, rendering and
 result semantics. Dev adds ecosystem distribution-to-checkout resolution.
-Newb is a declared base dependency; lazy import avoids loading its runtime for
-metadata/help inspection and a missing dependency is a broken installation.
+Newb is optional, because it requires one vendor's agent SDK: a plain install
+works without it, and only this command asks for it.
 The module-level render_markdown attribute remains a lazy compatibility export.
 See general/05_development/04_skills-self-explain.md for acceptance boundaries.
 """
@@ -17,17 +17,15 @@ from typing import Any, Dict, Optional
 
 
 def _require_newb():
-    """Import the declared base dependency or report a broken installation."""
+    """Import the optional newb or say how to install it."""
     try:
         import newb as _newb
-    except (
-        ImportError
-    ) as exc:  # pragma: no cover — tested with monkeypatched sys.modules
+    except ImportError as exc:
         raise SystemExit(
-            "scitex-dev: `skills explain-self` requires `newb`, which is a "
-            "BASE dependency — so this is a broken or partial install, not "
-            "a missing extra. Reinstall into this interpreter:\n"
-            "    python -m pip install --force-reinstall scitex-dev"
+            "scitex-dev: `skills explain-self` needs `newb`, which a plain "
+            "install leaves out (scitex-dev[all] includes it). Install it "
+            "into this interpreter:\n"
+            "    python -m pip install 'newb>=0.3.0'"
         ) from exc
     return _newb
 
@@ -40,8 +38,8 @@ def _newb_run_callable(_newb):
     if fn is None:
         raise SystemExit(
             "scitex-dev: installed `newb` exposes neither `test` nor `run`; "
-            "Repair the declared dependencies in this interpreter; "
-            "there is no scitex-dev[skills] extra."
+            "update it in this interpreter:\n"
+            "    python -m pip install -U newb"
         )
     return fn
 

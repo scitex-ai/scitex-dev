@@ -328,6 +328,8 @@ def get_hosts_yaml_path(hosts_path: str | Path | None = None) -> Path:
 def create_default_hosts_yaml(hosts_path: str | Path | None = None) -> Path:
     """Seed ``hosts.yaml`` with the known operator hosts if it doesn't exist.
 
+    The file is complete, addresses included, and only its owner can read it.
+
     Idempotent — a no-op when the file already exists. Mirrors
     ``scitex_dev._core.config.create_default_config``'s first-run
     seeding pattern for consistency across the package's config
@@ -337,7 +339,9 @@ def create_default_hosts_yaml(hosts_path: str | Path | None = None) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         return path
-    path.write_text(_DEFAULT_HOSTS_YAML)
+    from ._fill import fill_hosts_yaml
+
+    fill_hosts_yaml(path, write=True)
     return path
 
 

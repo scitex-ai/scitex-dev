@@ -51,8 +51,9 @@ reported as errors. This resolver is distinct from installed skill discovery and
 from an exported agent-readable store; installing skill files alone does not
 create the required authored checkout.
 
-Dev lazily imports the declared `newb` dependency and selects its `test` callable
-when present, otherwise `run`. For example, the normally installed `newb`
+`newb` is optional: a plain `pip install scitex-dev` leaves it out, and the
+command says how to install it. Dev imports it lazily and selects its `test`
+callable when present, otherwise `run`. For example, `newb`
 0.26.7 exposes `run`, not `test` or `self_explain`; do not infer a public upstream
 function from the Dev wrapper's name. The retired
 `scitex_dev._agentic_testing.NewbieDockerRunner` is not this implementation.

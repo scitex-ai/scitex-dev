@@ -10,6 +10,35 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.78.0] - 2027-01-01
+
+### Added
+
+- `scitex-dev host update-registry` completes a machine's private
+  `hosts.yaml` with the machines and addresses it lacks and overwrites
+  nothing. `--dry-run` only reports which names the file holds and lacks. A
+  later version will no longer ship this list, so run it on every machine.
+- `STX-TQ008` (audit: the notice PA-308, which fails nothing) finds tests that set `RLIMIT_FSIZE`
+  without `sys.dont_write_bytecode = True` before it. On Python 3.11 they leave
+  cut `.pyc` files that stop later programs.
+
+### Changed
+
+- `hosts.yaml` is written with mode 600, and a new one is complete.
+- `staleness.ensure_current` no longer stops commands the moment a new release
+  is seen: it warns for 72 hours, then raises. Set the time with
+  `SCITEX_DEV_CURRENCY_GRACE_HOURS` or `grace_hours=`; `0` raises at once.
+  Broken installs still raise at once.
+- A plain install no longer brings `newb` and the agent SDK it requires (over
+  300 MB). Only `skills explain-self` needs it: `pip install 'newb>=0.3.0'`.
+- On both hosts that run library sync, install `scitex-scholar>=1.38.0`
+  separately with `pip install 'scitex-scholar>=1.38.0'`.
+
+### Fixed
+
+- The linter formatter writes new SciTeX I/O calls with explicit relative
+  filenames so these calls pass the relative-path check.
+
 ## [0.77.0] - 2027-01-01
 
 ### Added

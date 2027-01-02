@@ -46,6 +46,7 @@ def test_rules_registry_covers_documented_codes():
         "PA-305",  # playwright source must call capture_debug_artifacts_async
         "PA-306",  # no-mocks: forbid mock library/symbols/fixtures (2026-05-14)
         "PA-307",  # test-quality: mirrors linter STX-TQ001-007 (2026-05-14)
+        "PA-308",  # full-disk tests: mirrors linter STX-TQ008 (2027-01-01)
         "PA-501",
     }
     assert expected == set(RULES)

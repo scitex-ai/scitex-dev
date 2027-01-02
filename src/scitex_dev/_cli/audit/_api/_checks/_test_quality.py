@@ -2,7 +2,7 @@
 
 Run the linter's STX-TQ001-007 detection across first-party tests and
 conftests using the shared hidden-path and ignore-aware discovery contract.
-Re-emit each finding as PA-307; re-export from `_audit` for existing imports.
+Re-emit each finding as PA-307 (STX-TQ008 as the notice PA-308); re-export from `_audit` for existing imports.
 """
 
 from __future__ import annotations
@@ -125,7 +125,7 @@ def _audit_test_quality(
                 rel = py_file
             out.append(
                 Violation(
-                    "PA-307",
+                    "PA-308" if rule_id == "STX-TQ008" else "PA-307",
                     f"{distribution}: {rel}:{issue.line}",
                     f"{rule_id}: {issue.rule.message[:160]}",
                 )

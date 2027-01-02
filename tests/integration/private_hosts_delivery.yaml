@@ -1,0 +1,9 @@
+# Does every machine hold the machine list in its own hosts.yaml?
+#
+# While `confirmed` is false, the list must stay in the package:
+# test_private_hosts_delivery.py fails otherwise, and no release passes.
+# Set it to true only after `scitex-dev host update-registry --dry-run` said
+# "complete: yes" on every machine and every container has the file.
+confirmed: false
+packaged_machines: 10
+packaged_addresses: 9

@@ -273,7 +273,7 @@ def _scholar_library_sync_command() -> str:
       losers to ``MASTER_quarantine/`` (reversible, never hard-deletes).
 
     Requires ``scitex-ssh`` (>=1.1.0), ``rsync``, and a separate
-    installation of ``scitex-scholar`` (>=1.4.3) on both hosts.
+    installation of ``scitex-scholar`` (>=1.38.0) on both hosts.
     """
     return exec_command("scholar-library-sync")
 
@@ -297,7 +297,7 @@ JOB_SHELL_BODIES: dict[str, str] = {
     "ecosystem-sync": "scitex-dev ecosystem sync --yes",
     "scholar-library-sync": (
         "if ! command -v scitex-scholar >/dev/null; then "
-        "printf '%s\\n' 'Install scitex-scholar>=1.4.3 to run scholar-library-sync.' >&2; "
+        "printf '%s\\n' 'Install scitex-scholar>=1.38.0 to run scholar-library-sync.' >&2; "
         "exit 127; fi; "
         f"scitex-scholar library dedupe --apply --library-root {_SCHOLAR_LIB} && "
         "ssh spartan 'mkdir -p $HOME/.scitex/scholar/library' && "
